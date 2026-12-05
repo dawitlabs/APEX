@@ -174,3 +174,49 @@ func makeContext(
         runStartedAt: runStartedAt
     )
 }
+
+/// Counts what a check actually executed. A mutation test proves a guard works
+/// by asserting this stays at zero.
+final class RecordingRunner: ProcessRunning, @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [ProcessInvocation] = []
+    private let reply: @Sendable (ProcessInvocation) -> ProcessResult
+
+    init(exitCode: Int32 = 0, standardOutput: String = "", standardError: String = "") {
+        reply = { invocation in
+            ProcessResult(
+                invocation: invocation,
+                exitCode: exitCode,
+                terminatedBySignal: false,
+                standardOutput: CapturedStream(text: standardOutput, totalBytes: standardOutput.utf8.count, truncated: false),
+                standardError: CapturedStream(text: standardError, totalBytes: standardError.utf8.count, truncated: false),
+                duration: 0.01,
+                timedOut: false
+            )
+        }
+    }
+
+    var invocations: [ProcessInvocation] { lock.withLock { recorded } }
+
+    var count: Int { invocations.count }
+
+    func run(_ invocation: ProcessInvocation) async throws -> ProcessResult {
+        lock.withLock { recorded.append(invocation) }
+        return reply(invocation)
+    }
+}
+
+var kotlinToolchainAvailable: Bool {
+    SystemProcessRunner.resolve(executable: "kotlinc") != nil
+        && SystemProcessRunner.resolve(executable: "java") != nil
+}
+
+var gradleAvailable: Bool {
+    SystemProcessRunner.resolve(executable: "gradle") != nil
+}
+
+/// Sets a file's modification time, so a test can age a test report rather
+/// than wait for the clock.
+func setModificationDate(_ date: Date, of url: URL) throws {
+    try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+}

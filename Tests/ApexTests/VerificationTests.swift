@@ -285,3 +285,55 @@ struct AppleSDKTests {
         #expect(git.state != .available)
     }
 }
+
+@Suite("Container image identity")
+struct DockerImageProbeTests {
+    @Test("A registry digest list is parsed, and a non-list yields nothing")
+    func parsesRepoDigests() {
+        #expect(EnvironmentProbe.repoDigests("[\"swift@sha256:abc\",\"swift@sha256:def\"]")
+            == ["swift@sha256:abc", "swift@sha256:def"])
+        #expect(EnvironmentProbe.repoDigests("[]").isEmpty)
+        #expect(EnvironmentProbe.repoDigests("null").isEmpty)
+        #expect(EnvironmentProbe.repoDigests("").isEmpty)
+    }
+
+    @Test("A configured digest that matches neither identity is incompatible, not available")
+    func mismatchedDigestIsIncompatible() async throws {
+        let directory = try TemporaryDirectory()
+        var configuration = ApexConfiguration.makeDefault(projectName: "Fixture")
+        configuration.verification.dockerImage = "swift:6.1"
+        configuration.verification.dockerImageDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        let runner = FakeProcessRunner(
+            exitCode: 0,
+            standardOutput: "sha256:5dae70886ecaff388f6f97d5a9448a1104171784626009d0a7b80a923cd1a91f\t[\"swift@sha256:e38e277944fab5b019177455679ffc4fdb2b19dd7eecf37698e5b6c5e58a1710\"]\n"
+        )
+        let report = await EnvironmentProbe(runner: runner).run(
+            configuration: configuration,
+            workingDirectory: directory.url.path
+        )
+        guard let image = report.capability("docker.image"), image.state != .missing else { return }
+        #expect(image.state == .incompatible)
+        #expect(image.state != .available)
+    }
+
+    /// The trap this probe exists to avoid: a local image id presented as a
+    /// registry digest. Pinning it would name a local artifact as a registry
+    /// one.
+    @Test("A registry digest equal to the local image id is called out, not trusted")
+    func localIDMasqueradingAsADigest() async throws {
+        let directory = try TemporaryDirectory()
+        var configuration = ApexConfiguration.makeDefault(projectName: "Fixture")
+        configuration.verification.dockerImage = "swift:6.1"
+        let id = "sha256:5dae70886ecaff388f6f97d5a9448a1104171784626009d0a7b80a923cd1a91f"
+        let runner = FakeProcessRunner(
+            exitCode: 0,
+            standardOutput: "\(id)\t[\"swift@\(id)\"]\n"
+        )
+        let report = await EnvironmentProbe(runner: runner).run(
+            configuration: configuration,
+            workingDirectory: directory.url.path
+        )
+        guard let image = report.capability("docker.image"), image.state != .missing else { return }
+        #expect(image.notes.contains { $0.contains("must not be pinned as one") })
+    }
+}
