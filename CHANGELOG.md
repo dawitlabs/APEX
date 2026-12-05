@@ -74,7 +74,7 @@ no way to obtain one
 
 - Configuration schema 3 and inventory schema 3, both additive: every schema-1
   and schema-2 file still decodes, and the new fields are optional with
-  documented defaults ([ADR 0009](Documentation/decisions/0009-schema-versioning.md)).
+  documented defaults ([ADR 0009](Documentation/decisions/0009-additive-schema-versioning.md)).
   Discovery now records property lists, entitlements and Android network
   security configuration in its single existing walk, so no rule has to go
   looking for them and no file is visited twice.

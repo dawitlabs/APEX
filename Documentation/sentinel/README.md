@@ -42,7 +42,7 @@ candidates were dropped rather than shipped weak (see
 - **Not a scanner.** Nothing is sent anywhere, no credential is tested against
   a service, and no deployed system is probed.
 - **Not a score.** There is no overall number
-  ([ADR 0008](../decisions/0008-no-overall-score.md)). A finding is a finding;
+  ([ADR 0007](../decisions/0007-no-overall-score.md)). A finding is a finding;
   twelve mediums do not become a high.
 - **Not a concurrency analyzer.** Reading source text cannot establish
   data-race freedom. See [ADR 0013](../decisions/0013-lexical-source-analysis-boundary.md)
