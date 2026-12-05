@@ -8,6 +8,10 @@
 APEX is developed on a host with no native Swift toolchain, so the container
 path is the one that is exercised daily. Both are supported.
 
+Nothing here is needed to **verify** a Kotlin project, and nothing here is
+installed by APEX. The four toolchain roles, which are easy to confuse, are
+separated in [ADR 0010](../decisions/0010-kotlin-toolchain-strategy.md).
+
 ## With a native toolchain
 
 ```sh
@@ -97,22 +101,73 @@ suite on a modest machine.
 Fixtures are copied to a temporary directory before being built, so the working
 tree stays clean.
 
-### Negative controls
+## Verifying a Kotlin project from here
 
-Two of these tests are gates on claims APEX makes about itself, and a gate that
-has never failed is not a gate. To prove the zero-test rule actually fires,
-break it and watch the test go red:
+`swift:6.1` contains no JVM, no `kotlinc` and no Gradle, and this development
+host has none of them either. That is a stated blocker, not something APEX
+works around:
+
+| Check | Needs | On this host |
+| --- | --- | --- |
+| `kotlin.gradle.wrapper` | nothing; it reads files | runs and passes |
+| `kotlin.compile` | `kotlinc` and a JVM | `unsupported`, blocker named |
+| `kotlin.gradle.compile` | Gradle and a JVM | `unsupported`, blocker named |
+| `kotlin.gradle.test` | Gradle and a JVM | `unsupported`, blocker named |
 
 ```sh
-cp Sources/ApexVerification/SwiftPMChecks.swift /tmp/SwiftPMChecks.bak
+./scripts/swift-docker.sh .build/debug/apex doctor /workspace --verbose
+```
+
+reports each of `java`, `javac`, `jdk`, `kotlinc`, `gradle`, `kotlin.native`,
+`android.sdk`, `android.cmdline-tools`, `android.platforms` and
+`android.build-tools` with one of eight states. A project's own Gradle Wrapper
+is reported `configured`, never executed: asking `gradlew --version` runs
+project-controlled code and can download a Gradle distribution.
+
+The Kotlin-toolchain tests are `.enabled(if: kotlinToolchainAvailable)`, so on
+this host they **skip**. A skip is visible in the output and is never counted
+as a pass. The smallest bootstrap that turns them into real runs is in
+[ADR 0010](../decisions/0010-kotlin-toolchain-strategy.md#the-smallest-bootstrap-that-would-close-this).
+
+### Negative controls
+
+Several of these tests are gates on claims APEX makes about itself, and a gate
+that has never failed is not a gate. Each one below has been broken on purpose
+and watched go red.
+
+The method, which applies to any new gate:
+
+```sh
+cp Sources/ApexSwift/SwiftPMChecks.swift /tmp/SwiftPMChecks.bak
 sed -i 's/guard executed > 0 else {/guard executed > -1 else {/' \
-    Sources/ApexVerification/SwiftPMChecks.swift
+    Sources/ApexSwift/SwiftPMChecks.swift
 swift test --filter zeroTestsPackageIsNotAPass     # must FAIL
-cp /tmp/SwiftPMChecks.bak Sources/ApexVerification/SwiftPMChecks.swift
+cp /tmp/SwiftPMChecks.bak Sources/ApexSwift/SwiftPMChecks.swift
 ```
 
 Restore from the copy, not from git: `git checkout -- <path>` would also discard
 any other uncommitted work in that file.
+
+#### The five mutations, and what caught each
+
+Run on 2026-12-05 against Swift 6.1.3 in the pinned container, all five applied
+at once. Baseline: `Test run with 246 tests passed`. Mutated:
+`Test run with 246 tests failed ... with 32 issues`. Every mutation was caught,
+by name:
+
+| Mutation | Where | Tests that went red |
+| --- | --- | --- |
+| Authorization always granted | `CheckContext.authorization(for:)` returns `true` | `An unauthorized build is 'not executed' and runs no process`; the same for `test` and `manifest`; `Authorizing one operation does not authorize another`; `A per-component policy can authorize without a command-line flag`; `An unauthorized Gradle task is not executed and the task it would have run is named`; `verify does not build or test a package unless authorized` |
+| Zero executed tests accepted as a pass | `swiftpm.test` returns `.passed` instead of `.inconclusive` | `A test command exiting 0 with zero executed tests is inconclusive, never passed`; `A real package whose test command exits 0 with zero tests is never a pass` |
+| Stale test reports accepted as fresh | `JUnitResults` compares against `Date.distantPast` | `A report older than the run is stale, and contributes nothing` |
+| A passing check that stops running read as no loss | `EvidenceDiff` classifies `passed` → non-passing as unchanged | `A passing check that stops running is a regression, for every non-passing outcome` |
+| A source file counted by every component above it | `ComponentDetector.assignSources` loops instead of choosing one owner | `A mixed Swift and Kotlin repository yields two components and counts each file once` |
+
+The authorization mutation is the one worth noting: six tests fired, including
+one through the real CLI, and three of them assert that a recording runner was
+asked to execute **nothing**. A guard that is only asserted through an outcome
+can be satisfied by a check that ran the process and then reported
+`not_executed`.
 
 ## Dogfooding
 
@@ -128,14 +183,16 @@ malformed source.
 ## Layout
 
 ```
-Sources/ApexCore          configuration, process execution, evidence, redaction
-Sources/ApexDiscovery     read-only inventory
-Sources/ApexVerification  capability probing and checks
-Sources/ApexReporting     persistence and rendering
-Sources/ApexCLI           argument parsing, help, dispatch
+Sources/ApexCore          vocabulary, configuration, process execution, evidence
+Sources/ApexDiscovery     read-only inventory and component detection
+Sources/ApexVerification  capability probing, adapter contract, test-report reading
+Sources/ApexSwift         the Swift adapter
+Sources/ApexKotlin        the Kotlin adapter
+Sources/ApexReporting     persistence, rendering and evidence comparison
+Sources/ApexCLI           argument parsing, help, dispatch, adapter composition
 Tests/ApexTests           the suite
-Fixtures/                 sample packages and syntax fixtures
-Documentation/            architecture, decisions, engineering, development
+Fixtures/                 sample projects, syntax, Kotlin, JUnit and schema fixtures
+Documentation/            architecture, decisions, engineering, development, guides
 Skills/                   reusable agent skill
 scripts/                  container build harness
 ```

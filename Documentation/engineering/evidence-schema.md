@@ -7,30 +7,63 @@ anything. This is the contract other tools and agents read.
 
 ```
 .apex/
-├── config.json                         configuration, schema version 1
-├── evidence/
-│   ├── run-<UTC timestamp>-<id>.json   one run record per verify
-│   └── logs/<id>/*.log                 retained stdout/stderr captures
-└── scratch/                            build scratch; safe to delete
+├── config.json                         configuration, schema version 1 or 2
+└── evidence/
+    ├── run-<UTC timestamp>-<id>.json   one run record per verify
+    └── logs/<id>/*.log                 retained stdout/stderr captures
 ```
 
 Run file names sort chronologically, so "latest" needs no index.
-`.apex/evidence/` and `.apex/scratch/` belong in `.gitignore`;
-`.apex/config.json` is meant to be committed.
+`.apex/evidence/` belongs in `.gitignore`; `.apex/config.json` is meant to be
+committed.
+
+Verification scratch is **not** written inside the project. It goes to a
+per-run directory under the system temporary directory, created with
+owner-only permissions, and is removed when the run returns. The only files
+APEX writes into a project are the evidence records and captured output above.
 
 ## Versioning
 
 Three schemas carry independent versions:
 
-| Schema | Field | Current |
-| --- | --- | --- |
-| Configuration | `schemaVersion` | 1 |
-| Run record | `schemaVersion` | 1 |
-| Project inventory | `schemaVersion` | 1 |
+| Schema | Field | Current | Also read |
+| --- | --- | --- | --- |
+| Configuration | `schemaVersion` | 2 | 1 |
+| Run record | `schemaVersion` | 2 | 1 |
+| Evidence bundle | `schemaVersion` | 2 | 1 |
+| Project inventory | `schemaVersion` | 2 | 1 |
+| Environment report | `schemaVersion` | 2 | 1 |
 
 Every reader checks the version before decoding anything else and fails with the
 version named, rather than producing a confusing decoding error. A file from a
 future version is refused, never partially read.
+
+**Version 2 is additive. Nothing was removed and nothing changed meaning.**
+Every field it added is optional with a documented default, so a version 1 file
+decodes unchanged and the new fields read as `nil`, which carries real
+information: *this run did not record that*. See
+[ADR 0009](../decisions/0009-additive-schema-versioning.md).
+
+**A file is never rewritten as a side effect of being read.** Only
+`apex init --force` replaces a configuration, and it says so. Historical
+evidence is never upgraded: a record written at schema 1 stays at schema 1,
+renders, and compares. This repository's own `.apex/config.json` is still at
+schema 1 on purpose, so compatibility is exercised every time anyone runs APEX
+on APEX, and `Fixtures/SchemaVersion1/` holds byte-for-byte copies of a
+configuration and a run record as APEX 0.1.0 wrote them.
+
+What version 2 added:
+
+| Shape | Field | Default when absent |
+| --- | --- | --- |
+| Configuration | `discovery.excludedSourceSuffixes` | nothing excluded |
+| Configuration | `verification.ecosystems`, `.components`, `.requiredCapabilities` | no restriction |
+| Configuration | `verification.swift`, `verification.kotlin` | no per-language policy |
+| Configuration | `verification.dockerImageDigest` | the image is not pinned |
+| Check evidence | `componentID`, `ecosystem` | unknown; a version 1 record has no components |
+| Inventory summary | `components`, `sourceCountsByLanguage` | unknown |
+| Project inventory | `components`, `gradleWrappers` | empty |
+| Source file | `language`, `componentID` | `swift`, no owner |
 
 Compatibility rules while APEX is below 1.0:
 
@@ -48,9 +81,9 @@ Compatibility rules while APEX is below 1.0:
 
 ```jsonc
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "evidence": {
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "apexVersion": "0.1.0",
     "runID": "4F34C77C-...",
     "generatedAt": "2026-12-05T08:42:33Z",
@@ -59,7 +92,7 @@ Compatibility rules while APEX is below 1.0:
     "hostPlatform": "Linux",
     "hostArchitecture": "x86_64",
     "checks": [ /* CheckEvidence */ ],
-    "inventory": { /* counts */ },
+    "inventory": { /* counts, components, sourceCountsByLanguage */ },
     "capabilities": [ /* id, state, detail */ ]
   },
   "inventory":   { /* full ProjectInventory, optional */ },
@@ -71,8 +104,10 @@ Compatibility rules while APEX is below 1.0:
 
 | Field | Meaning |
 | --- | --- |
-| `checkID` | Stable identifier, such as `swiftpm.test` |
+| `checkID` | Stable identifier, such as `swiftpm.test` or `kotlin.gradle.test` |
 | `checkVersion` | Raised when the check's meaning changes |
+| `componentID` | The component this check was run against, such as `gradle:app`. Absent in schema 1 |
+| `ecosystem` | `swift` or `kotlin`. Absent in schema 1 |
 | `title` | Human-readable name |
 | `outcome` | APEX's verdict; one of the seven outcomes |
 | `summary` | One sentence stating what was established |
@@ -93,6 +128,45 @@ correct, not contradictory.
 
 `testCounts.executed` is nullable. `null` means unknown. It is never written as
 `0` to stand in for unknown.
+
+`componentID` is `<build system>:<path relative to the project root>`, with the
+declaring bundle's name appended after `#` where one directory holds two
+components of the same build system, as an `.xcodeproj` and an `.xcworkspace`
+side by side do. It is stable across runs and is the key `apex diff` compares
+on, so two checks are compared only when their `checkID` and their
+`componentID` both match.
+
+## Components
+
+A **component** is one independently buildable part of a repository. Each
+source file belongs to exactly one, which is what makes a repository holding an
+iOS app and an Android app countable without double counting.
+
+```jsonc
+{
+  "id": "gradle:android/app",
+  "name": "app",
+  "relativePath": "android/app",
+  "classification": "android_application",
+  "ecosystem": "kotlin",                  // null where APEX ships no adapter
+  "buildSystems": ["gradle"],
+  "languages": ["kotlin"],
+  "targetPlatforms": ["android"],
+  "sourceCounts": { "production": 1, "test": 1, "unclassified": 0,
+                    "byLanguage": { "kotlin": 2 } },
+  "evidence": [
+    { "basis": "observed", "path": "android/app/build.gradle.kts",
+      "detail": "the build script declares the com.android.application plugin" }
+  ]
+}
+```
+
+`evidence[].basis` is `observed` or `inferred`, and the two are never merged. A
+plugin declaration read from a build script is observed; a multiplatform module
+guessed from source-set directory names is inferred, and says so.
+
+`ecosystem` is `null` for a component APEX can inventory but not verify, such
+as a Maven project or a Java-only Gradle module. Detection is not support.
 
 ## Privacy in persisted evidence
 
@@ -135,6 +209,32 @@ apex report --format json | jq '
 apex report --format json | jq -r '.evidence.checks[].limitations[]'
 ```
 
+```sh
+# Which component did each check actually cover?
+apex report --format json | jq '.evidence.checks | map({checkID, componentID, outcome})'
+
+# Did a Kotlin suite really run, or did Gradle just say BUILD SUCCESSFUL?
+apex report --format json | jq '
+  .evidence.checks[] | select(.checkID == "kotlin.gradle.test")
+  | {outcome, executed: .testCounts.executed, limitations}'
+```
+
 Exit codes make this usable without parsing: `0` nothing failed, `1` a failure
 or an inconclusive result, `2` bad invocation or no evidence, `3` APEX could not
 do the work.
+
+## Comparing two records
+
+```sh
+apex diff --baseline .apex/evidence/run-A.json --current .apex/evidence/run-B.json
+apex diff --baseline run-A.json --json
+```
+
+The comparison is its own schema, version 1, with a `verdict` of `regressed`,
+`improved`, `unchanged`, `scope_changed` or `incomparable`, and a `changes`
+array keyed by `checkID` and `componentID`. It exits 1 on a regression and 2
+when the two records cannot be compared.
+
+A check that passed in the baseline and did not run in the current record is a
+**regression**, not an improvement, even though no check failed. The rules are
+in [verification-model.md](verification-model.md#comparing-two-runs).

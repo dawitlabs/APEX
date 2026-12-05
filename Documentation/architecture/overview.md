@@ -6,21 +6,34 @@ Dependencies run one way, with no cycles. A module exists only where it has an
 implemented responsibility.
 
 ```
-ApexCLI  ──▶ ApexReporting ──▶ ApexVerification ──▶ ApexDiscovery ──▶ ApexCore
-   │              │                    │                   │              ▲
-   └──────────────┴────────────────────┴───────────────────┴──────────────┘
-                       (all may use ApexCore directly)
+                 ┌──▶ ApexSwift  ──┐
+ApexCLI  ────────┤                 ├──▶ ApexVerification ──▶ ApexDiscovery ──▶ ApexCore
+   │             └──▶ ApexKotlin ──┘                                 │             ▲
+   │                                                                 │             │
+   └──▶ ApexReporting ────────────────────────────────────────────────┴─────────────┘
 ```
 
 | Module | Responsibility | Knows nothing about |
 | --- | --- | --- |
-| `ApexCore` | Configuration, project location, process execution, redaction, the evidence schema, exit codes | Checks, reports, the CLI |
-| `ApexDiscovery` | Read-only filesystem inventory and classification | Running anything |
-| `ApexVerification` | Capability probing and the checks that produce evidence | How evidence is rendered or stored |
-| `ApexReporting` | Persisting run records and rendering them | How checks work |
-| `ApexCLI` | Argument parsing, help, terminal styling, command dispatch | Any business logic |
+| `ApexCore` | The shared vocabulary: ecosystem, language, build system, component, capability; configuration, project location, process execution, redaction, the evidence schema, exit codes | Checks, reports, the CLI |
+| `ApexDiscovery` | One read-only filesystem walk, component detection, source classification | Running anything |
+| `ApexVerification` | Capability probing, the adapter contract and registry, the check context, structured test-report reading | Any particular language |
+| `ApexSwift` | The Swift adapter: six checks | Kotlin, reporting, the CLI |
+| `ApexKotlin` | The Kotlin adapter: four checks | Swift, reporting, the CLI |
+| `ApexReporting` | Persisting run records, rendering them, comparing two of them | How checks work, and **how to run a process** |
+| `ApexCLI` | Argument parsing, help, terminal styling, command dispatch, composing the adapter registry | Any business logic |
 
-Two rules keep this honest:
+The two adapters are siblings: neither can see the other, and neither is
+reachable from reporting. Adding an ecosystem is a new target plus one line in
+`Sources/ApexCLI/Adapters.swift`. There is no plugin loader and no runtime
+registration ([ADR 0008](../decisions/0008-static-adapter-registry.md)).
+
+Three rules keep this honest:
+
+- **Reporting cannot execute anything.** `ApexReporting` depends on `ApexCore`
+  and `ApexDiscovery` only, so the module that renders evidence does not link
+  the one that spawns processes. That used to be a convention; the module graph
+  now enforces it. `EnvironmentReport` lives in `ApexCore` to make it possible.
 
 - **Argument handling never reaches business logic.** `ApexCLI` parses and
   validates, then calls into typed APIs. `Commands` works on validated values.
@@ -40,16 +53,18 @@ ProjectLocation          validate the root, resolve it once
 ApexConfiguration        load .apex/config.json, or defaults
       │
       ▼
-ProjectScanner           read-only walk  ──▶ ProjectInventory
-      │
+ProjectScanner           ONE read-only walk  ──▶ ProjectInventory
+      │                  ComponentDetector assigns each source to one component
       ▼
 EnvironmentProbe         resolve tools, run version commands ──▶ EnvironmentReport
       │
       ▼
 VerificationEngine       resolve the check selection (fails fast on a typo)
-      │                  run checks sequentially, each via ProcessRunning
+      │                  resolve the component scope (refuses an ambiguous monorepo)
+      │                  for each check × component: ask the registry for its
+      │                  adapter, build a CheckContext, run it
       ▼
-[CheckEvidence]          one per check, on every path
+[CheckEvidence]          one per check per component, on every path
       │
       ▼
 EvidenceBundle ─▶ RunRecord ─▶ EvidenceStore.save()  .apex/evidence/run-*.json
@@ -62,7 +77,14 @@ ApexExitCode             worst outcome decides
 ```
 
 `apex report` enters at `EvidenceStore.load()` and runs no verification. That is
-structural, not a convention: `report` has no access to the engine.
+structural, not a convention: `ApexReporting` does not link the engine.
+`apex diff` enters at the same point, loads two records and compares them.
+
+Discovery runs **once** for the whole repository, which is the reason two
+adapters cannot count the same source file twice. A check that walked the tree
+again would be the easy way to reintroduce that bug, so no check does:
+`CheckContext` hands each one the files in its scope through
+`inventory.absoluteSourcePaths(root:includeTests:language:componentID:)`.
 
 ## The process-execution seam
 
@@ -104,11 +126,13 @@ using it.
 
 | Adding | Goes in |
 | --- | --- |
-| A verification check | `ApexVerification`, registered in `VerificationEngine.availableCheckIDs` |
-| A field in the evidence | `ApexCore/Evidence.swift`, with the schema version considered |
+| A check for an existing ecosystem | that ecosystem's adapter module, declared in its `checks` |
+| A whole ecosystem | a new `ApexX` target, plus one line in `ApexCLI/Adapters.swift`. The guide is [adapter-development.md](../guides/adapter-development.md) |
+| A field in the evidence | `ApexCore/Evidence.swift`, additively, per [ADR 0009](../decisions/0009-additive-schema-versioning.md) |
 | A new report format | `ApexReporting/ReportRenderer.swift` and `ReportFormat` |
-| A discovery rule | `ApexDiscovery/ProjectScanner.swift` |
-| A command or flag | `ApexCLI`, with help text in `Help.swift` |
+| A discovery rule | `ApexDiscovery/EcosystemSignatures.swift` for the table, `ComponentDetector` for what it means |
+| A comparison rule | `ApexReporting/EvidenceDiff.swift` |
+| A command or flag | `ApexCLI`, with help text in `Help.swift`; the check list there is generated from the descriptors |
 
 A check that needs a new kind of subprocess behaviour extends
 `ProcessInvocation`, rather than reaching for `Process` directly.

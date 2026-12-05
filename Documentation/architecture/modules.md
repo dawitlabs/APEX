@@ -14,6 +14,42 @@ checks, required tools, applicable project types, and the evidence boundary —
 what its evidence will *not* establish, so the limitation is designed in rather
 than discovered later.
 
+## These are capabilities, not Apple modules
+
+The names below were coined while APEX verified Swift only, and several of the
+specifications that follow still read as Apple-specific. They are not. Each one
+names a **capability** that has an instantiation per ecosystem, and the names
+are kept because they are referenced elsewhere, not because the capability is
+Apple's.
+
+| Capability | Swift / Apple | Kotlin / JVM / Android |
+| --- | --- | --- |
+| 1 Native | Xcode, `xcodebuild`, SDK matrix, simulators | Android SDK, `assemble<Variant>`, compile SDK and `minSdk` matrix, emulators |
+| 2 Velocity | incremental SwiftPM and Xcode build timing | Gradle build scans, configuration-cache and build-cache hit rates, task timing |
+| 3 Media | asset catalogs, image and video pipeline | drawable and `mipmap` density sets, Compose resources, `res/raw` |
+| 4 Touch | gesture and haptic surfaces in UIKit and SwiftUI | touch targets and accessibility in Views and Compose |
+| 5 Efficiency | binary size, launch time, memory on device | APK and AAB size, method and dex counts, baseline profiles, startup |
+| 6 Ecosystem | SwiftPM and CocoaPods dependency health | Gradle and Maven dependency health, version catalogs, resolution conflicts |
+| 7 Intelligence | Core ML and on-device model integration | TensorFlow Lite, ML Kit, on-device model integration |
+| 8 Sentinel | regression comparison. **Partly shipped as `apex diff`** | the same command: it is language-independent and compares by component |
+| 9 Verification | the check and evidence core. **Shipped** | the same core: one adapter each, no Swift rules in it |
+| 10 Certification | install, launch and smoke on a real iPhone | install, launch and smoke on a real Android device |
+
+Two constraints follow, and they are already enforced:
+
+- **The universal core contains no hardcoded Apple rules.** `ApexCore` names
+  `apple` only as one case of `TargetPlatform`. Every Apple-specific decision
+  lives in `ApexSwift`, and every Gradle-specific decision in `ApexKotlin`.
+  Where a capability needs platform knowledge it belongs in that platform's
+  adapter, not in the core.
+- **No module is implemented ahead of its checks.** This document is a
+  specification; `Sources/` gains a target when it has working checks
+  ([ADR 0008](../decisions/0008-static-adapter-registry.md)).
+
+Rust, Go and TypeScript adapters are explicitly **not** in this plan. The
+adapter contract has two implementations; it is not yet proven enough to build
+a third against.
+
 ---
 
 ## 1. APEX Native
@@ -179,35 +215,45 @@ agent's conclusions are the agent's, not APEX's evidence.
 **Purpose.** Detect regression and drift across runs, which is what turns
 single-run evidence into a signal over time.
 
-**Intended checks.** `sentinel.diff` between two run records;
-`sentinel.regression` for a check that previously passed and now does not;
-`sentinel.assurance.drift` for coverage that silently became `skipped` or
-`not_executed`; `sentinel.baseline.verify`.
+**Shipped, in part, as `apex diff`.** The useful core of what was specified as
+`sentinel.diff`, `sentinel.regression` and `sentinel.assurance.drift` is one
+command in `ApexReporting`, deliberately language-independent: it compares
+`CheckEvidence` by check id and component id and knows nothing about Swift or
+Kotlin. See [verification-model.md](../engineering/verification-model.md#comparing-two-runs).
+
+**Still planned.** `sentinel.baseline.verify`: a committed baseline a run is
+checked against, so a regression fails CI without a second record to hand.
+Trend reporting across more than two runs.
 
 **Required tools.** Stored run records only.
 
 **Applies to.** Any project with at least two runs.
 
 **Evidence boundary.** Compares evidence, and inherits every limitation of the
-evidence compared. Two runs on different toolchains or hosts are not
-comparable, and Sentinel will refuse the comparison rather than report a
-difference it cannot attribute. The drift check matters most: a check quietly
+evidence compared. A check whose own version changed is reported
+`incomparable` rather than compared, two different projects are never compared,
+and a changed toolchain is reported as a scope change rather than a difference
+in the project. The drift case is the one it exists for: a check quietly
 becoming `not_executed` is the failure mode APEX exists to catch, and it looks
-like an improvement in any tool that counts only failures.
+like an improvement in any tool that counts only failures. `apex diff` calls it
+a regression and exits 1.
 
 ---
 
 ## 9. APEX Verification
 
-**Purpose.** The check and evidence core. **Shipped in 0.1**, as
-`ApexVerification` and the evidence schema in `ApexCore`.
+**Purpose.** The check and evidence core. **Shipped**, as `ApexVerification`,
+the adapter contract and registry, and the evidence schema in `ApexCore`.
 
-**Present checks.** `swift.syntax`, `swiftpm.manifest`, `swiftpm.build`,
-`swiftpm.test`, `apple.sdk`.
+**Present checks.** Swift: `swift.syntax`, `swift.typecheck`,
+`swiftpm.manifest`, `swiftpm.build`, `swiftpm.test`, `apple.sdk`. Kotlin:
+`kotlin.gradle.wrapper`, `kotlin.compile`, `kotlin.gradle.compile`,
+`kotlin.gradle.test`. The list `apex --help verify` prints is generated from
+the adapters the binary ships, so it cannot drift from this one.
 
-**Planned additions.** `swift.typecheck` as a level distinct from parsing;
-coverage ingestion; `--fail-on <outcome>` so CI can decide whether
-`inconclusive` blocks.
+**Planned additions.** Coverage ingestion; `--fail-on <outcome>` so CI can
+decide whether `inconclusive` blocks; a `kotlin.typecheck` distinct from
+compilation if `kotlinc` ever offers a parse-only mode worth relying on.
 
 **Evidence boundary.** Documented per check in
 [verification-model.md](../engineering/verification-model.md).
@@ -243,7 +289,8 @@ not current assurance.
 ## The handoff, which is the point
 
 A Linux host can reach level 4 of the
-[assurance ladder](../engineering/verification-model.md#the-ladder) and no
+[assurance ladder](../engineering/verification-model.md#the-ladder) for Swift,
+and for Kotlin only where a JVM and Gradle are installed, and no
 further. Rather than pretending otherwise, APEX records `unsupported` with the
 exact blocker. The planned handoff format makes that machine-readable: a Linux
 run states what it verified and what it could not, a macOS run completes the
