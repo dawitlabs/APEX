@@ -123,12 +123,27 @@ struct ComponentDetector {
         return components.filter { seen.insert($0.id).inserted }
     }
 
+    /// AndroidManifest.xml paths at or below a component directory.
+    private func androidManifestPaths(under directory: String) -> [String] {
+        let prefix = directory == "." ? "" : directory + "/"
+        return walker.foundManifests
+            .filter { $0.name == EcosystemSignatures.androidManifest }
+            .map(\.directory)
+            .filter { $0 == directory || $0.hasPrefix(prefix) }
+            .map { join($0, EcosystemSignatures.androidManifest) }
+    }
+
     private func gradleComponent(directory: String, manifests: [FoundManifest]) -> ProjectComponent? {
         let names = Set(manifests.map(\.name))
         let settings = EcosystemSignatures.gradleSettingsNames.intersection(names).sorted().first
         let buildScript = EcosystemSignatures.gradleBuildNames.intersection(names).sorted().first
-        let hasAndroidManifest = names.contains(EcosystemSignatures.androidManifest)
-        guard settings != nil || buildScript != nil || hasAndroidManifest else { return nil }
+        guard settings != nil || buildScript != nil else { return nil }
+        // An AndroidManifest.xml lives under a module's source set, not beside
+        // its build script, so it is looked for below this directory. It never
+        // declares a component of its own: a manifest in app/src/main is part
+        // of the component rooted at app.
+        let androidManifests = androidManifestPaths(under: directory)
+        let hasAndroidManifest = !androidManifests.isEmpty
 
         var evidence: [ClassificationEvidence] = []
         if let settings {
@@ -199,7 +214,7 @@ struct ComponentDetector {
 
         if hasAndroidManifest {
             evidence.append(ClassificationEvidence(
-                basis: .observed, path: join(directory, EcosystemSignatures.androidManifest),
+                basis: .observed, path: androidManifests.sorted().first,
                 detail: "an AndroidManifest.xml exists under this component"
             ))
             if classification == .gradleBuild {

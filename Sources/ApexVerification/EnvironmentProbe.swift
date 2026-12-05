@@ -168,7 +168,7 @@ public struct EnvironmentProbe: Sendable {
         do {
             let result = try await runner.run(ProcessInvocation(
                 executable: docker,
-                arguments: ["image", "inspect", image, "--format", "{{.Id}}"],
+                arguments: ["image", "inspect", image, "--format", "{{.Id}}\t{{json .RepoDigests}}"],
                 workingDirectory: workingDirectory,
                 timeout: timeout
             ))
@@ -179,26 +179,45 @@ public struct EnvironmentProbe: Sendable {
                     notes: ["image '\(image)' is not present locally. APEX does not pull images; run 'docker pull \(image)' yourself."]
                 )
             }
-            let digest = result.standardOutput.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let fields = result.standardOutput.text
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .split(separator: "\t", maxSplits: 1)
+                .map(String.init)
+            let imageID = fields.first ?? ""
+            let repoDigests = Self.repoDigests(fields.count > 1 ? fields[1] : "")
+
+            var notes: [String] = []
+            if repoDigests.isEmpty {
+                notes.append("This image carries no registry digest locally, so only its local id can be compared. A local id is not a registry digest.")
+            } else if repoDigests.allSatisfy({ $0.hasSuffix(imageID.replacingOccurrences(of: "sha256:", with: "")) }) {
+                // A registry manifest digest is never equal to an image config
+                // id. Where docker reports one as the other, the local store
+                // has no registry digest to give and pinning this value would
+                // pin a local artifact under a registry's name.
+                notes.append("docker reports this image's registry digest as its own local id, so it is not a registry manifest digest and must not be pinned as one. Obtain the real digest with 'docker manifest inspect \(image)'.")
+            }
+
             if let expected = expectedDigest {
-                guard digest.contains(expected) else {
+                let identities = [imageID] + repoDigests
+                guard identities.contains(where: { $0.contains(expected) }) else {
                     return Capability(
                         id: "docker.image", name: "Configured Swift container image \(image)", state: .incompatible,
-                        detail: "\(image) reports \(digest.prefix(19)), not the configured \(expected.prefix(19))",
+                        detail: "\(image) reports \(identities.map { String($0.prefix(19)) }.joined(separator: ", ")), not the configured \(expected.prefix(19))",
                         exitCode: result.exitCode,
-                        notes: [
+                        notes: notes + [
                             "verification.dockerImageDigest names the image this project was verified against; the local image is a different one.",
-                            "A local image id is not a registry digest. Pin the digest from 'docker image inspect --format {{index .RepoDigests 0}}'.",
+                            "The configured value is compared against both the local image id and its registry digests.",
                         ]
                     )
                 }
+            } else {
+                notes.append("No verification.dockerImageDigest is configured, so the image's identity is not pinned.")
             }
             return Capability(
                 id: "docker.image", name: "Configured Swift container image \(image)", state: .available,
-                detail: "\(image) (\(digest.prefix(19)))", exitCode: result.exitCode,
-                notes: expectedDigest == nil
-                    ? ["No verification.dockerImageDigest is configured, so the image's identity is not pinned."]
-                    : []
+                detail: "\(image) (\(repoDigests.first ?? imageID))",
+                exitCode: result.exitCode,
+                notes: notes
             )
         } catch {
             return Capability(
@@ -206,6 +225,14 @@ public struct EnvironmentProbe: Sendable {
                 notes: ["could not query docker: \(error)"]
             )
         }
+    }
+
+    /// `{{json .RepoDigests}}` renders a JSON array of `repo@sha256:...`.
+    public static func repoDigests(_ json: String) -> [String] {
+        guard let data = json.data(using: .utf8),
+              let array = try? JSONSerialization.jsonObject(with: data) as? [String]
+        else { return [] }
+        return array
     }
 
     /// Apple-only capabilities. The macOS branch is implemented but has not been

@@ -61,10 +61,9 @@ public struct GradleChecks: Sendable {
         }
         guard context.authorization(for: Self.compileDescriptor) else {
             return builder.notAuthorized(
-                summary: "Running a Gradle task executes the build script, its plugins and any build logic they load, and was not authorized.",
+                summary: "Running \(tasks.joined(separator: ", ")) executes the build script, its plugins and any build logic they load, and was not authorized.",
                 flag: "--allow-build",
-                setting: "verification.allowBuildExecution",
-                extra: ["Tasks that would have run: \(tasks.joined(separator: ", "))."]
+                setting: "verification.allowBuildExecution"
             )
         }
 
@@ -163,7 +162,7 @@ public struct GradleChecks: Sendable {
         guard context.authorization(for: Self.testDescriptor) else {
             return builder.finish(
                 outcome: .notExecuted,
-                summary: "Running a Gradle test task executes the build and the tests themselves, and was not authorized.",
+                summary: "Running \(tasks.joined(separator: ", ")) executes the build and the tests themselves, and was not authorized.",
                 testCounts: TestCounts(executed: nil, failed: nil, testFilesDiscovered: testFileCount),
                 limitations: [
                     "Pass --allow-test, or set verification.allowTestExecution, to run it.",

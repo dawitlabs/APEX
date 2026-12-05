@@ -115,6 +115,12 @@ public struct GradleRunner: Sendable {
             }
             return .success(GradleRunner(executable: script.path, source: .projectWrapper, buildRoot: buildRoot, gradleUserHome: home))
         }
+        // The environment probe already resolved Gradle, and resolving it twice
+        // invites the two answers to disagree.
+        let probed = context.environment.capability("gradle")
+        if let gradle = probed?.state.isExecutable == true ? probed?.path : nil {
+            return .success(GradleRunner(executable: gradle, source: .hostInstallation, buildRoot: buildRoot, gradleUserHome: home))
+        }
         if let gradle = SystemProcessRunner.resolve(executable: "gradle") {
             return .success(GradleRunner(executable: gradle, source: .hostInstallation, buildRoot: buildRoot, gradleUserHome: home))
         }
