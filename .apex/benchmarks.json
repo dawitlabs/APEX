@@ -1,0 +1,435 @@
+{
+  "benchmarks": [
+    {
+      "arguments": [
+        "--version"
+      ],
+      "buildConfiguration": "release",
+      "description": "Process start to the first line of output. This is the floor under every other APEX command.",
+      "executable": ".build/release/apex",
+      "id": "cli.startup",
+      "measuredIterations": 20,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists"
+      ],
+      "timeoutSeconds": 30,
+      "warmupIterations": 3,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "--help"
+      ],
+      "buildConfiguration": "release",
+      "description": "Help generation, which walks the adapter and rule registries this binary ships.",
+      "executable": ".build/release/apex",
+      "id": "cli.help",
+      "measuredIterations": 20,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists"
+      ],
+      "timeoutSeconds": 30,
+      "warmupIterations": 3,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "inspect",
+        ".",
+        "--json"
+      ],
+      "buildConfiguration": "release",
+      "description": "One read-only discovery walk over this repository, serialized to JSON. Executes nothing of the project it inspects.",
+      "executable": ".build/release/apex",
+      "id": "discovery.inspect.repository",
+      "inputIdentity": "the APEX repository working tree",
+      "measuredIterations": 10,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists"
+      ],
+      "timeoutSeconds": 60,
+      "warmupIterations": 2,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "inspect",
+        "Fixtures/MixedRepository",
+        "--json"
+      ],
+      "buildConfiguration": "release",
+      "description": "Discovery over the small mixed Swift-and-Android fixture, as a lower bound for inventory cost.",
+      "executable": ".build/release/apex",
+      "id": "discovery.inspect.fixture",
+      "inputIdentity": "Fixtures/MixedRepository",
+      "measuredIterations": 15,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists"
+      ],
+      "timeoutSeconds": 30,
+      "warmupIterations": 2,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "audit",
+        ".",
+        "--json"
+      ],
+      "buildConfiguration": "release",
+      "description": "Discovery, then every applicable Sentinel rule over this repository, then the findings report as JSON.",
+      "executable": ".build/release/apex",
+      "id": "sentinel.audit.repository",
+      "inputIdentity": "the APEX repository working tree",
+      "measuredIterations": 10,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists"
+      ],
+      "timeoutSeconds": 120,
+      "warmupIterations": 2,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "audit",
+        ".",
+        "--format",
+        "sarif",
+        "--no-baseline"
+      ],
+      "buildConfiguration": "release",
+      "description": "The same audit rendered as SARIF 2.1.0, so the cost of a second renderer over identical evidence is visible.",
+      "executable": ".build/release/apex",
+      "id": "reporting.audit.sarif",
+      "inputIdentity": "the APEX repository working tree",
+      "measuredIterations": 10,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists"
+      ],
+      "timeoutSeconds": 120,
+      "warmupIterations": 2,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "verify",
+        "Fixtures/SamplePackage",
+        "--checks",
+        "swift.syntax",
+        "--no-save"
+      ],
+      "buildConfiguration": "release",
+      "description": "A real verification run: discovery, one swiftc parse invocation per source group, evidence assembled and rendered. The elapsed time includes the compiler, which is a child of the measured process.",
+      "executable": ".build/release/apex",
+      "id": "verification.syntax.fixture",
+      "inputIdentity": "Fixtures/SamplePackage",
+      "measuredIterations": 5,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists",
+        "a Swift toolchain on PATH, because this workload invokes swiftc"
+      ],
+      "timeoutSeconds": 300,
+      "warmupIterations": 1,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "inspect",
+        ".apex/benchmark-fixtures/SyntheticMixed",
+        "--json"
+      ],
+      "buildConfiguration": "release",
+      "description": "Discovery over a generated mixed-language tree of several thousand sources, to show how inventory cost scales with file count.",
+      "executable": ".build/release/apex",
+      "id": "discovery.inspect.synthetic",
+      "inputIdentity": "scripts/generate-benchmark-fixtures.sh, 12 components, 4800 sources",
+      "measuredIterations": 5,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists",
+        "./scripts/generate-benchmark-fixtures.sh, which writes the synthetic tree under .apex/benchmark-fixtures and is not committed"
+      ],
+      "timeoutSeconds": 300,
+      "warmupIterations": 1,
+      "workloadVersion": 1
+    }
+  ],
+  "budgets": [
+    {
+      "benchmark": "cli.startup",
+      "failureBehavior": "fail",
+      "id": "cli.startup.wall",
+      "maximum": 0.03,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "cli.startup",
+      "failureBehavior": "fail",
+      "id": "cli.startup.maxrss",
+      "maximum": 41943040,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "cli.help",
+      "failureBehavior": "fail",
+      "id": "cli.help.wall",
+      "maximum": 0.03,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "cli.help",
+      "failureBehavior": "fail",
+      "id": "cli.help.maxrss",
+      "maximum": 41943040,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "discovery.inspect.repository",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.repository.wall",
+      "maximum": 0.3,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "discovery.inspect.repository",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.repository.maxrss",
+      "maximum": 41943040,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "discovery.inspect.fixture",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.fixture.wall",
+      "maximum": 0.15,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "discovery.inspect.fixture",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.fixture.maxrss",
+      "maximum": 41943040,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "sentinel.audit.repository",
+      "failureBehavior": "fail",
+      "id": "sentinel.audit.repository.wall",
+      "maximum": 2.0,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "sentinel.audit.repository",
+      "failureBehavior": "fail",
+      "id": "sentinel.audit.repository.maxrss",
+      "maximum": 50331648,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "reporting.audit.sarif",
+      "failureBehavior": "fail",
+      "id": "reporting.audit.sarif.wall",
+      "maximum": 2.0,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "reporting.audit.sarif",
+      "failureBehavior": "fail",
+      "id": "reporting.audit.sarif.maxrss",
+      "maximum": 58720256,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "verification.syntax.fixture",
+      "failureBehavior": "fail",
+      "id": "verification.syntax.fixture.wall",
+      "maximum": 5.0,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "verification.syntax.fixture",
+      "failureBehavior": "fail",
+      "id": "verification.syntax.fixture.maxrss",
+      "maximum": 134217728,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "discovery.inspect.synthetic",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.synthetic.wall",
+      "maximum": 4.0,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "discovery.inspect.synthetic",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.synthetic.maxrss",
+      "maximum": 50331648,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    }
+  ],
+  "limits": {
+    "maximumCapturedBytesPerIteration": 4194304,
+    "maximumMeasuredIterations": 200,
+    "maximumTimeoutSeconds": 900,
+    "maximumTotalSeconds": 1800,
+    "maximumWarmupIterations": 20
+  },
+  "schemaVersion": 1
+}

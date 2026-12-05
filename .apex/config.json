@@ -47,6 +47,16 @@
         },
         {
           "from": "core",
+          "reason": "Package.swift does not list ApexPerformance as a dependency of ApexCore",
+          "to": "performance"
+        },
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexCore",
+          "to": "benchmark"
+        },
+        {
+          "from": "core",
           "reason": "Package.swift does not list ApexSwift as a dependency of ApexCore",
           "to": "swift"
         },
@@ -77,6 +87,16 @@
         },
         {
           "from": "discovery",
+          "reason": "Package.swift does not list ApexPerformance as a dependency of ApexDiscovery",
+          "to": "performance"
+        },
+        {
+          "from": "discovery",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexDiscovery",
+          "to": "benchmark"
+        },
+        {
+          "from": "discovery",
           "reason": "Package.swift does not list ApexSwift as a dependency of ApexDiscovery",
           "to": "swift"
         },
@@ -99,6 +119,16 @@
           "from": "verification",
           "reason": "Package.swift does not list ApexSentinel as a dependency of ApexVerification",
           "to": "sentinel"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexPerformance as a dependency of ApexVerification",
+          "to": "performance"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexVerification",
+          "to": "benchmark"
         },
         {
           "from": "verification",
@@ -127,6 +157,16 @@
         },
         {
           "from": "sentinel",
+          "reason": "Package.swift does not list ApexPerformance as a dependency of ApexSentinel",
+          "to": "performance"
+        },
+        {
+          "from": "sentinel",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexSentinel",
+          "to": "benchmark"
+        },
+        {
+          "from": "sentinel",
           "reason": "Package.swift does not list ApexSwift as a dependency of ApexSentinel",
           "to": "swift"
         },
@@ -146,6 +186,81 @@
           "to": "cli"
         },
         {
+          "from": "performance",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexPerformance",
+          "to": "verification"
+        },
+        {
+          "from": "performance",
+          "reason": "Package.swift does not list ApexSentinel as a dependency of ApexPerformance",
+          "to": "sentinel"
+        },
+        {
+          "from": "performance",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexPerformance",
+          "to": "benchmark"
+        },
+        {
+          "from": "performance",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexPerformance",
+          "to": "swift"
+        },
+        {
+          "from": "performance",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexPerformance",
+          "to": "kotlin"
+        },
+        {
+          "from": "performance",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexPerformance",
+          "to": "reporting"
+        },
+        {
+          "from": "performance",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexPerformance",
+          "to": "cli"
+        },
+        {
+          "from": "benchmark",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexBenchmark",
+          "to": "verification"
+        },
+        {
+          "from": "benchmark",
+          "reason": "Package.swift does not list ApexSentinel as a dependency of ApexBenchmark",
+          "to": "sentinel"
+        },
+        {
+          "from": "benchmark",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexBenchmark",
+          "to": "swift"
+        },
+        {
+          "from": "benchmark",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexBenchmark",
+          "to": "kotlin"
+        },
+        {
+          "from": "benchmark",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexBenchmark",
+          "to": "reporting"
+        },
+        {
+          "from": "benchmark",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexBenchmark",
+          "to": "cli"
+        },
+        {
+          "from": "swift",
+          "reason": "Package.swift does not list ApexPerformance as a dependency of ApexSwift",
+          "to": "performance"
+        },
+        {
+          "from": "swift",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexSwift",
+          "to": "benchmark"
+        },
+        {
           "from": "swift",
           "reason": "Package.swift does not list ApexKotlin as a dependency of ApexSwift",
           "to": "kotlin"
@@ -159,6 +274,16 @@
           "from": "swift",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexSwift",
           "to": "cli"
+        },
+        {
+          "from": "kotlin",
+          "reason": "Package.swift does not list ApexPerformance as a dependency of ApexKotlin",
+          "to": "performance"
+        },
+        {
+          "from": "kotlin",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexKotlin",
+          "to": "benchmark"
         },
         {
           "from": "kotlin",
@@ -179,6 +304,11 @@
           "from": "reporting",
           "reason": "Package.swift does not list ApexVerification as a dependency of ApexReporting",
           "to": "verification"
+        },
+        {
+          "from": "reporting",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexReporting",
+          "to": "benchmark"
         },
         {
           "from": "reporting",
@@ -231,6 +361,24 @@
           "name": "sentinel",
           "paths": [
             "Sources/ApexSentinel"
+          ]
+        },
+        {
+          "modules": [
+            "ApexPerformance"
+          ],
+          "name": "performance",
+          "paths": [
+            "Sources/ApexPerformance"
+          ]
+        },
+        {
+          "modules": [
+            "ApexBenchmark"
+          ],
+          "name": "benchmark",
+          "paths": [
+            "Sources/ApexBenchmark"
           ]
         },
         {

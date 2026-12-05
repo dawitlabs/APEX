@@ -6,3 +6,5 @@
 .apex/scratch/
 Fixtures/*/.build/
 Toolchains/
+.apex/benchmark-fixtures/
+.apex/performance/
