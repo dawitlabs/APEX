@@ -171,9 +171,11 @@ public struct VerificationEngine: Sendable {
             }
             let scopes = components.filter { adapter.claims($0) }
             guard !scopes.isEmpty else {
+                // Stamped with the component it was evaluated against, so a
+                // skipped check keys the same way in apex diff as a run one.
                 evidence.append(Self.noMatchingScope(
                     descriptor: descriptor,
-                    context: context(for: nil),
+                    context: context(for: components.first ?? nil),
                     selection: request.selection,
                     inventory: request.inventory
                 ))
