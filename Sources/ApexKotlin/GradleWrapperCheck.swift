@@ -106,7 +106,7 @@ public struct GradleWrapperCheck: Sendable {
         }
         return builder.finish(
             outcome: .passed,
-            summary: "\(wrappers.count) Gradle Wrapper configuration\(wrappers.count == 1 ? "" : "s") declare an https distribution: \(details.joined(separator: ", ")).",
+            summary: "\(wrappers.count) Gradle Wrapper\(wrappers.count == 1 ? " declares" : "s declare") an https distribution: \(details.joined(separator: ", ")).",
             files: tally,
             diagnostics: findings,
             limitations: limitations

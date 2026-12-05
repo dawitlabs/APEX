@@ -29,7 +29,7 @@ public enum Recommendations {
         ],
         "swift.typecheck": [
             .failed: "Fix the type errors listed above.",
-            .skipped: "Nothing could be type-checked in an isolated context. Configure verification.swift.typecheckSourceGroups to state groups that compile together.",
+            .inconclusive: "Nothing could be type-checked in an isolated context. Configure verification.swift.typecheckSourceGroups to state groups that compile together.",
         ],
         "swiftpm.manifest": [
             .notExecuted: "Run 'apex verify --checks swiftpm.manifest --allow-manifest' to read the package's declared targets.",
@@ -143,6 +143,19 @@ public struct ReportRenderer: Sendable {
 
     // MARK: Terminal
 
+    /// The outcome mix, appended to the status word. A run whose only passing
+    /// check is one that reads a file is not the same as a verified project,
+    /// and the status line must not let the two look alike.
+    static func composition(_ evidence: EvidenceBundle) -> String {
+        let counts = CheckOutcome.allCases.compactMap { outcome -> String? in
+            let count = evidence.checks(withOutcome: outcome).count
+            return count == 0 ? nil : "\(count) \(outcome.rawValue)"
+        }
+        guard counts.count > 1 else { return "" }
+        let withheld = evidence.checks.filter { !$0.outcome.isPassing }.count
+        return "  (\(counts.joined(separator: ", ")); \(withheld) established nothing)"
+    }
+
     public func terminal(_ record: RunRecord) -> String {
         var lines: [String] = []
         let evidence = record.evidence
@@ -153,7 +166,7 @@ public struct ReportRenderer: Sendable {
         if let revision = evidence.checks.compactMap(\.sourceRevision).first {
             lines.append("Revision: \(revision)")
         }
-        lines.append("Status:   \(statusText(evidence.overallStatus))")
+        lines.append("Status:   \(statusText(evidence.overallStatus))\(Self.composition(evidence))")
         lines.append("")
 
         if let inventory = record.inventory {
