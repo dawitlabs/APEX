@@ -161,6 +161,9 @@ public struct ReportRenderer: Sendable {
                 for framework in counts.frameworks {
                     lines.append("             \(framework.framework): \(framework.executed.map(String.init) ?? "unknown") executed (\(framework.source))")
                 }
+                if let testFiles = counts.testFilesDiscovered {
+                    lines.append("             \(testFiles) test source files discovered (files, not tests)")
+                }
             }
             for command in check.commands where style.verbose {
                 lines.append("      ran: \(command.executable) \(command.arguments.joined(separator: " ")) → exit \(command.exitCode.map(String.init) ?? "n/a")")
