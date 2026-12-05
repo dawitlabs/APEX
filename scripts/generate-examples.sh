@@ -93,6 +93,7 @@ normalize() {
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+/<timestamp>/g' \
         -e 's/"durationSeconds" : [0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/"durationSeconds" : 0/g' \
         -e 's/"(standardOutputBytes|standardErrorBytes|byteCount)" : [0-9]+/"\1" : 0/g' \
+        -e 's/\(([0-9]+) bytes\)/(0 bytes)/g' \
         -e 's/[0-9]+\.[0-9]{2}s/<duration>/g' \
         -e 's/in [0-9]+\.[0-9]+ \([0-9.]+\) seconds/in <duration>/g' \
         -e 's/after [0-9]+\.[0-9]+ seconds/after <duration>/g' \

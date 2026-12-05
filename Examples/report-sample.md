@@ -135,7 +135,7 @@ Limitations:
 
 Artifacts:
 
-- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (200 bytes)
+- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (0 bytes)
 - stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (0 bytes)
 
 ### `swiftpm.test` — Swift package tests
@@ -157,8 +157,8 @@ Limitations:
 
 Artifacts:
 
-- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (1226 bytes)
-- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (1248 bytes)
+- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (0 bytes)
+- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (0 bytes)
 
 ### `apple.sdk` — Apple SDK verification availability
 
