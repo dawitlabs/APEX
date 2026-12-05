@@ -1,0 +1,213 @@
+{
+  "accessibility": {
+    "nativeVerification": [
+      {
+        "capability": "screen_reader_interaction",
+        "id": "voiceover-checkout",
+        "platform": "apple",
+        "workflow": "With VoiceOver on, swipe through the payment sheet and confirm every control is reached, named, and announces its state after a change."
+      },
+      {
+        "capability": "screen_reader_interaction",
+        "id": "talkback-checkout",
+        "platform": "android",
+        "workflow": "With TalkBack on, explore by touch across the payment sheet and confirm the total is announced before the Pay button."
+      },
+      {
+        "capability": "focus_restoration",
+        "id": "focus-after-sheet",
+        "platform": "apple",
+        "workflow": "Dismiss the payment sheet and confirm focus returns to the control that opened it."
+      },
+      {
+        "capability": "dynamic_text_sizing",
+        "id": "dynamic-text-checkout",
+        "platform": "apple",
+        "workflow": "At the largest accessibility text size, confirm the total and the Pay button are both fully visible and reachable."
+      },
+      {
+        "capability": "colour_independence",
+        "id": "colour-independent-errors",
+        "platform": "android",
+        "workflow": "Trigger a declined card and confirm the failure is stated in text, not only by the field turning red."
+      }
+    ],
+    "nonTextContrast": [
+      {
+        "background": "#FFFFFF",
+        "description": "The card field's border against the sheet",
+        "foreground": "#BDBDBD",
+        "id": "field-border"
+      }
+    ],
+    "textContrast": [
+      {
+        "background": "#FFFFFF",
+        "description": "Body copy on the card surface",
+        "fontSize": 16,
+        "fontSizeUnit": "css_points",
+        "foreground": "#4A4A4A",
+        "id": "body-on-surface",
+        "standard": "wcag22_aa"
+      },
+      {
+        "background": "#2E7D32",
+        "description": "The price, reversed out of the accent",
+        "fontSize": 22,
+        "fontSizeUnit": "css_points",
+        "foreground": "#FFFFFF",
+        "id": "price-on-accent",
+        "standard": "wcag22_aa"
+      },
+      {
+        "background": "#FFFFFF",
+        "description": "The caption under the total",
+        "fontSize": 12,
+        "fontSizeUnit": "css_points",
+        "foreground": "#9E9E9E",
+        "id": "caption-on-surface",
+        "standard": "wcag22_aa"
+      },
+      {
+        "background": {
+          "alpha": 0.4,
+          "blue": 0.2,
+          "green": 0.2,
+          "red": 0.2
+        },
+        "description": "A label over an unknown photograph",
+        "fontSize": 14,
+        "fontSizeUnit": "ios_points",
+        "foreground": "#FFFFFF",
+        "id": "label-over-image",
+        "standard": "wcag22_aa"
+      }
+    ],
+    "touchTargets": [
+      {
+        "description": "The Pay button",
+        "height": 50,
+        "id": "pay-button",
+        "standard": "apple_hig",
+        "unit": "ios_points",
+        "width": 320
+      },
+      {
+        "description": "The sheet's close chevron",
+        "height": 32,
+        "id": "close-chevron",
+        "standard": "apple_hig",
+        "unit": "ios_points",
+        "width": 32
+      },
+      {
+        "description": "The overflow menu on Android",
+        "height": 48,
+        "id": "android-overflow",
+        "standard": "material_design",
+        "unit": "android_dp",
+        "width": 40
+      },
+      {
+        "description": "The remove link in the web receipt",
+        "height": 24,
+        "id": "web-remove-link",
+        "standard": "wcag22_minimum",
+        "unit": "css_pixels",
+        "width": 24
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "description": "The payment sheet owns one charge at a time, releases the sheet, and never commits a cancelled tap.",
+      "haptics": {
+        "forbidAfterCancellation": true,
+        "forbidAgainstUserPreference": true,
+        "forbidDuplicatePerInteraction": true
+      },
+      "id": "checkout",
+      "images": {
+        "forbidDecodeAboveRequestedSize": true,
+        "maximumAdmittedCacheCostBytes": 4194304,
+        "maximumDecodedPixels": 2073600
+      },
+      "motion": {
+        "requireTerminalEvent": true
+      },
+      "operations": [
+        {
+          "operations": "charge-*",
+          "ownership": "latest_intent",
+          "requireTerminalEvent": true
+        },
+        {
+          "operations": "banner-*",
+          "ownership": "concurrent"
+        }
+      ],
+      "requireInteractionTerminalEvent": true,
+      "requiredDeclaredProvenance": "recorded",
+      "requiredMetrics": [
+        "interaction.commit.latency",
+        "image.readiness.latency"
+      ],
+      "resources": [
+        {
+          "exclusive": true,
+          "ownerScope": "session",
+          "requireReleaseWithinScenario": true,
+          "resources": "payment-sheet"
+        }
+      ],
+      "scenarios": [
+        "checkout.*",
+        "clocks.split",
+        "defective.duplicates"
+      ]
+    },
+    {
+      "description": "One playback session at a time, no superseded readiness callback may start it, and the decoder is released inside the scenario.",
+      "id": "playback",
+      "playback": {
+        "exclusivePlayback": true,
+        "forbidStaleReadiness": true
+      },
+      "requiredDeclaredProvenance": "recorded",
+      "requiredMetrics": [
+        "media.playback.latency",
+        "media.rebuffering.ratio"
+      ],
+      "resources": [
+        {
+          "exclusive": true,
+          "requireReleaseWithinScenario": true,
+          "resources": "video-decoder"
+        }
+      ],
+      "scenarios": [
+        "player.*"
+      ]
+    },
+    {
+      "description": "A cached avatar belongs to the account that fetched it and is never handed to another without an explicit transfer.",
+      "id": "accounts",
+      "requiredDeclaredProvenance": "recorded",
+      "resources": [
+        {
+          "ownerScope": "account",
+          "resources": "avatar-cache"
+        }
+      ],
+      "scenarios": [
+        "account.*"
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "traces": [
+    "traces/account-owner-change.json",
+    "traces/checkout-verified.json",
+    "traces/playback-verified.json"
+  ]
+}

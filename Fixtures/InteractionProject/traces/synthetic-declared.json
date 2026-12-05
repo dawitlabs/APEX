@@ -1,0 +1,210 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "synthetic",
+  "generatedAt": "2026-12-01T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session."
+  ],
+  "producer": {
+    "name": "a generator",
+    "notes": [
+      "Hand-written fixture for APEX's own tests."
+    ],
+    "version": "1.0.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "epochDescription": "an arbitrary origin chosen by the producer",
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "checkout",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "displayRefreshHz": 120,
+        "dynamicTextScale": 1.0,
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2",
+        "reducedMotionEnabled": false
+      },
+      "events": [
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e1",
+          "interactionID": "tap-pay",
+          "kind": "interaction.started",
+          "phase": "began",
+          "sequence": 1,
+          "timestampNanoseconds": 4000000
+        },
+        {
+          "attributes": {
+            "hapticSemantic": "selection"
+          },
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e2",
+          "interactionID": "tap-pay",
+          "kind": "haptic.requested",
+          "sequence": 2,
+          "timestampNanoseconds": 5000000
+        },
+        {
+          "attributes": {
+            "audioCoordinated": false,
+            "hapticCapabilityPresent": true,
+            "hapticSemantic": "selection",
+            "hapticUserPreferenceEnabled": true
+          },
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e3",
+          "interactionID": "tap-pay",
+          "kind": "haptic.emitted",
+          "sequence": 3,
+          "timestampNanoseconds": 7000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e4",
+          "kind": "resource.acquired",
+          "resourceID": "payment-sheet",
+          "resourceOwner": {
+            "identifier": "session-7",
+            "scope": "session"
+          },
+          "sequence": 4,
+          "timestampNanoseconds": 11000000
+        },
+        {
+          "clockID": "monotonic",
+          "generation": 1,
+          "id": "checkout.tap-to-commit-e5",
+          "interactionID": "tap-pay",
+          "kind": "operation.started",
+          "operationID": "charge-1",
+          "sequence": 5,
+          "timestampNanoseconds": 15000000
+        },
+        {
+          "attributes": {
+            "requestedHeight": 220,
+            "requestedWidth": 390
+          },
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e6",
+          "kind": "image.requested",
+          "operationID": "charge-1",
+          "sequence": 6,
+          "timestampNanoseconds": 19000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e7",
+          "kind": "image.cache.miss",
+          "operationID": "charge-1",
+          "sequence": 7,
+          "timestampNanoseconds": 20000000
+        },
+        {
+          "attributes": {
+            "decodedBytesMeasured": 343200,
+            "decodedHeight": 220,
+            "decodedWidth": 390,
+            "encodedBytes": 41200,
+            "requestedHeight": 220,
+            "requestedWidth": 390,
+            "sourceHeight": 880,
+            "sourceWidth": 1560
+          },
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e8",
+          "kind": "image.decoded",
+          "operationID": "charge-1",
+          "sequence": 8,
+          "timestampNanoseconds": 38000000
+        },
+        {
+          "attributes": {
+            "cacheCostBytes": 343200
+          },
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e9",
+          "kind": "image.cache.admitted",
+          "operationID": "charge-1",
+          "sequence": 9,
+          "timestampNanoseconds": 39000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e10",
+          "kind": "image.display.ready",
+          "operationID": "charge-1",
+          "sequence": 10,
+          "timestampNanoseconds": 41000000
+        },
+        {
+          "clockID": "monotonic",
+          "generation": 1,
+          "id": "checkout.tap-to-commit-e11",
+          "interactionID": "tap-pay",
+          "kind": "operation.completed",
+          "operationID": "charge-1",
+          "phase": "ended",
+          "sequence": 11,
+          "timestampNanoseconds": 53000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e12",
+          "interactionID": "tap-pay",
+          "kind": "animation.started",
+          "operationID": "charge-1",
+          "sequence": 12,
+          "timestampNanoseconds": 54000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e13",
+          "interactionID": "tap-pay",
+          "kind": "animation.completed",
+          "operationID": "charge-1",
+          "sequence": 13,
+          "timestampNanoseconds": 294000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e14",
+          "kind": "resource.released",
+          "resourceID": "payment-sheet",
+          "resourceOwner": {
+            "identifier": "session-7",
+            "scope": "session"
+          },
+          "sequence": 14,
+          "timestampNanoseconds": 298000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "checkout.tap-to-commit-e15",
+          "interactionID": "tap-pay",
+          "kind": "interaction.committed",
+          "phase": "ended",
+          "sequence": 15,
+          "timestampNanoseconds": 302000000
+        }
+      ],
+      "knownGaps": [],
+      "notes": [],
+      "scenarioID": "checkout.tap-to-commit",
+      "title": "A generated stand-in for the checkout scenario"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "synthetic-001"
+}

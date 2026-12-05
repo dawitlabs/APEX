@@ -1,0 +1,71 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "recorded",
+  "generatedAt": "2026-12-01T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session."
+  ],
+  "producer": {
+    "name": "example-ios-instrumentation",
+    "notes": [
+      "Hand-written fixture for APEX's own tests."
+    ],
+    "version": "1.0.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "epochDescription": "an arbitrary origin chosen by the producer",
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "accounts",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "displayRefreshHz": 120,
+        "dynamicTextScale": 1.0,
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2",
+        "reducedMotionEnabled": false
+      },
+      "events": [
+        {
+          "clockID": "monotonic",
+          "id": "account.switch-e1",
+          "kind": "resource.acquired",
+          "resourceID": "avatar-cache",
+          "resourceOwner": {
+            "identifier": "account-a@example.test",
+            "scope": "account"
+          },
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "clockID": "monotonic",
+          "id": "account.switch-e2",
+          "kind": "resource.released",
+          "resourceID": "avatar-cache",
+          "resourceOwner": {
+            "identifier": "account-b@example.test",
+            "scope": "account"
+          },
+          "sequence": 2,
+          "timestampNanoseconds": 5000000
+        }
+      ],
+      "knownGaps": [],
+      "notes": [],
+      "scenarioID": "account.switch",
+      "title": "A cached resource is released under a different account"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "account-owner-001"
+}

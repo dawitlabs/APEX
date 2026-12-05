@@ -1,0 +1,170 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "recorded",
+  "generatedAt": "2026-12-01T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session."
+  ],
+  "producer": {
+    "name": "example-ios-instrumentation",
+    "notes": [
+      "Hand-written fixture for APEX's own tests."
+    ],
+    "version": "1.0.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "epochDescription": "an arbitrary origin chosen by the producer",
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "playback",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "displayRefreshHz": 120,
+        "dynamicTextScale": 1.0,
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2",
+        "reducedMotionEnabled": false
+      },
+      "events": [
+        {
+          "clockID": "monotonic",
+          "generation": 1,
+          "id": "player.open-to-first-frame-e1",
+          "kind": "playback.requested",
+          "operationID": "playback-1",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e2",
+          "kind": "resource.acquired",
+          "resourceID": "video-decoder",
+          "resourceOwner": {
+            "identifier": "session-7",
+            "scope": "session"
+          },
+          "sequence": 2,
+          "timestampNanoseconds": 1000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e3",
+          "kind": "playback.buffering.started",
+          "operationID": "playback-1",
+          "sequence": 3,
+          "timestampNanoseconds": 2000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e4",
+          "kind": "playback.item.prepared",
+          "operationID": "playback-1",
+          "sequence": 4,
+          "timestampNanoseconds": 300000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e5",
+          "kind": "playback.buffering.ended",
+          "operationID": "playback-1",
+          "sequence": 5,
+          "timestampNanoseconds": 420000000
+        },
+        {
+          "clockID": "monotonic",
+          "generation": 1,
+          "id": "player.open-to-first-frame-e6",
+          "kind": "playback.ready",
+          "operationID": "playback-1",
+          "sequence": 6,
+          "timestampNanoseconds": 430000000
+        },
+        {
+          "clockID": "monotonic",
+          "generation": 1,
+          "id": "player.open-to-first-frame-e7",
+          "kind": "playback.started",
+          "operationID": "playback-1",
+          "sequence": 7,
+          "timestampNanoseconds": 450000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e8",
+          "kind": "playback.buffering.started",
+          "operationID": "playback-1",
+          "sequence": 8,
+          "timestampNanoseconds": 3450000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e9",
+          "kind": "playback.stalled",
+          "operationID": "playback-1",
+          "sequence": 9,
+          "timestampNanoseconds": 3460000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e10",
+          "kind": "playback.buffering.ended",
+          "operationID": "playback-1",
+          "sequence": 10,
+          "timestampNanoseconds": 4050000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e11",
+          "kind": "playback.paused",
+          "operationID": "playback-1",
+          "sequence": 11,
+          "timestampNanoseconds": 6000000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e12",
+          "kind": "playback.resumed",
+          "operationID": "playback-1",
+          "sequence": 12,
+          "timestampNanoseconds": 7000000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e13",
+          "kind": "playback.completed",
+          "operationID": "playback-1",
+          "sequence": 13,
+          "timestampNanoseconds": 12450000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "player.open-to-first-frame-e14",
+          "kind": "resource.released",
+          "resourceID": "video-decoder",
+          "resourceOwner": {
+            "identifier": "session-7",
+            "scope": "session"
+          },
+          "sequence": 14,
+          "timestampNanoseconds": 12460000000
+        }
+      ],
+      "knownGaps": [],
+      "notes": [],
+      "scenarioID": "player.open-to-first-frame",
+      "title": "Open the player and reach first frame"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "playback-verified-001"
+}

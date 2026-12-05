@@ -1,0 +1,75 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "recorded",
+  "generatedAt": "2026-12-01T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session."
+  ],
+  "producer": {
+    "name": "example-ios-instrumentation",
+    "notes": [
+      "Hand-written fixture for APEX's own tests."
+    ],
+    "version": "1.0.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "ui",
+          "kind": "monotonic"
+        },
+        {
+          "epochDescription": "the player's own origin",
+          "id": "player",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "checkout",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "displayRefreshHz": 120,
+        "dynamicTextScale": 1.0,
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2",
+        "reducedMotionEnabled": false
+      },
+      "events": [
+        {
+          "clockID": "ui",
+          "id": "clocks.split-e1",
+          "interactionID": "tap",
+          "kind": "interaction.started",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "clockID": "ui",
+          "id": "clocks.split-e2",
+          "interactionID": "tap",
+          "kind": "interaction.cancelled",
+          "sequence": 2,
+          "timestampNanoseconds": 5000000
+        },
+        {
+          "clockID": "player",
+          "id": "clocks.split-e3",
+          "interactionID": "tap",
+          "kind": "interaction.committed",
+          "sequence": 3,
+          "timestampNanoseconds": 1000
+        }
+      ],
+      "knownGaps": [],
+      "notes": [],
+      "scenarioID": "clocks.split",
+      "title": "One interaction timestamped on two clocks"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "clocks-001"
+}
