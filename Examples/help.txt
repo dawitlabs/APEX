@@ -1,0 +1,146 @@
+# The generated help. The check list comes from the adapters the binary ships, so it cannot drift from what verify will run.
+
+$ /workspace/.build/debug/apex --help
+APEX — Advanced Platform Engineering & Excellence 0.1.0
+
+A verification-first engineering toolkit for Swift, Kotlin/JVM, Android and
+Kotlin Multiplatform projects, including repositories that hold more than
+one of them. APEX distinguishes what it has observed from what it has
+executed, and never reports a check it did not run as a pass.
+
+USAGE
+  apex <command> [path] [options]
+
+COMMANDS
+  init      Create .apex/config.json for an existing project
+  doctor    Report what verification this machine can actually perform
+  inspect   Inventory the project read-only, without executing its code
+  verify    Run verification checks and persist the evidence
+  report    Render a report from evidence already collected
+  diff      Compare two evidence records and name what changed
+
+GLOBAL OPTIONS
+  --json              Machine-readable output, free of terminal escape codes
+  --verbose, -v       Include commands, limitations and every diagnostic
+  --quiet, -q         Suppress human-readable output; data output is kept
+  --no-color          Disable colour (also honours NO_COLOR and CI)
+  --help, -h          Show help for apex or for a command
+  --version           Print the APEX version
+
+EXIT CODES
+  0  the command completed and nothing it verified failed
+  1  a verification check reported a defect in the inspected project
+  2  the invocation was wrong: bad arguments or missing configuration
+  3  APEX could not do the work: missing toolchain, unreadable paths
+
+EXAMPLES
+  apex doctor
+  apex doctor --require swiftc,java
+  apex init ./MyPackage
+  apex inspect ./MyRepo --json
+  apex inspect ./MyRepo --ecosystem kotlin
+  apex verify ./MyPackage --checks all --allow-build --allow-test
+  apex verify ./MyRepo --component gradle:app --checks kotlin.gradle.wrapper
+  apex verify ./MyRepo --all-components
+  apex report ./MyPackage --format markdown --output report.md
+  apex diff ./MyPackage --baseline .apex/evidence/run-A.json
+
+'path' defaults to the current directory. Run 'apex <command> --help' for
+the options a command accepts.
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help verify
+apex verify — run verification checks and persist the evidence
+
+USAGE
+  apex verify [path] [options]
+
+Runs the selected checks and writes a run record to the evidence directory.
+Each check records its own outcome, the commands it ran, the toolchain that
+ran them, and the limits of what it establishes.
+
+CHECKS
+  swift.syntax          Parse every discovered Swift file with the compiler frontend. Reads sources; executes nothing.
+  swift.typecheck       Type-check Swift sources the compiler can resolve without a build. Bounded, and says what it skipped.
+  swiftpm.manifest      Evaluate Package.swift to read declared targets. Executes project code: needs --allow-manifest. [executes project code]
+  swiftpm.build         Run 'swift build'. Executes project code: needs --allow-build. [executes project code]
+  swiftpm.test          Run 'swift test' and read the executed test counts. Executes project code: needs --allow-test. [executes project code]
+  apple.sdk             Report whether Apple-platform verification is possible on this host.
+  kotlin.gradle.wrapper Read the Gradle Wrapper's distribution URL and checksum configuration. Executes nothing.
+  kotlin.compile        Compile self-contained Kotlin sources with kotlinc. Reads sources; runs only the compiler.
+  kotlin.gradle.compile Run the configured Gradle compile task. Executes project code: needs --allow-build and a named task. [executes project code]
+  kotlin.gradle.test    Run the configured Gradle test task and read its JUnit XML results. Executes project code: needs --allow-test and a named task. [executes project code]
+
+COMPONENT SELECTION
+  By default APEX verifies the component at the project root, or the only
+  component there is. In a repository with several independent components
+  and no root component it refuses to choose, and tells you the ids: APEX
+  never silently verifies the wrong application in a monorepo.
+
+EXECUTION AUTHORIZATION
+  A manifest, a build plugin, a Gradle build script and a test can all run
+  arbitrary code. APEX refuses to run them unless authorized, per run or in
+  the configuration. A project's own Gradle Wrapper needs a further opt-in,
+  verification.kotlin.allowProjectWrapper, because it downloads and runs a
+  distribution the project names. Gradle tasks have no defaults: APEX runs
+  the tasks named in verification.kotlin.gradleCompileTasks and
+  gradleTestTasks, and nothing else.
+
+  The subprocess runner is not a sandbox and is not presented as one.
+
+OPTIONS
+  --checks <list>     Comma-separated check ids, or 'all'
+                      (default: verification.checks from the configuration)
+  --ecosystem <name>  Verify every component of one ecosystem: swift, kotlin
+  --component <id>    Verify one component, by the id 'apex inspect' prints
+  --all-components    Verify every detected component
+  --allow-build       Authorize builds and Gradle compile tasks
+  --allow-test        Authorize test runs, Swift and Gradle alike
+  --allow-manifest    Authorize evaluating Package.swift
+  --timeout <sec>     Per-command timeout (default: from configuration)
+  --json              Emit the run record as JSON
+  --no-save           Do not write the run record to the evidence directory
+
+EXIT CODES
+  0  every check that ran passed, or nothing ran
+  1  a check failed, or a test run was inconclusive
+  2  an unknown check id, an ambiguous component, or a bad option
+  3  verification could not be performed
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help diff
+apex diff — compare two evidence records and name what changed
+
+USAGE
+  apex diff [path] --baseline <record.json> [--current <record.json>]
+
+Compares two run records check by check and component by component. Two
+checks are compared only when their check id and their component id both
+match; anything else is reported as an added, removed or rescoped check.
+
+WHAT IT WILL NOT DO
+  A smaller failure count is not called an improvement when the checks that
+  found those failures stopped running. A check that went from 'passed' to
+  'skipped', 'unsupported', 'not_executed' or 'inconclusive' is a
+  regression, and so is a check that disappeared while passing. A check
+  whose own version changed is reported as incomparable rather than
+  compared. Records for two different projects are never compared.
+
+  A fall in the executed test count is reported as a coverage change, not a
+  regression: tests are sometimes removed on purpose.
+
+OPTIONS
+  --baseline <path>   The earlier run record (required)
+  --current <path>    The later run record (default: the latest saved record)
+  --json              Emit the comparison as JSON
+
+EXIT CODES
+  0  no regression: unchanged, improved, or a coverage change
+  1  a regression, or a passing check that stopped running
+  2  the two records cannot be compared, or a bad option
+  3  a record could not be read
+
+$ echo $?
+0

@@ -1,26 +1,54 @@
-$ apex verify --checks all --allow-manifest
-Running 5 checks: swift.syntax, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk
+# APEX verifying itself. Builds and tests were not authorized, so they are recorded as not run rather than skipped over.
+
+$ /workspace/.build/debug/apex verify /workspace --checks all --allow-manifest --no-save
+Running 10 checks: swift.syntax, swift.typecheck, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
+Scope: swiftpm:.
 
 APEX 0.1.0 — verification report
 Project:  APEX (<project>)
 Host:     Linux x86_64
-Run:      C73931CE-94FF-43C1-911F-A83F2BD33BAA at 2026-12-05T08:52:18Z
-Revision: aae93dbea6b083626a08b6ba6ada0a33510f3541
-Status:   PASSED
+Run:      B197B972-7522-4121-A148-15A331B09258 at 2026-12-05T10:22:45Z
+Revision: f001c480e99f8bd9dbe443f65a55d72658c5d595
+Status:   PASSED  (3 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 established nothing)
 
 Project inventory
-  kinds:              swift_package
-  production sources: 28
-  test sources:       15  (files, not tests)
-  unclassified:       0
-  manifests:          4
+  kinds:              android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
+  components:         13
+    gradle:Fixtures/AndroidLikeProject gradle_build (kotlin, 0 sources)
+    gradle:Fixtures/AndroidLikeProject/app android_application (kotlin, 3 sources)
+    gradle:Fixtures/AndroidLikeProject/core android_library (kotlin, 1 sources)
+    gradle:Fixtures/GradleJavaOnlyProject java_jvm_module (no adapter, 1 sources)
+    gradle:Fixtures/KMPLikeProject     kotlin_multiplatform_module (kotlin, 4 sources)
+    gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
+    gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
+    gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
+    swiftpm:.                          swift_package (swift, 61 sources)
+    swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
+    swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
+    swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
+    swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
+  production sources: 53
+  test sources:       27  (files, not tests)
+  unclassified:       4
+  manifests:          22
 
 Environment capabilities
+  missing                  android.build-tools
+  missing                  android.cmdline-tools
+  missing                  android.platforms
+  missing                  android.sdk
   unsupported_on_platform  apple.sdk
   unsupported_on_platform  cocoapods
   missing                  docker
   missing                  docker.image
   available                git — git version 2.43.0
+  missing                  gradle
+  configured               gradle.wrapper — https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  missing                  java
+  missing                  javac
+  missing                  jdk
+  missing                  kotlin.native
+  missing                  kotlinc
   available                swift — Swift version 6.1.3 (swift-6.1.3-RELEASE)
   available                swiftc — Swift version 6.1.3 (swift-6.1.3-RELEASE)
   available                swiftpm — Swift Package Manager - Swift 6.1.3
@@ -28,30 +56,46 @@ Environment capabilities
   unsupported_on_platform  xcodebuild
 
 Checks
-  PASS  swift.syntax — Swift syntax parse
-      All 43 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 43 discovered, 43 attempted, 43 passed, 0 failed, 0 skipped
+  PASS  swift.syntax [swiftpm:.] — Swift syntax parse
+      All 57 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 57 discovered, 57 attempted, 57 passed, 0 failed, 0 skipped
 
-  PASS  swiftpm.manifest — Swift package manifest evaluation
-      Manifest declares 5 targets (ApexCLI, ApexCore, ApexDiscovery, ApexReporting, ApexVerification) and 1 test target (ApexTests).
+  PASS  swift.typecheck [swiftpm:.] — Swift type check
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 11 of 57 discovered Swift files were type-checked; 46 were skipped with a reason recorded.
+      files: 57 discovered, 11 attempted, 11 passed, 0 failed, 46 skipped
 
-  NOT RUN  swiftpm.build — Swift package build
+  PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
+      Manifest declares 7 targets (ApexCLI, ApexCore, ApexDiscovery, ApexKotlin, ApexReporting, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+
+  NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
 
-  NOT RUN  swiftpm.test — Swift package tests
+  NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             15 test source files discovered (files, not tests)
+             16 test source files discovered (files, not tests)
 
-  UNSUPPORTED  apple.sdk — Apple SDK verification availability
+  UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
+
+  SKIP  kotlin.gradle.wrapper [swiftpm:.] — Gradle Wrapper configuration
+      Nothing in the selected component is verifiable by 'kotlin.gradle.wrapper', so it did not run.
+
+  SKIP  kotlin.compile [swiftpm:.] — Kotlin/JVM compilation
+      Nothing in the selected component is verifiable by 'kotlin.compile', so it did not run.
+
+  SKIP  kotlin.gradle.compile [swiftpm:.] — Gradle Kotlin compilation
+      Nothing in the selected component is verifiable by 'kotlin.gradle.compile', so it did not run.
+
+  SKIP  kotlin.gradle.test [swiftpm:.] — Gradle Kotlin tests
+      Nothing in the selected component is verifiable by 'kotlin.gradle.test', so it did not run.
 
 Recommendations
   - Run 'apex verify --checks swiftpm.build --allow-build' to find out whether the package compiles.
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-10 recorded limitations are hidden; run with --verbose or read the JSON report.
+29 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0

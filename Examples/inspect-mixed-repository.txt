@@ -1,0 +1,62 @@
+# One repository holding a Swift package and an Android application. Each source file belongs to exactly one component.
+
+$ /workspace/.build/debug/apex inspect /workspace/Fixtures/MixedRepository
+APEX 0.1.0 — inventory of MixedRepository
+  root:  /workspace/Fixtures/MixedRepository
+  kinds: android_application, gradle_build, swift_package
+
+Observed
+  manifests:            4
+  lockfiles:            0
+  gradle wrappers:      0
+
+Components (3)
+  gradle:android
+    classification: gradle_build
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      none
+    platforms:      unknown
+    sources:        0 production, 0 test, 0 unclassified
+  gradle:android/app
+    classification: android_application
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      kotlin
+    platforms:      android
+    sources:        1 production, 1 test, 0 unclassified
+  swiftpm:.
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      swift
+    platforms:      unknown
+    sources:        1 production, 1 test, 0 unclassified
+
+Inferred classification
+  production sources:   2
+  test sources (files): 2
+  unclassified sources: 0
+  by language:          kotlin: 2, swift: 2
+
+Manifests (4)
+  Package.swift
+  android/app/build.gradle.kts
+  android/app/src/main/AndroidManifest.xml
+  android/settings.gradle.kts
+
+Production sources (2)
+  Sources/MixedCore/Shared.swift [swift]
+  android/app/src/main/kotlin/com/example/mixed/Entry.kt [kotlin]
+
+Test sources (2)
+  Tests/MixedCoreTests/SharedTests.swift [swift]
+  android/app/src/test/kotlin/com/example/mixed/EntryTest.kt [kotlin]
+
+Notes
+  - Source classification is inferred from directory layout and file names; it is not read from any build system.
+  - Declared package targets require executing Package.swift and are reported by the 'swiftpm.manifest' verification check, not by inspect.
+  - Gradle plugin declarations were read from build scripts as text. A plugin applied from a convention plugin or a condition is invisible to inspection, so an absent marker is not proof of absence.
+
+$ echo $?
+0

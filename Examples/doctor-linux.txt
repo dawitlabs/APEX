@@ -1,22 +1,40 @@
-$ apex doctor
+# What this machine can actually verify. Nothing here is installed by APEX.
+
+$ /workspace/.build/debug/apex doctor /workspace
+Run with --verbose for resolved paths and per-capability notes.
 APEX 0.1.0 — environment
   os:           Linux
   version:      Ubuntu 24.04.5 LTS
   architecture: x86_64
 
 Capabilities
-  apple.sdk     unsupported_on_platform
-  cocoapods     unsupported_on_platform
-  docker        missing               
-  docker.image  missing               
-  git           available             git version 2.43.0
-  swift         available             Swift version 6.1.3 (swift-6.1.3-RELEASE)
-  swiftc        available             Swift version 6.1.3 (swift-6.1.3-RELEASE)
-  swiftpm       available             Swift Package Manager - Swift 6.1.3
-  xcode         unsupported_on_platform
-  xcodebuild    unsupported_on_platform
+  android.build-tools    missing               
+  android.cmdline-tools  missing               
+  android.platforms      missing               
+  android.sdk            missing               
+  apple.sdk              unsupported_on_platform
+  cocoapods              unsupported_on_platform
+  docker                 missing               
+  docker.image           missing               
+  git                    available             git version 2.43.0
+  gradle                 missing               
+  gradle.wrapper         configured            https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  java                   missing               
+  javac                  missing               
+  jdk                    missing               
+  kotlin.native          missing               
+  kotlinc                missing               
+  swift                  available             Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  swiftc                 available             Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  swiftpm                available             Swift Package Manager - Swift 6.1.3
+  xcode                  unsupported_on_platform
+  xcodebuild             unsupported_on_platform
 
 Apple-platform verification available: no
   This host is Linux. Apple SDK, xcodebuild and physical-device verification are unavailable here; that is a host limitation, not a project defect.
   A capability marked 'available' means its version command exited 0. It does not prove the tool will succeed on this project.
+  A capability marked 'configured' was read from disk and deliberately not executed. A project's Gradle Wrapper is in that category: running it to ask its version would execute project-controlled code.
 
+
+$ echo $?
+0

@@ -1,24 +1,97 @@
-# A package whose test target declares no tests.
+# The failure APEX exists for. swift test exits 0 having executed no tests; apex verify exits 1.
 
-$ swift test   # inside the package
-Test Suite 'debug.xctest' passed at 2026-12-05 08:54:18.570
+$ swift test
+Building for debugging...
+[0/13] Write sources
+[2/13] Write swift-version-24593BA9C3E375BF.txt
+[4/15] Compiling ZeroTestsPackage Empty.swift
+[5/15] Emitting module ZeroTestsPackage
+[6/16] Wrapping AST for ZeroTestsPackage for debugging
+[8/18] Emitting module ZeroTestsPackageTests
+[9/18] Compiling ZeroTestsPackageTests NoTestsHere.swift
+[10/19] /tmp/tmp.yxaHFFh4lC/ZeroTestsPackage/.build/x86_64-unknown-linux-gnu/debug/ZeroTestsPackagePackageDiscoveredTests.derived/all-discovered-tests.swift
+[11/19] Write sources
+[12/19] Wrapping AST for ZeroTestsPackageTests for debugging
+[14/22] Emitting module ZeroTestsPackagePackageDiscoveredTests
+[15/22] Compiling ZeroTestsPackagePackageDiscoveredTests ZeroTestsPackageTests.swift
+[16/22] Compiling ZeroTestsPackagePackageDiscoveredTests all-discovered-tests.swift
+[17/23] /tmp/tmp.yxaHFFh4lC/ZeroTestsPackage/.build/x86_64-unknown-linux-gnu/debug/ZeroTestsPackagePackageTests.derived/runner.swift
+[18/23] Write sources
+[19/23] Wrapping AST for ZeroTestsPackagePackageDiscoveredTests for debugging
+[21/25] Compiling ZeroTestsPackagePackageTests runner.swift
+[22/25] Emitting module ZeroTestsPackagePackageTests
+[23/26] Wrapping AST for ZeroTestsPackagePackageTests for debugging
+[24/26] Write Objects.LinkFileList
+[25/26] Linking ZeroTestsPackagePackageTests.xctest
+Build complete! (16.15s)
+Test Suite 'All tests' started at 2026-12-05 10:23:04.426
+Test Suite 'debug.xctest' started at 2026-12-05 10:23:04.428
+Test Suite 'debug.xctest' passed at 2026-12-05 10:23:04.428
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
-Test Suite 'All tests' passed at 2026-12-05 08:54:18.570
+Test Suite 'All tests' passed at 2026-12-05 10:23:04.428
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
 ◇ Test run started.
 ↳ Testing Library Version: 6.1.3 (1d1f7e489c9c606)
 ↳ Target Platform: x86_64-unknown-linux-gnu
 ✔ Test run with 0 tests passed after 0.001 seconds.
+
 $ echo $?
 0
+$ /workspace/.build/debug/apex verify /tmp/tmp.yxaHFFh4lC/ZeroTestsPackage --checks swiftpm.test --allow-test --no-save
+No .apex/config.json found; using built-in defaults. Run 'apex init' to record them.
+Running 1 check: swiftpm.test
+Scope: swiftpm:.
 
-$ apex verify . --checks swiftpm.test --allow-test
+APEX 0.1.0 — verification report
+Project:  ZeroTestsPackage (<project>)
+Host:     Linux x86_64
+Run:      B5B4E965-71AE-45C2-879B-9852FF05BB8D at 2026-12-05T10:23:24Z
+Status:   INCONCLUSIVE
+
+Project inventory
+  kinds:              swift_package
+  components:         1
+    swiftpm:.                          swift_package (swift, 2 sources)
+  production sources: 1
+  test sources:       1  (files, not tests)
+  unclassified:       0
+  manifests:          1
+
+Environment capabilities
+  missing                  android.build-tools
+  missing                  android.cmdline-tools
+  missing                  android.platforms
+  missing                  android.sdk
+  unsupported_on_platform  apple.sdk
+  unsupported_on_platform  cocoapods
+  missing                  docker
+  not_checked              docker.image
+  available                git — git version 2.43.0
+  missing                  gradle
+  not_applicable           gradle.wrapper
+  missing                  java
+  missing                  javac
+  missing                  jdk
+  missing                  kotlin.native
+  missing                  kotlinc
+  available                swift — Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  available                swiftc — Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  available                swiftpm — Swift Package Manager - Swift 6.1.3
+  unsupported_on_platform  xcode
+  unsupported_on_platform  xcodebuild
+
 Checks
-  INCONCLUSIVE  swiftpm.test — Swift package tests
+  INCONCLUSIVE  swiftpm.test [swiftpm:.] — Swift package tests
       'swift test' exited 0 but executed zero tests across SwiftTesting and XCTest.
       tests: 0 executed, 0 failed
              SwiftTesting: 0 executed (test-run summary)
              XCTest: 0 executed (all-tests summary)
              1 test source file discovered (files, not tests)
+
+Recommendations
+  - The test run produced no usable verdict. Read the diagnostics above before treating this suite as green.
+
+2 recorded limitations are hidden; run with --verbose or read the JSON report.
+
 $ echo $?
 1

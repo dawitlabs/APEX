@@ -1,0 +1,229 @@
+# The Markdown report, rendered from stored evidence. apex report never re-runs verification.
+
+# APEX verification report
+
+| Field | Value |
+| --- | --- |
+| APEX version | 0.1.0 |
+| Project | SamplePackage |
+| Project root | `<project>` |
+| Host | Linux x86_64 |
+| Run | `494D75F6-3FE8-4AB2-AD77-175B52F77CD4` |
+| Generated | 2026-12-05T10:23:46Z |
+| Overall status | **PASSED** |
+
+## Project inventory
+
+| Item | Count |
+| --- | --- |
+| Detected kinds | swift_package |
+| Components | swiftpm:. |
+| Sources by language | swift: 3 |
+| Production sources | 1 |
+| Test sources (files) | 2 |
+| Unclassified sources | 0 |
+| Manifests | 1 |
+| Inventory truncated | false |
+
+Source classification notes:
+
+- Source classification is inferred from directory layout and file names; it is not read from any build system.
+- Declared package targets require executing Package.swift and are reported by the 'swiftpm.manifest' verification check, not by inspect.
+
+## Environment capabilities
+
+| Capability | State | Detail |
+| --- | --- | --- |
+| android.build-tools | `missing` | — |
+| android.cmdline-tools | `missing` | — |
+| android.platforms | `missing` | — |
+| android.sdk | `missing` | — |
+| apple.sdk | `unsupported_on_platform` | — |
+| cocoapods | `unsupported_on_platform` | — |
+| docker | `missing` | — |
+| docker.image | `not_checked` | — |
+| git | `available` | git version 2.43.0 |
+| gradle | `missing` | — |
+| gradle.wrapper | `not_applicable` | — |
+| java | `missing` | — |
+| javac | `missing` | — |
+| jdk | `missing` | — |
+| kotlin.native | `missing` | — |
+| kotlinc | `missing` | — |
+| swift | `available` | Swift version 6.1.3 (swift-6.1.3-RELEASE) |
+| swiftc | `available` | Swift version 6.1.3 (swift-6.1.3-RELEASE) |
+| swiftpm | `available` | Swift Package Manager - Swift 6.1.3 |
+| xcode | `unsupported_on_platform` | — |
+| xcodebuild | `unsupported_on_platform` | — |
+
+## Checks
+
+| Check | Component | Outcome | Summary |
+| --- | --- | --- | --- |
+| `swift.syntax` | `swiftpm:.` | **PASS** | All 3 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE). |
+| `swift.typecheck` | `swiftpm:.` | **PASS** | 1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 1 of 3 discovered Swift files were type-checked; 2 were skipped with a reason recorded. |
+| `swiftpm.manifest` | `swiftpm:.` | **PASS** | Manifest declares 1 target (SamplePackage) and 1 test target (SamplePackageTests). |
+| `swiftpm.build` | `swiftpm:.` | **PASS** | 'swift build' completed for the default configuration on Linux. |
+| `swiftpm.test` | `swiftpm:.` | **PASS** | 4 tests executed with no failures (SwiftTesting: 2, XCTest: 2). |
+| `apple.sdk` | `swiftpm:.` | **UNSUPPORTED** | Apple SDK verification is not available on Linux; it requires macOS with Xcode. |
+| `kotlin.gradle.wrapper` | `swiftpm:.` | **SKIP** | Nothing in the selected component is verifiable by 'kotlin.gradle.wrapper', so it did not run. |
+| `kotlin.compile` | `swiftpm:.` | **SKIP** | Nothing in the selected component is verifiable by 'kotlin.compile', so it did not run. |
+| `kotlin.gradle.compile` | `swiftpm:.` | **SKIP** | Nothing in the selected component is verifiable by 'kotlin.gradle.compile', so it did not run. |
+| `kotlin.gradle.test` | `swiftpm:.` | **SKIP** | Nothing in the selected component is verifiable by 'kotlin.gradle.test', so it did not run. |
+
+### `swift.syntax` — Swift syntax parse
+
+- Outcome: **PASS**
+- Component: `swiftpm:.`
+- Summary: All 3 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+- Duration: 0.75s
+- Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86_64-unknown-linux-gnu)
+- Files: 3 discovered, 3 attempted, 3 passed, 0 failed, 0 skipped
+- Command: `/usr/bin/swiftc -frontend -parse <project>/Sources/SamplePackage/Arithmetic.swift` → exit 0
+
+Limitations:
+
+- Syntax parsing only. It does not type-check, resolve modules, link, or prove the project compiles.
+- A source importing an Apple framework parses here; proving it compiles needs an Apple SDK.
+
+### `swift.typecheck` — Swift type check
+
+- Outcome: **PASS**
+- Component: `swiftpm:.`
+- Summary: 1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 1 of 3 discovered Swift files were type-checked; 2 were skipped with a reason recorded.
+- Duration: 1.56s
+- Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86_64-unknown-linux-gnu)
+- Files: 3 discovered, 1 attempted, 1 passed, 0 failed, 2 skipped
+- Command: `/usr/bin/swiftc -typecheck <project>/Sources/SamplePackage/Arithmetic.swift` → exit 0
+
+Limitations:
+
+- Type checking is bounded: a group is attempted only where the compiler can resolve every module it imports without a build system.
+- Which files are skipped is decided from their imports before the compiler runs, never from a failure.
+- A module declared by this project is not available here, so a file importing one is skipped rather than reported as broken.
+- Passing a group proves its declarations type-check together. It does not prove the project builds or links.
+- not type-checked — Tests/SamplePackageTests (2 files): Tests/SamplePackageTests/SwiftTestingCases.swift imports 'SamplePackage', a module no isolated type check can resolve
+
+### `swiftpm.manifest` — Swift package manifest evaluation
+
+- Outcome: **PASS**
+- Component: `swiftpm:.`
+- Summary: Manifest declares 1 target (SamplePackage) and 1 test target (SamplePackageTests).
+- Duration: 1.01s
+- Command: `/usr/bin/swift package dump-package` → exit 0
+
+Limitations:
+
+- These target names are declared in the manifest, not proven to build.
+
+### `swiftpm.build` — Swift package build
+
+- Outcome: **PASS**
+- Component: `swiftpm:.`
+- Summary: 'swift build' completed for the default configuration on Linux.
+- Duration: 5.26s
+- Command: `/usr/bin/swift build --scratch-path <home>/apex-494D75F6/swiftpm --jobs 2` → exit 0
+
+Limitations:
+
+- Proves only that targets reachable on this host compile and link. It says nothing about Apple-platform-only targets.
+
+Artifacts:
+
+- stdout: `<project>/.apex/evidence/logs/494D75F6/swift-CA6F5176.out.log` (200 bytes)
+- stderr: `<project>/.apex/evidence/logs/494D75F6/swift-CA6F5176.err.log` (0 bytes)
+
+### `swiftpm.test` — Swift package tests
+
+- Outcome: **PASS**
+- Component: `swiftpm:.`
+- Summary: 4 tests executed with no failures (SwiftTesting: 2, XCTest: 2).
+- Duration: 13.50s
+- Tests executed: 4
+- Tests failed: 0
+  - SwiftTesting: 2 executed, 0 failed (source: test-run summary)
+  - XCTest: 2 executed, 0 failed (source: all-tests summary)
+  - 2 files classified as test sources, which is not a test count
+- Command: `/usr/bin/swift test --scratch-path <home>/apex-494D75F6/swiftpm --jobs 2` → exit 0
+
+Limitations:
+
+- Test counts are read from the runner's text output; the parser understands the XCTest and Swift Testing formats shipped with the toolchain in use.
+
+Artifacts:
+
+- stdout: `<project>/.apex/evidence/logs/494D75F6/swift-4425F92F.out.log` (1226 bytes)
+- stderr: `<project>/.apex/evidence/logs/494D75F6/swift-4425F92F.err.log` (1249 bytes)
+
+### `apple.sdk` — Apple SDK verification availability
+
+- Outcome: **UNSUPPORTED**
+- Component: `swiftpm:.`
+- Summary: Apple SDK verification is not available on Linux; it requires macOS with Xcode.
+- Duration: 0.00s
+
+Limitations:
+
+- No claim is made about whether this project compiles, links or runs against an Apple SDK.
+- Targets importing UIKit, SwiftUI, AppKit or other Apple frameworks remain unverified beyond syntax parsing.
+- This is a limitation of the host, not a finding about the project.
+- To verify these targets, run APEX on macOS with Xcode installed, or hand off to a macOS runner.
+
+### `kotlin.gradle.wrapper` — Gradle Wrapper configuration
+
+- Outcome: **SKIP**
+- Component: `swiftpm:.`
+- Summary: Nothing in the selected component is verifiable by 'kotlin.gradle.wrapper', so it did not run.
+- Duration: 0.00s
+
+Limitations:
+
+- Detected components: swiftpm:..
+- A skipped check establishes nothing about this project.
+
+### `kotlin.compile` — Kotlin/JVM compilation
+
+- Outcome: **SKIP**
+- Component: `swiftpm:.`
+- Summary: Nothing in the selected component is verifiable by 'kotlin.compile', so it did not run.
+- Duration: 0.00s
+
+Limitations:
+
+- Detected components: swiftpm:..
+- A skipped check establishes nothing about this project.
+
+### `kotlin.gradle.compile` — Gradle Kotlin compilation
+
+- Outcome: **SKIP**
+- Component: `swiftpm:.`
+- Summary: Nothing in the selected component is verifiable by 'kotlin.gradle.compile', so it did not run.
+- Duration: 0.00s
+
+Limitations:
+
+- Detected components: swiftpm:..
+- A skipped check establishes nothing about this project.
+
+### `kotlin.gradle.test` — Gradle Kotlin tests
+
+- Outcome: **SKIP**
+- Component: `swiftpm:.`
+- Summary: Nothing in the selected component is verifiable by 'kotlin.gradle.test', so it did not run.
+- Duration: 0.00s
+
+Limitations:
+
+- Detected components: swiftpm:..
+- A skipped check establishes nothing about this project.
+
+## Recommendations
+
+- Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
+
+## What this report does not claim
+
+- APEX reports no overall engineering score. The status above is decided by the worst outcome recorded, not by a ratio of passing checks.
+- A check recorded as `SKIP`, `NOT RUN` or `UNSUPPORTED` establishes nothing about the project.
+- Syntax parsing is not compilation, and a successful build is not a successful test run.
+

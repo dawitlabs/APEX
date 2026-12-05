@@ -1,37 +1,162 @@
-$ apex inspect --limit 4
+# A read-only inventory of this repository. No manifest, build script or wrapper is executed.
+
+$ /workspace/.build/debug/apex inspect /workspace
 APEX 0.1.0 — inventory of APEX
   root:  /workspace
-  kinds: swift_package
-  git:   main @ aae93dbea6b0
+  kinds: android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
+  git:   round-02-universal-foundation @ f001c480e99f
 
 Observed
-  manifests:            4
+  manifests:            22
   lockfiles:            0
+  gradle wrappers:      1
+
+Components (13)
+  gradle:Fixtures/AndroidLikeProject
+    classification: gradle_build
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      none
+    platforms:      unknown
+    sources:        0 production, 0 test, 0 unclassified
+  gradle:Fixtures/AndroidLikeProject/app
+    classification: android_application
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      kotlin
+    platforms:      android
+    sources:        1 production, 2 test, 0 unclassified
+  gradle:Fixtures/AndroidLikeProject/core
+    classification: android_library
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      kotlin
+    platforms:      android
+    sources:        1 production, 0 test, 0 unclassified
+  gradle:Fixtures/GradleJavaOnlyProject
+    classification: java_jvm_module
+    ecosystem:      none (no APEX adapter)
+    build systems:  gradle
+    languages:      java
+    platforms:      jvm
+    sources:        1 production, 0 test, 0 unclassified
+  gradle:Fixtures/KMPLikeProject
+    classification: kotlin_multiplatform_module
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      kotlin
+    platforms:      multiplatform
+    sources:        3 production, 1 test, 0 unclassified
+  gradle:Fixtures/KotlinOnlyProject
+    classification: kotlin_jvm_module
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      kotlin
+    platforms:      jvm
+    sources:        1 production, 1 test, 0 unclassified
+  gradle:Fixtures/MixedRepository/android
+    classification: gradle_build
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      none
+    platforms:      unknown
+    sources:        0 production, 0 test, 0 unclassified
+  gradle:Fixtures/MixedRepository/android/app
+    classification: android_application
+    ecosystem:      kotlin
+    build systems:  gradle
+    languages:      kotlin
+    platforms:      android
+    sources:        1 production, 1 test, 0 unclassified
+  swiftpm:.
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      kotlin, swift
+    platforms:      unknown
+    sources:        41 production, 16 test, 4 unclassified
+  swiftpm:Fixtures/FailingTestsPackage
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      swift
+    platforms:      unknown
+    sources:        1 production, 2 test, 0 unclassified
+  swiftpm:Fixtures/MixedRepository
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      swift
+    platforms:      unknown
+    sources:        1 production, 1 test, 0 unclassified
+  swiftpm:Fixtures/SamplePackage
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      swift
+    platforms:      unknown
+    sources:        1 production, 2 test, 0 unclassified
+  swiftpm:Fixtures/ZeroTestsPackage
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      swift
+    platforms:      unknown
+    sources:        1 production, 1 test, 0 unclassified
 
 Inferred classification
-  production sources:   28
-  test sources (files): 15
-  unclassified sources: 0
+  production sources:   53
+  test sources (files): 27
+  unclassified sources: 4
+  by language:          java: 1, kotlin: 16, swift: 67
 
-Manifests (4)
+Manifests (22)
+  Fixtures/AndroidLikeProject/app/build.gradle.kts
+  Fixtures/AndroidLikeProject/app/src/main/AndroidManifest.xml
+  Fixtures/AndroidLikeProject/core/build.gradle.kts
+  Fixtures/AndroidLikeProject/core/src/main/AndroidManifest.xml
+  Fixtures/AndroidLikeProject/gradle/libs.versions.toml
+  Fixtures/AndroidLikeProject/settings.gradle.kts
   Fixtures/FailingTestsPackage/Package.swift
-  Fixtures/SamplePackage/Package.swift
-  Fixtures/ZeroTestsPackage/Package.swift
-  Package.swift
+  Fixtures/GradleJavaOnlyProject/build.gradle
+  Fixtures/GradleJavaOnlyProject/settings.gradle
+  Fixtures/KMPLikeProject/build.gradle.kts
+  … 12 more
 
-Production sources (28)
-  Fixtures/FailingTestsPackage/Sources/FailingTestsPackage/Defective.swift
-  Fixtures/SamplePackage/Sources/SamplePackage/Arithmetic.swift
-  Fixtures/ZeroTestsPackage/Sources/ZeroTestsPackage/Empty.swift
-  Sources/ApexCLI/ApexMain.swift
-  … 24 more
+Gradle wrappers (1)
+  Fixtures/KotlinOnlyProject/gradle/wrapper/gradle-wrapper.properties → https://services.gradle.org/distributions/gradle-8.14-bin.zip
 
-Test sources (15)
-  Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift
-  Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift
-  Fixtures/SamplePackage/Tests/SamplePackageTests/SwiftTestingCases.swift
-  Fixtures/SamplePackage/Tests/SamplePackageTests/XCTestCases.swift
-  … 11 more
+Production sources (53)
+  Fixtures/AndroidLikeProject/app/src/main/kotlin/com/example/androidlike/MainActivity.kt [kotlin]
+  Fixtures/AndroidLikeProject/core/src/main/kotlin/com/example/core/Repository.kt [kotlin]
+  Fixtures/FailingTestsPackage/Sources/FailingTestsPackage/Defective.swift [swift]
+  Fixtures/GradleJavaOnlyProject/src/main/java/com/example/Plain.java [java]
+  Fixtures/KMPLikeProject/src/commonMain/kotlin/com/example/kmp/Shared.kt [kotlin]
+  Fixtures/KMPLikeProject/src/iosMain/kotlin/com/example/kmp/SharedIos.kt [kotlin]
+  Fixtures/KMPLikeProject/src/jvmMain/kotlin/com/example/kmp/SharedJvm.kt [kotlin]
+  Fixtures/KotlinOnlyProject/src/main/kotlin/com/example/Calculator.kt [kotlin]
+  Fixtures/MixedRepository/Sources/MixedCore/Shared.swift [swift]
+  Fixtures/MixedRepository/android/app/src/main/kotlin/com/example/mixed/Entry.kt [kotlin]
+  … 43 more
+
+Test sources (27)
+  Fixtures/AndroidLikeProject/app/src/androidTest/kotlin/com/example/androidlike/MainActivityInstrumentedTest.kt [kotlin]
+  Fixtures/AndroidLikeProject/app/src/test/kotlin/com/example/androidlike/GreetingTest.kt [kotlin]
+  Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift [swift]
+  Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift [swift]
+  Fixtures/KMPLikeProject/src/commonTest/kotlin/com/example/kmp/SharedTest.kt [kotlin]
+  Fixtures/KotlinOnlyProject/src/test/kotlin/com/example/CalculatorTest.kt [kotlin]
+  Fixtures/MixedRepository/Tests/MixedCoreTests/SharedTests.swift [swift]
+  Fixtures/MixedRepository/android/app/src/test/kotlin/com/example/mixed/EntryTest.kt [kotlin]
+  Fixtures/SamplePackage/Tests/SamplePackageTests/SwiftTestingCases.swift [swift]
+  Fixtures/SamplePackage/Tests/SamplePackageTests/XCTestCases.swift [swift]
+  … 17 more
+
+Unclassified sources (4)
+  Fixtures/KotlinSources/MissingDependency.kt [kotlin]
+  Fixtures/KotlinSources/SyntaxInvalid.kt [kotlin]
+  Fixtures/KotlinSources/TypeInvalid.kt [kotlin]
+  Fixtures/KotlinSources/Valid.kt [kotlin]
 
 Excluded directories (4)
   .apex
@@ -42,3 +167,10 @@ Excluded directories (4)
 Notes
   - Source classification is inferred from directory layout and file names; it is not read from any build system.
   - Declared package targets require executing Package.swift and are reported by the 'swiftpm.manifest' verification check, not by inspect.
+  - Kotlin Multiplatform source-set directories are a convention. They are not proof of registered Gradle targets, which would require evaluating the build script.
+  - Gradle plugin declarations were read from build scripts as text. A plugin applied from a convention plugin or a condition is invisible to inspection, so an absent marker is not proof of absence.
+  - Gradle Wrapper metadata was read as a file. APEX does not run gradlew to ask its version: a wrapper script and its JAR are project-controlled executable content.
+  - Some components have no APEX adapter, so they are inventoried but cannot be verified.
+
+$ echo $?
+0

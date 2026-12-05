@@ -1,0 +1,35 @@
+# Two runs of one project. The second ran fewer checks, so checks that used to pass stopped running. Fewer failures is not an improvement.
+
+$ /workspace/.build/debug/apex diff . --baseline /tmp/tmp.yxaHFFh4lC/SamplePackage/.apex/evidence/run-20261205T102346Z-494D75F6.json --current /tmp/tmp.yxaHFFh4lC/SamplePackage/.apex/evidence/run-20261205T102348Z-5978541D.json
+APEX evidence comparison
+Baseline: 494D75F6-3FE8-4AB2-AD77-175B52F77CD4 at 2026-12-05T10:23:46Z
+Current:  5978541D-623A-4E73-9C45-E0A487F3B54E at 2026-12-05T10:23:48Z
+Verdict:  REGRESSED
+
+  CHECK GONE    apple.sdk [swiftpm:.]
+      unsupported → absent: a check present in the baseline is absent from the current run
+  CHECK GONE    kotlin.compile [swiftpm:.]
+      skipped → absent: a check present in the baseline is absent from the current run
+  CHECK GONE    kotlin.gradle.compile [swiftpm:.]
+      skipped → absent: a check present in the baseline is absent from the current run
+  CHECK GONE    kotlin.gradle.test [swiftpm:.]
+      skipped → absent: a check present in the baseline is absent from the current run
+  CHECK GONE    kotlin.gradle.wrapper [swiftpm:.]
+      skipped → absent: a check present in the baseline is absent from the current run
+  CHECK GONE    swift.typecheck [swiftpm:.]
+      passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
+  CHECK GONE    swiftpm.build [swiftpm:.]
+      passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
+  CHECK GONE    swiftpm.manifest [swiftpm:.]
+      passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
+  CHECK GONE    swiftpm.test [swiftpm:.]
+      passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
+  UNCHANGED     swift.syntax [swiftpm:.]
+      passed → passed: unchanged
+
+Notes
+  - A smaller failure count is not an improvement when the checks that reported those failures stopped running.
+  - A smaller executed-test count is reported as a coverage change, not a regression: tests are sometimes deleted on purpose.
+
+$ echo $?
+1
