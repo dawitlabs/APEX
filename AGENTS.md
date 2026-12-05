@@ -58,8 +58,9 @@ component, is a number nobody can act on.
 apex verify --checks all --allow-manifest
 ```
 
-`--checks all` matters: a new configuration enables `swift.syntax` only, and a
-baseline of one check tells you almost nothing. Run this **before** your
+`--checks all` matters: a new configuration enables only the non-executing
+checks for the ecosystems discovery observed, and that baseline tells you
+little about the ones that run code. Run this **before** your
 change. A failure you did not cause is still a failure
 you must not attribute to your change, and a failure you did cause is only
 visible against a baseline.
@@ -178,7 +179,7 @@ project chose.
 - Never assert a coverage percentage. Never invent a test count.
 - A fast green run on a capability-dependent suite is suspicious: those suites
   are `.enabled(if:)` and skip rather than pass. Confirm the suite executed.
-  `248 tests passed` with `4 skipped` is this repository's normal state on a
+  `272 tests passed` with `4 skipped` is this repository's normal state on a
   host with no Kotlin toolchain, and those four are exactly the tests that would
   prove Kotlin execution works.
 - A gate you have never seen fail is not a gate. Break what it watches, watch it

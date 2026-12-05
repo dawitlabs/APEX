@@ -47,7 +47,7 @@ The foundation stopped being Swift-shaped. Nothing here is a plugin system
 - Component selection on the CLI: `--component`, `--ecosystem`,
   `--all-components`, with a refusal rather than a guess in an ambiguous
   monorepo. `apex doctor --require` for CI.
-- 248 tests, five of them mutation-tested.
+- 272 tests, seven of them mutation-tested.
 
 ## Next — execute the Kotlin path
 

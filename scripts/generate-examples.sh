@@ -52,8 +52,14 @@ heading() {
 #
 # Replaced: wall-clock timestamps, run identifiers, the temporary directory's
 # name, measured durations, SwiftPM's build progress (whose step numbering and
-# line order vary run to run), and the byte sizes of captured log streams,
-# which vary because the logs themselves contain durations of varying length.
+# line order vary run to run), the byte sizes of captured log streams, which
+# vary because the logs themselves contain durations of varying length, and the
+# git revision each run recorded.
+#
+# The revision is real evidence, and it is replaced anyway because keeping it
+# makes --check unsatisfiable rather than strict: a capture that names the
+# commit it is committed in cannot exist. Every commit would leave the examples
+# stale, including the commit that regenerated them.
 #
 # Left exactly as captured: every outcome and status word, test, failure and
 # skip counts, file tallies, exit codes, diagnostics and their locations,
@@ -81,6 +87,7 @@ normalize() {
         -e 's/[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/<run-id>/g' \
         -e 's|logs/[0-9A-Fa-f]{8}([^0-9A-Fa-f]\|$)|logs/<run-id>\1|g' \
         -e 's/-[0-9A-F]{8}\b/-<run-id>/g' \
+        -e 's/\b[0-9a-f]{40}\b/<revision>/g' \
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/<timestamp>/g' \
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+/<timestamp>/g' \
         -e 's/"durationSeconds" : [0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/"durationSeconds" : 0/g' \

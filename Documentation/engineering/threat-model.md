@@ -239,12 +239,18 @@ is no package graph to compromise and builds resolve nothing. See
   that moves. `verification.dockerImageDigest` pins an identity, and
   `apex doctor` compares the local image id *and* its registry digests against
   it, reporting `incompatible` on a mismatch.
-- A local image id is **not** a registry digest. Where docker reports one as
-  the other, as it does on the development host, `apex doctor` says so and that
-  value must not be pinned. The real digest comes from
-  `docker manifest inspect`, which needs the network.
+- A local image id and a registry digest being equal proves nothing either way.
+  Under the containerd image store `.Id` *is* the digest of the pulled manifest
+  or index, so the two match and the value is pullable; under the classic store
+  `.Id` is a config digest, which a registry digest never equals. `apex doctor`
+  reads `.Descriptor` and classifies from its media type, and where no
+  descriptor explains an equality it reports that the value cannot be
+  established as pullable rather than asserting either way. The development
+  host's `swift:6.1` is pinned by its verified index digest.
+- The digest is verifiable but only obtainable through the mutable tag, so a
+  host pulling later may get a different index. `apex doctor` reports that as
+  `incompatible`; it cannot prevent it.
 - Nothing in APEX verifies the image's signature or provenance attestation.
-- CI actions are pinned by tag, not by commit SHA.
 
 ### Writing into the inspected project
 

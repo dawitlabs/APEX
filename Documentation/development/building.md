@@ -188,7 +188,7 @@ cp /tmp/SwiftPMChecks.bak Sources/ApexSwift/SwiftPMChecks.swift
 Restore from the copy, not from git: `git checkout -- <path>` would also discard
 any other uncommitted work in that file.
 
-#### The five mutations, and what caught each
+#### The first five mutations, and what caught each
 
 Run on 2026-12-05 against Swift 6.1.3 in the pinned container, all five applied
 at once. Baseline: `Test run with 246 tests passed`. Mutated:
@@ -208,6 +208,36 @@ one through the real CLI, and three of them assert that a recording runner was
 asked to execute **nothing**. A guard that is only asserted through an outcome
 can be satisfied by a check that ran the process and then reported
 `not_executed`.
+
+#### Two more, added in Round 02.1
+
+Run individually on 2026-12-05 in the same container.
+
+| Mutation | Where | What went red |
+| --- | --- | --- |
+| The compiler resolved from `PATH` again | `KotlinCompileCheck.run` calls `SystemProcessRunner.resolve(executable: "kotlinc")` instead of `Self.resolve(_:context:)` | `The compiler the environment report resolved is the one invoked` — two expectations: the outcome fell back to `unsupported`, and the recording runner was asked to execute nothing |
+| A required Kotlin integration lane allowed to skip | `APEX_REQUIRE_KOTLIN_INTEGRATION=1` with no toolchain present | `A lane that requires the Kotlin toolchain actually has one` — two expectations, `kotlinc`/`java` and `gradle` |
+
+The second is the one that needed proving in both directions, because its whole
+purpose is to turn an absence into a failure. With the variable set and no
+toolchain on this host it fails, as above. Without it, the same host runs the
+suite green and the four real-toolchain tests report as skipped, which is the
+behaviour a host that deliberately has no Kotlin tooling must keep:
+
+```sh
+# red: the lane claims a toolchain it does not have
+docker run --rm --env APEX_REQUIRE_KOTLIN_INTEGRATION=1 ... swift test \
+    --filter KotlinIntegrationRequirementTests
+# green: an ordinary host skips instead
+./scripts/swift-docker.sh swift test --filter KotlinIntegrationRequirementTests
+```
+
+A third gate was added without a source mutation, because it found its own
+defects: `scripts/generate-examples.sh --check`. On first use it failed against
+four real sources of volatility in the committed captures that the
+hand-written `ExampleTests` patterns had missed — run UUIDs, the per-run
+capture and scratch directory names derived from them, and the byte sizes of
+captured log streams. It was not reasoned into correctness; it was run.
 
 ## Dogfooding
 

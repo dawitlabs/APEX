@@ -196,9 +196,12 @@ Nothing that executes your project's code runs without being asked:
 apex verify ./MyPackage --checks all --allow-manifest --allow-build --allow-test
 ```
 
-A new configuration enables `swift.syntax` only. To see every check and its real
-outcome, including the Kotlin ones, pass `--checks all` or list them in
-`.apex/config.json`.
+`apex init` records the checks that do not execute project code, for the
+ecosystems it discovered: `swift.syntax` for a Swift package,
+`kotlin.gradle.wrapper` and `kotlin.compile` for a Kotlin one, both sets for a
+mixed repository, and none at all where it recognised nothing. To see every
+check and its real outcome, including the ones that run a build, pass
+`--checks all` or list them in `.apex/config.json`.
 
 In a repository with more than one application, name the one you mean:
 
@@ -447,8 +450,8 @@ APEX 0.1.0 — verification report
 Project:  APEX (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>
-Revision: c12beca0f79d3f9109b4c879cd4d6dae822455be
-Status:   FAILED  (2 passed, 1 failed, 4 skipped, 1 unsupported, 2 not_executed; 8 established nothing)
+Revision: <revision>
+Status:   PASSED  (3 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 established nothing)
 
 Project inventory
   kinds:              android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
@@ -495,10 +498,9 @@ Environment capabilities
   unsupported_on_platform  xcodebuild
 
 Checks
-  FAIL  swift.syntax [swiftpm:.] — Swift syntax parse
-      1 of 59 Swift files failed to parse.
-      files: 59 discovered, 59 attempted, 58 passed, 1 failed, 0 skipped
-      error <project>/Tests/ApexTests/ExampleTests.swift:31:55: unprintable ASCII character found in source file
+  PASS  swift.syntax [swiftpm:.] — Swift syntax parse
+      All 59 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 59 discovered, 59 attempted, 59 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
       1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 11 of 59 discovered Swift files were type-checked; 48 were skipped with a reason recorded.
@@ -531,7 +533,6 @@ Checks
       Nothing in the selected component is verifiable by 'kotlin.gradle.test', so it did not run.
 
 Recommendations
-  - Fix the parse errors listed above; no later check can be trusted while sources do not parse.
   - Run 'apex verify --checks swiftpm.build --allow-build' to find out whether the package compiles.
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
@@ -539,7 +540,7 @@ Recommendations
 29 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
-1
+0
 ```
 <!-- /apex:example -->
 
@@ -792,8 +793,8 @@ Stated plainly, because a toolkit about honest reporting cannot be vague here.
   stale-report rejection by modification time.
 - Capability detection for both ecosystems, evidence persistence, all three
   report formats, and evidence comparison.
-- 248 automated tests, including real compiler and SwiftPM runs against the
-  packages in `Fixtures/`. Five of the rules above have been mutation-tested:
+- 272 automated tests, including real compiler and SwiftPM runs against the
+  packages in `Fixtures/`. Seven of the rules above have been mutation-tested:
   each was broken on purpose and each was caught.
 
 **Implemented, never executed here, and therefore not claimed to work:**

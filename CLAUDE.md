@@ -63,7 +63,7 @@ source file gets counted twice.
 ## Before you say it works
 
 - `swift build` clean, `swift test` green, with the executed count quoted. The
-  normal state here is **248 tests passed, 4 skipped**, and those four skips are
+  normal state here is **272 tests passed, 4 skipped**, and those four skips are
   the Kotlin toolchain suite.
 - The specific behaviour exercised through the real CLI, not only through a
   unit test. `./scripts/generate-examples.sh` is the fastest way to see the CLI

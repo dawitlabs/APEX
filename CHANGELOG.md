@@ -73,10 +73,28 @@ every file 0.1.0 wrote.
   entity-expansion cases.
 - `scripts/generate-examples.sh`, which regenerates `Examples/` and the
   README's example blocks from the built binary.
-- 248 automated tests, up from 152. Five rules are mutation-tested: each was
+- 272 automated tests, up from 152. Seven rules are mutation-tested: each was
   broken on purpose and each was caught.
 
 ### Changed
+
+- **`apex init` chooses its checks from the ecosystems discovery observed.** It
+  wrote `checks: ["swift.syntax"]` into every project, including a Kotlin-only
+  one, a Java-only Gradle build and a directory holding nothing APEX
+  recognises. Each adapter now declares the checks it is willing to have
+  recorded by default, and a test asserts that none of them executes project
+  code, so detecting an ecosystem never authorizes running a build. A Swift
+  package is unchanged; a Kotlin-only project gets `kotlin.gradle.wrapper` and
+  `kotlin.compile`; a mixed repository gets both sets, scoped per component by
+  the adapters' own claims; a Java-only Gradle build and an unrecognised project
+  get no check and are told so. `apex verify`'s no-configuration fallback
+  resolves the same way. Repeated `init` is still idempotent and existing
+  configurations are still read unchanged.
+- **The documentation examples are reproducible.** Volatile fields in the files
+  under `Examples/` are replaced with labelled placeholders, and
+  `scripts/generate-examples.sh --check` regenerates them into a temporary
+  directory and diffs the result, so a hand-edited capture fails CI. The raw
+  evidence APEX stores is untouched.
 
 - `ApexReporting` no longer depends on `ApexVerification`, so the module that
   renders evidence cannot run a process. This is now enforced by the module
@@ -109,9 +127,34 @@ every file 0.1.0 wrote.
   inventory.
 - `apex doctor` compared a configured image digest against the local image id
   only, so a correctly pinned registry digest always reported `incompatible`.
-  It now compares both, and where docker reports a local id as the image's
-  registry digest it says that the value is not a registry manifest digest and
-  must not be pinned as one.
+  It now compares both.
+- `apex doctor` claimed that a registry digest equal to the local image id was
+  therefore not a registry digest and must not be pinned. That inference was
+  wrong: under the containerd image store `.Id` *is* the digest of the manifest
+  or index that was pulled. The probe now reads `.Descriptor` and classifies
+  the identity from its media type, distinguishing a multi-platform index
+  digest, a platform manifest digest, a local config id and a mutable tag. With
+  no descriptor to explain an equality it says the value cannot be established
+  as pullable rather than calling it invalid, and a mismatch no longer claims a
+  different image, because an index digest and its platform manifest digests
+  differ for one image.
+- `kotlin.compile` resolved `kotlinc` and `java` from `PATH` while the
+  environment probe had already resolved them, the same defect that was fixed
+  in `GradleRunner`. Its two "unsupported without a toolchain" tests passed
+  because the container has none, not because the report said so, and on a host
+  with a Kotlin toolchain they would have run it. The unsupported-without-a-JVM
+  path also named its blocker only in the summary, leaving its evidence without
+  a limitation saying what was missing.
+- `apex doctor` loaded the configuration with `try?`, so a file it could not
+  decode became `nil` and the command described an unconfigured project at exit
+  0, silently dropping the configured image, its digest pin and the required
+  capability list. It now names the file and the decoding error and exits with
+  the infrastructure error code.
+- `Fixtures/KotlinOnlyProject` declared a `distributionSha256Sum` that was not
+  Gradle's published checksum for the distribution it named; the two shared
+  their first ten hex digits and then diverged. It also pinned Gradle 8.14,
+  which is outside the range the Kotlin Gradle plugin 2.1.0 it declares lists
+  as supported. Both corrected to Gradle 8.6 and its published checksum.
 - A check with nothing in its scope recorded evidence without a component id, so
   `apex diff` saw the same check as removed and added between runs.
 - `GradleRunner` resolved Gradle from `PATH` while `apex doctor` had already
@@ -120,25 +163,31 @@ every file 0.1.0 wrote.
 ### Known limitations
 
 - **The Kotlin checks that need a toolchain have never executed.** This machine
-  has no `kotlinc`, no Gradle and no JVM on `PATH`, and installing one was
-  outside what this work was authorized to do. The adapter is covered by unit
-  tests against a recorded process runner; the real-toolchain suite is gated and
-  reports as skipped. Parser tests are not a substitute
+  has no `kotlinc` and no Gradle, and downloading them was not authorized. The
+  adapter is covered by unit tests against a recorded process runner; the
+  real-toolchain suite is gated and reports as skipped, four tests. Parser tests
+  are not a substitute
   ([ADR 0010](Documentation/decisions/0010-kotlin-toolchain-strategy.md)).
+  [The provisioning runbook](Documentation/development/kotlin-toolchain-provisioning.md)
+  carries the version matrix, the vendors' published checksums and the exact
+  commands, none of which have been run here. A CI lane that provisions the
+  toolchain exists and cannot pass by skipping, and has not been dispatched.
 - **Android and Kotlin Multiplatform are discovered and not verified.** No check
   compiles an Android variant or a KMP target, and Kotlin/Native is not
   exercised at all. KMP source sets are reported as `inferred` because they are
   recognised by directory convention.
-- Verifying a Kotlin project still needs a Swift toolchain or the container,
-  because the only way to get APEX is to build it
+- A binary that runs on a host with no Swift now exists, built with
+  `--static-swift-stdlib`, but it is not statically linked and it requires
+  glibc 2.38 or newer, so it will not run on Ubuntu 22.04 or Debian 12. The
+  libc-free musl build has not been attempted
   ([ADR 0011](Documentation/decisions/0011-distribution-without-a-swift-toolchain.md)).
-- A new configuration still enables `swift.syntax` only, so `apex verify` on a
-  Kotlin project reports one skipped check until `--checks all` is passed or the
-  Kotlin checks are listed in `.apex/config.json`.
 - Maven projects are inventoried; there is no Maven adapter.
-- No registry digest is pinned for the toolchain container, because this host
-  cannot produce one. A tag is not a digest.
-- The CI workflow has still not been dispatched.
+- The toolchain container is pinned by its index digest, which is verifiable
+  against the registry but obtainable only through a mutable tag: a host that
+  pulls `swift:6.1` later may get a different index, and `apex doctor` reports
+  that as `incompatible` rather than preventing it.
+- The CI workflow has still not been dispatched. The Kotlin lane in particular
+  has never run, so its version matrix is documented rather than demonstrated.
 
 ## [0.1.0] - 2026-12-05
 
