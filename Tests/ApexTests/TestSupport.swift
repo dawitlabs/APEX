@@ -215,8 +215,45 @@ var gradleAvailable: Bool {
     SystemProcessRunner.resolve(executable: "gradle") != nil
 }
 
+/// Set by the CI lane whose whole purpose is to run the Kotlin integration
+/// tests. Where a toolchain is deliberately absent the integration suites
+/// skip, which is correct; in that lane a skip would be a green run that
+/// verified nothing, so it is turned into a failure instead.
+var kotlinIntegrationRequired: Bool {
+    ProcessInfo.processInfo.environment["APEX_REQUIRE_KOTLIN_INTEGRATION"] == "1"
+}
+
 /// Sets a file's modification time, so a test can age a test report rather
 /// than wait for the clock.
 func setModificationDate(_ date: Date, of url: URL) throws {
     try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+}
+
+/// The gate that stops a Kotlin integration lane passing by skipping.
+///
+/// `.enabled(if:)` is the right behaviour for a host that has no Kotlin
+/// toolchain, and the wrong behaviour for a job that exists to exercise one:
+/// there a skip is indistinguishable from a pass. This suite always runs, and
+/// asserts only when `APEX_REQUIRE_KOTLIN_INTEGRATION=1` says the toolchain was
+/// meant to be provisioned.
+@Suite("Kotlin integration requirement")
+struct KotlinIntegrationRequirementTests {
+    @Test("A lane that requires the Kotlin toolchain actually has one")
+    func requiredToolchainIsPresent() {
+        guard kotlinIntegrationRequired else { return }
+        #expect(
+            kotlinToolchainAvailable,
+            "APEX_REQUIRE_KOTLIN_INTEGRATION=1 but kotlinc or java is missing, so every Kotlin integration test would have skipped and this lane would have gone green having verified no Kotlin at all."
+        )
+        #expect(
+            gradleAvailable,
+            "APEX_REQUIRE_KOTLIN_INTEGRATION=1 but gradle is missing, so the real Gradle compile and test checks could not have run."
+        )
+    }
+
+    @Test("The requirement flag is off by default, so an ordinary host still skips")
+    func defaultHostStillSkips() {
+        guard ProcessInfo.processInfo.environment["APEX_REQUIRE_KOTLIN_INTEGRATION"] == nil else { return }
+        #expect(kotlinIntegrationRequired == false)
+    }
 }

@@ -23,7 +23,7 @@ jobs:
     container:
       image: swift:6.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Toolchain identity
         run: |
@@ -80,9 +80,17 @@ jobs:
             exit 1
           fi
 
+      # The documentation examples must be reproducible from this binary. The
+      # script regenerates them into a temporary directory, normalizes the
+      # fields that differ between two identical runs, and diffs the result
+      # against what is committed. A hand-edited capture, or one left behind by
+      # an older binary, fails here. It writes nothing.
+      - name: Examples and README are what this binary produces
+        run: bash scripts/generate-examples.sh --check
+
       - name: Upload evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: apex-evidence-linux
           path: .apex/evidence/
@@ -95,7 +103,7 @@ jobs:
     name: macOS — Swift 6.1
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Toolchain identity
         run: |
@@ -116,52 +124,259 @@ jobs:
           .build/debug/apex doctor . --json
           .build/debug/apex verify . --checks all --allow-manifest --allow-build --allow-test
 
-  # Prepared, and never executed. It is deliberately modest: it proves the JVM
-  # capability probes work against a real JDK and that the wrapper check reads a
-  # real wrapper. It does NOT execute kotlin.compile or the Gradle checks,
-  # because kotlinc is not installed by setup-java and because resolving the
-  # Kotlin Gradle plugin needs network access that APEX's default offline mode
-  # withholds. Until a job here compiles and tests real Kotlin, no claim in this
-  # repository says Kotlin verification works.
-  kotlin-capabilities:
-    name: Kotlin capability probes — JDK 21
+  # Prepared, and never dispatched from this repository. The toolchain versions
+  # below are a matrix that was checked against the vendors' own compatibility
+  # documents rather than picked as "latest":
+  #
+  #   JDK 21 (temurin)  — Gradle runs its daemon on Java 21 from Gradle 8.5.
+  #   Gradle 8.6        — the newest Gradle that the Kotlin Gradle plugin 2.1.0
+  #                       lists as fully supported (7.6.3 through 8.6).
+  #   Kotlin 2.1.0      — the version Fixtures/KotlinOnlyProject's build script
+  #                       already declares, so the standalone compiler and the
+  #                       Gradle plugin are the same release.
+  #
+  # Every artifact is fetched from its vendor and checked against the vendor's
+  # published SHA-256 before it is unpacked. No third-party setup action is
+  # introduced for Kotlin: a checksum-verified download is one step and avoids
+  # trusting another repository.
+  #
+  # The one thing this job must never do is pass by skipping.
+  # APEX_REQUIRE_KOTLIN_INTEGRATION=1 turns a missing toolchain into a test
+  # failure, so a provisioning step that silently breaks cannot leave a green
+  # lane behind. Hosts that intentionally have no Kotlin tooling do not set it
+  # and keep their skips.
+  kotlin-integration:
+    name: Kotlin integration — JDK 21, Kotlin 2.1.0, Gradle 8.6
     runs-on: ubuntu-24.04
     container:
       image: swift:6.1
+    env:
+      KOTLIN_VERSION: 2.1.0
+      KOTLIN_SHA256: b6698d5728ad8f9edcdd01617d638073191d8a03139cc538a391b4e3759ad297
+      GRADLE_VERSION: '8.6'
+      GRADLE_SHA256: 9631d53cf3e74bfa726893aee1f8994fee4e060c401335946dba2156f440f24c
+      # An isolated cache: never the runner's ~/.gradle, and never a home
+      # directory carrying credentials or an init script.
+      GRADLE_USER_HOME: ${{ github.workspace }}/.gradle-isolated
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-java@v4
+      # swift:6.1 is Ubuntu 24.04 with a Swift toolchain and little else: it
+      # carries no curl, no wget, no python3 and no jq. Verified by running
+      # 'command -v' in the image, not assumed. This is the provisioning step,
+      # kept separate from every verification step below.
+      - name: Provision container prerequisites
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl python3
+          curl --version | head -1
+          python3 --version
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Build
-        run: swift build
+      - name: Provision the Kotlin compiler, checksum first
+        run: |
+          set -euo pipefail
+          url="https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
+          curl -sSL --retry 3 -o /tmp/kotlin-compiler.zip "${url}"
+          echo "${KOTLIN_SHA256}  /tmp/kotlin-compiler.zip" | sha256sum -c -
+          unzip -q /tmp/kotlin-compiler.zip -d /opt
+          echo "/opt/kotlinc/bin" >> "${GITHUB_PATH}"
 
+      - name: Provision Gradle, checksum first
+        run: |
+          set -euo pipefail
+          url="https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          curl -sSL --retry 3 -o /tmp/gradle.zip "${url}"
+          echo "${GRADLE_SHA256}  /tmp/gradle.zip" | sha256sum -c -
+          unzip -q /tmp/gradle.zip -d /opt
+          echo "/opt/gradle-${GRADLE_VERSION}/bin" >> "${GITHUB_PATH}"
+
+      # Recorded, so a run's evidence names the toolchains that produced it.
       - name: Toolchain identity
         run: |
           swift --version
           java -version
           javac -version
+          kotlinc -version
+          gradle --version
 
-      # The JVM must now be reported available, and kotlinc must still be
-      # reported missing. --require fails the job if the first is untrue.
-      - name: The JVM is detected
-        run: |
-          .build/debug/apex doctor . --require java,javac
-          .build/debug/apex doctor Fixtures/KotlinOnlyProject
+      - name: Build
+        run: swift build --build-tests
 
-      - name: The wrapper check reads a real wrapper
+      - name: APEX reports the toolchain as available
         run: |
-          .build/debug/apex verify Fixtures/KotlinOnlyProject \
-            --checks kotlin.gradle.wrapper --no-save
+          swift build -c release
+          .build/release/apex doctor . --require kotlinc,java,javac,gradle --verbose
+
+      # The one step that is allowed network access, and the only one. It
+      # populates the isolated cache with the Kotlin Gradle plugin, the Kotlin
+      # standard library and the JUnit platform, so every APEX run afterwards
+      # resolves nothing. Gradle's --offline is not a network sandbox; this
+      # split is what makes the later runs genuinely offline-capable.
+      - name: Warm the isolated Gradle cache (the only networked step)
+        run: |
+          set -euo pipefail
+          gradle --project-dir Fixtures/KotlinOnlyProject \
+            --no-daemon --console=plain test
+          gradle --project-dir Fixtures/KotlinOnlyProject \
+            --no-daemon --console=plain clean
+
+      # The integration suites, with skipping turned into failure.
+      - name: Test, with the Kotlin integration suites required to run
+        env:
+          APEX_REQUIRE_KOTLIN_INTEGRATION: '1'
+        run: swift test
+
+      # Real kotlinc through the real binary. Valid sources compile; the two
+      # broken fixtures must fail with real diagnostics, not be skipped.
+      # Each broken source is dropped into a copy of the Gradle fixture,
+      # because kotlin.compile is scoped to a component the Kotlin adapter
+      # claims: a loose .kt file in a bare directory has no component and the
+      # check correctly skips, which would make an exit-code assertion here
+      # read a skip as a success. The recorded outcome is asserted instead, so
+      # an 'unsupported' from broken provisioning cannot pass either.
+      - name: Real Kotlin compilation, and real compilation failures
+        run: |
+          set -euo pipefail
+          .build/release/apex verify Fixtures/KotlinOnlyProject \
+            --checks kotlin.compile --no-save
+
+          assert_outcome() {
+            python3 - "$1" "$2" "$3" <<'PY'
+          import json, sys
+          path, check, expected = sys.argv[1], sys.argv[2], sys.argv[3]
+          checks = json.load(open(path))["evidence"]["checks"]
+          found = [c for c in checks if c["checkID"] == check]
+          assert found, f"{check} produced no evidence at all"
+          outcome = found[0]["outcome"]
+          assert outcome == expected, f"{check}: expected {expected}, recorded {outcome}"
+          if expected == "failed":
+              errors = [d for d in found[0].get("diagnostics", []) if d.get("severity") == "error"]
+              assert errors, f"{check} failed without recording a compiler diagnostic"
+              print(f"{check}: {outcome}, {len(errors)} error diagnostic(s), first at "
+                    f"{errors[0].get('file')}:{errors[0].get('line')}")
+          else:
+              print(f"{check}: {outcome}")
+          PY
+          }
+
+          for broken in SyntaxInvalid TypeInvalid; do
+            work="$(mktemp -d)/${broken}"
+            cp -r Fixtures/KotlinOnlyProject "${work}"
+            cp "Fixtures/KotlinSources/${broken}.kt" "${work}/"
+            .build/release/apex init "${work}" --name "${broken}" --force
+            python3 - "${work}/.apex/config.json" "${broken}" <<'PY'
+          import json, sys
+          path, broken = sys.argv[1], sys.argv[2]
+          config = json.load(open(path))
+          config["verification"]["checks"] = ["kotlin.compile"]
+          config["verification"]["kotlin"] = {"standaloneSources": [f"{broken}.kt"]}
+          json.dump(config, open(path, "w"), indent=2)
+          PY
+            .build/release/apex verify "${work}" --checks kotlin.compile --save || true
+            assert_outcome "$(ls "${work}"/.apex/evidence/run-*.json | tail -1)" \
+              kotlin.compile failed
+          done
+
+      # Real Gradle, offline, through the real binary. The compile task must be
+      # reported as executed and the test task must report a non-zero count.
+      - name: Real Gradle compilation and test execution
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)/KotlinOnlyProject"
+          cp -r Fixtures/KotlinOnlyProject "${work}"
+          .build/release/apex init "${work}" --name KotlinOnlyProject --force
+          python3 - "${work}/.apex/config.json" <<'PY'
+          import json, sys
+          path = sys.argv[1]
+          config = json.load(open(path))
+          config["verification"]["checks"] = ["kotlin.gradle.wrapper", "kotlin.compile",
+                                              "kotlin.gradle.compile", "kotlin.gradle.test"]
+          config["verification"]["kotlin"] = {
+              "gradleCompileTasks": ["compileKotlin"],
+              "gradleTestTasks": ["test"],
+              "offline": True,
+          }
+          json.dump(config, open(path, "w"), indent=2)
+          PY
+          .build/release/apex verify "${work}" --checks all \
+            --allow-build --allow-test --save
+          .build/release/apex report "${work}" --format json > /tmp/kotlin-run.json
+
+          # Evidence integrity, read from the stored record rather than stdout.
+          python3 - /tmp/kotlin-run.json <<'PY'
+          import json, sys
+          record = json.load(open(sys.argv[1]))
+          evidence = {e["checkID"]: e for e in record["evidence"]["checks"]}
+
+          compile_check = evidence["kotlin.gradle.compile"]
+          assert compile_check["outcome"] == "passed", compile_check
+          assert "executed" in compile_check["summary"], compile_check["summary"]
+
+          test_check = evidence["kotlin.gradle.test"]
+          assert test_check["outcome"] == "passed", test_check
+          executed = test_check["testCounts"]["executed"]
+          assert executed and executed > 0, f"a passing Gradle test check with {executed} tests"
+          assert test_check["testCounts"]["failed"] == 0, test_check["testCounts"]
+          print(f"kotlin.gradle.test: {executed} tests executed, 0 failed")
+          PY
+
+      # A second run of the same tasks does no work, because Gradle reports
+      # them UP-TO-DATE or FROM-CACHE. APEX must not call that a fresh pass.
+      - name: An up-to-date Gradle task is not reported as freshly executed
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)/KotlinOnlyProject"
+          cp -r Fixtures/KotlinOnlyProject "${work}"
+          cd "${work}"
+          gradle --no-daemon --console=plain --offline compileKotlin
+          second="$(gradle --no-daemon --console=plain --offline compileKotlin)"
+          echo "${second}"
+          echo "${second}" | grep -qE 'compileKotlin (UP-TO-DATE|FROM-CACHE)' || {
+            echo "expected the second run to do no work; the cached-task path was not exercised"
+            exit 1
+          }
+
+      # The acceptance criterion the project exists for, on the Kotlin side.
+      - name: A Gradle test task that runs zero tests is never a pass
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)/ZeroKotlinTests"
+          cp -r Fixtures/KotlinOnlyProject "${work}"
+          rm -rf "${work}/src/test"
+          .build/release/apex init "${work}" --name ZeroKotlinTests --force
+          python3 - "${work}/.apex/config.json" <<'PY'
+          import json, sys
+          config = json.load(open(sys.argv[1]))
+          config["verification"]["checks"] = ["kotlin.gradle.test"]
+          config["verification"]["kotlin"] = {"gradleTestTasks": ["test"], "offline": True}
+          json.dump(config, open(sys.argv[1], "w"), indent=2)
+          PY
+          if .build/release/apex verify "${work}" --checks kotlin.gradle.test \
+               --allow-test --no-save; then
+            echo "a Gradle build with no tests was reported as a pass"
+            exit 1
+          fi
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: apex-evidence-kotlin
+          path: /tmp/kotlin-run.json
+          if-no-files-found: warn
+          retention-days: 14
 
   hygiene:
     name: Repository hygiene
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: No build artifacts or evidence committed
         run: |
