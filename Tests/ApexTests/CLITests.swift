@@ -99,8 +99,11 @@ struct CLITests {
     @Test("doctor reports an unreadable configuration instead of probing as if there were none")
     func doctorRefusesToIgnoreABrokenConfiguration() async throws {
         let directory = try TemporaryDirectory()
+        // `project` has to be an object. A configuration that merely omits
+        // sections is valid — `discovery`, `verification` and `reporting` all
+        // have defaults — so an omission would no longer exercise this path.
         try directory.write(
-            #"{"schemaVersion": 2, "project": {"name": "Broken"}}"#,
+            #"{"schemaVersion": 2, "project": "Broken"}"#,
             to: ".apex/config.json"
         )
         let result = try await CLI.run(["doctor", directory.url.path])
@@ -112,7 +115,7 @@ struct CLITests {
     @Test("init refuses to replace a configuration it cannot decode, even with --force")
     func initRefusesToReplaceAnUndecodableConfiguration() async throws {
         let directory = try TemporaryDirectory()
-        let broken = #"{"schemaVersion": 2, "project": {"name": "Broken"}}"#
+        let broken = #"{"schemaVersion": 2, "project": "Broken"}"#
         try directory.write(broken, to: ".apex/config.json")
         let result = try await CLI.run(["init", directory.url.path, "--force"])
         #expect(result.exitCode != 0, "a corrupt configuration is reported, not quietly overwritten")

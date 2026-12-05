@@ -97,3 +97,49 @@ struct SchemaCompatibilityTests {
         #expect(configuration.sentinelPolicy == SentinelPolicy.default)
     }
 }
+
+@Suite("Hand-written configuration")
+struct HandWrittenConfigurationTests {
+    private func decode(_ json: String) throws -> ApexConfiguration {
+        try ApexJSON.decoder().decode(ApexConfiguration.self, from: Data(json.utf8))
+    }
+
+    @Test("A configuration naming only its version and project decodes with every default")
+    func smallestConfiguration() throws {
+        let configuration = try decode(#"{"schemaVersion":3,"project":{"name":"Thing"}}"#)
+        #expect(configuration.project.name == "Thing")
+        #expect(configuration.schemaVersion == 3)
+        #expect(configuration.discovery == ApexConfiguration.DiscoveryOptions())
+        #expect(configuration.verification == ApexConfiguration.VerificationPolicy())
+        #expect(configuration.reporting == ApexConfiguration.ReportingOptions())
+        #expect(configuration.sentinel == nil)
+    }
+
+    @Test("A configuration with no project is still refused: APEX does not name a project for its owner")
+    func projectIsRequired() {
+        #expect(throws: (any Error).self) { try decode(#"{"schemaVersion":3}"#) }
+    }
+
+    @Test("A configuration with no schema version is still refused")
+    func schemaVersionIsRequired() {
+        #expect(throws: (any Error).self) { try decode(#"{"project":{"name":"Thing"}}"#) }
+    }
+
+    @Test("A stated section still wins over the default")
+    func statedSectionsSurvive() throws {
+        let configuration = try decode("""
+        {"schemaVersion":3,"project":{"name":"Thing"},"discovery":{"sourceRoots":["Sources"],"excludedDirectories":[],"followSymlinks":true,"maximumFileCount":7}}
+        """)
+        #expect(configuration.discovery.sourceRoots == ["Sources"])
+        #expect(configuration.discovery.maximumFileCount == 7)
+        #expect(configuration.discovery.followSymlinks == true)
+        #expect(configuration.reporting == ApexConfiguration.ReportingOptions())
+    }
+
+    @Test("A configuration APEX wrote round-trips to the same value")
+    func roundTrip() throws {
+        let original = ApexConfiguration.makeDefault(projectName: "Thing")
+        let encoded = try ApexJSON.encoder().encode(original)
+        #expect(try ApexJSON.decoder().decode(ApexConfiguration.self, from: encoded) == original)
+    }
+}

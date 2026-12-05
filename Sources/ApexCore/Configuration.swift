@@ -39,6 +39,32 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
         self.sentinel = sentinel
     }
 
+    /// Decoded so that a hand-written configuration may name only its schema
+    /// version and its project.
+    ///
+    /// `discovery`, `verification` and `reporting` all have defaults that APEX
+    /// applies when it writes a configuration, and the synthesized decoder
+    /// nevertheless required all three to be spelled out, so the smallest file
+    /// a reader would expect to work was rejected. Supplying the same defaults
+    /// here is backward compatible in the direction that matters: every
+    /// configuration that decoded before decodes to the same value, and some
+    /// that did not now decode. The only field with no default remains
+    /// `project`, because APEX does not name a project for its owner.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        // schemaVersion and project stay required. A version that is absent
+        // cannot be defaulted safely in a versioned format — `decode(from:)`
+        // probes for it before this runs, and a future APEX reading an old file
+        // with no version would have to guess — and APEX does not name a
+        // project for its owner.
+        schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        project = try container.decode(ProjectIdentity.self, forKey: .project)
+        discovery = try container.decodeIfPresent(DiscoveryOptions.self, forKey: .discovery) ?? DiscoveryOptions()
+        verification = try container.decodeIfPresent(VerificationPolicy.self, forKey: .verification) ?? VerificationPolicy()
+        reporting = try container.decodeIfPresent(ReportingOptions.self, forKey: .reporting) ?? ReportingOptions()
+        sentinel = try container.decodeIfPresent(SentinelPolicy.self, forKey: .sentinel)
+    }
+
     /// The policy an audit runs under, which is the declared one or the
     /// default. Never nil, so a caller cannot forget the unconfigured case.
     public var sentinelPolicy: SentinelPolicy { sentinel ?? .default }
