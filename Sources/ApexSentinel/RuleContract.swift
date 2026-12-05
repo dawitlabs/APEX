@@ -208,6 +208,8 @@ public struct RuleContext {
     /// When the audit started, so a suppression expiry is evaluated against one
     /// instant for the whole run.
     public let now: Date
+    /// Analysis more than one rule needs, computed once per audit.
+    public let analysis: RuleAnalysisCache
 
     public init(
         inventory: ProjectInventory,
@@ -219,6 +221,30 @@ public struct RuleContext {
         verificationEvidence: EvidenceBundle? = nil,
         now: Date = Date()
     ) {
+        self.init(
+            inventory: inventory,
+            component: component,
+            files: files,
+            policy: policy,
+            redactor: redactor,
+            unreadablePaths: unreadablePaths,
+            verificationEvidence: verificationEvidence,
+            now: now,
+            analysis: RuleAnalysisCache()
+        )
+    }
+
+    public init(
+        inventory: ProjectInventory,
+        component: ProjectComponent?,
+        files: ProjectFileReader,
+        policy: SentinelPolicy,
+        redactor: Redactor,
+        unreadablePaths: [String] = [],
+        verificationEvidence: EvidenceBundle? = nil,
+        now: Date = Date(),
+        analysis: RuleAnalysisCache
+    ) {
         self.inventory = inventory
         self.component = component
         self.files = files
@@ -227,6 +253,7 @@ public struct RuleContext {
         self.unreadablePaths = unreadablePaths
         self.verificationEvidence = verificationEvidence
         self.now = now
+        self.analysis = analysis
     }
 
     /// Settings the owner wrote for this rule, already validated.

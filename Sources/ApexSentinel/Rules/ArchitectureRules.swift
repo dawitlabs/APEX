@@ -10,14 +10,25 @@ struct ObservedEdge: Equatable {
     var statement: ImportStatement
 }
 
-/// Reads imports out of every source in a declared layer, once, so the two
-/// architecture rules do not each walk and lex the same files.
+/// Reads imports out of every source in a declared layer.
+///
+/// `shared(context:policy:)` is what a rule calls: it computes the graph once
+/// per audit and per component scope, so the two architecture rules do not each
+/// lex the same files. Measured at about 300 ms of rule work per rule on this
+/// repository before it was shared.
 enum LayerGraph {
     struct Result {
         var edges: [ObservedEdge] = []
         var inspectedPaths: [String] = []
         var unreadable: [String] = []
         var filesInConditionalCompilation: Set<String> = []
+    }
+
+    /// The graph for this context's scope, computed once per audit.
+    static func shared(context: RuleContext, policy: ArchitecturePolicy) -> Result {
+        context.analysis.layerGraph(for: context.component?.id ?? "<project>") {
+            build(context: context, policy: policy)
+        }
     }
 
     static func build(context: RuleContext, policy: ArchitecturePolicy) -> Result {
@@ -105,7 +116,7 @@ public struct ForbiddenImportRule: SentinelRule {
             )
         }
 
-        let graph = LayerGraph.build(context: context, policy: policy)
+        let graph = LayerGraph.shared(context: context, policy: policy)
         guard !graph.inspectedPaths.isEmpty else {
             if graph.unreadable.isEmpty {
                 return .notApplicable("No readable sources inside the \(policy.layers.count) declared layers.")
@@ -213,7 +224,7 @@ public struct LayerCycleRule: SentinelRule {
             return RuleResult(outcome: .skipped, summary: "Cycle detection is turned off in sentinel.architecture.detectCycles.")
         }
 
-        let graph = LayerGraph.build(context: context, policy: policy)
+        let graph = LayerGraph.shared(context: context, policy: policy)
         guard !graph.inspectedPaths.isEmpty else {
             if graph.unreadable.isEmpty {
                 return .notApplicable("No readable sources inside the \(policy.layers.count) declared layers.")

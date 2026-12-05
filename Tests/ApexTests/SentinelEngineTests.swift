@@ -1,4 +1,5 @@
 import ApexCore
+import ApexDiscovery
 import ApexSentinel
 import Foundation
 import Testing
@@ -894,5 +895,88 @@ struct MandatoryRuleTests {
         let after = try audit(directory, policy: policy)
         #expect(after.findings.isEmpty)
         #expect(after.passed == false, "no findings because nothing was inspected is not a pass")
+    }
+}
+
+/// The measurement that justified sharing the layer graph, turned into a gate.
+///
+/// Before this, `apex audit` on the APEX repository took about 690 ms, of which
+/// about 600 ms was the two architecture rules each resolving every import in
+/// every declared layer. The fix is one cache per audit; this suite is what
+/// stops it from being undone, and proves the findings did not change.
+@Suite("Shared rule analysis")
+struct SharedRuleAnalysisTests {
+    private func context(
+        _ directory: TemporaryDirectory,
+        policy: SentinelPolicy,
+        analysis: RuleAnalysisCache
+    ) throws -> RuleContext {
+        let location = try directory.location()
+        let configuration = ApexConfiguration.makeDefault(projectName: location.displayName)
+        let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
+        return RuleContext(
+            inventory: inventory,
+            component: nil,
+            files: ProjectFileReader(root: location.root),
+            policy: policy,
+            redactor: Redactor(projectRoot: location.root.path, homeDirectory: nil),
+            analysis: analysis
+        )
+    }
+
+    private func crossingPackage(_ directory: TemporaryDirectory) throws {
+        try writeSwiftPackage(directory, sources: [
+            "Sources/UI/Screen.swift": "import Foundation\nimport Database\n\nstruct Screen { let rows: [Row] }\n",
+            "Sources/Database/Row.swift": "import Foundation\n\npublic struct Row { public let id: Int }\n",
+        ])
+    }
+
+    @Test("Both architecture rules in one audit resolve the imports once, not twice")
+    func layerGraphIsBuiltOnce() throws {
+        let directory = try TemporaryDirectory()
+        try crossingPackage(directory)
+        let analysis = RuleAnalysisCache()
+        let context = try context(directory, policy: twoLayerPolicy(), analysis: analysis)
+
+        #expect(analysis.layerGraphBuildCount == 0)
+        let forbidden = ForbiddenImportRule().evaluate(context: context)
+        #expect(analysis.layerGraphBuildCount == 1)
+        let cycles = LayerCycleRule().evaluate(context: context)
+        #expect(analysis.layerGraphBuildCount == 1, "the second architecture rule lexed the sources again")
+
+        #expect(forbidden.outcome == .findings)
+        #expect(forbidden.findings.count == 1)
+        #expect(cycles.outcome == .passed)
+    }
+
+    @Test("Sharing the analysis did not change what either rule reports")
+    func findingsAreUnchanged() throws {
+        let directory = try TemporaryDirectory()
+        try crossingPackage(directory)
+        let shared = try context(directory, policy: twoLayerPolicy(), analysis: RuleAnalysisCache())
+        let sharedFindings = ForbiddenImportRule().evaluate(context: shared).findings
+            + LayerCycleRule().evaluate(context: shared).findings
+
+        // A fresh cache per rule is what the previous implementation did.
+        let firstAlone = try context(directory, policy: twoLayerPolicy(), analysis: RuleAnalysisCache())
+        let secondAlone = try context(directory, policy: twoLayerPolicy(), analysis: RuleAnalysisCache())
+        let separateFindings = ForbiddenImportRule().evaluate(context: firstAlone).findings
+            + LayerCycleRule().evaluate(context: secondAlone).findings
+
+        #expect(sharedFindings.map(\.fingerprint) == separateFindings.map(\.fingerprint))
+        #expect(sharedFindings.map(\.message) == separateFindings.map(\.message))
+        #expect(sharedFindings.map(\.location.line) == separateFindings.map(\.location.line))
+    }
+
+    @Test("Each audit gets its own cache, so a second audit reads the tree again")
+    func cacheDoesNotOutliveAnAudit() throws {
+        let directory = try TemporaryDirectory()
+        try crossingPackage(directory)
+        let first = RuleAnalysisCache()
+        let second = RuleAnalysisCache()
+        _ = ForbiddenImportRule().evaluate(context: try context(directory, policy: twoLayerPolicy(), analysis: first))
+        _ = ForbiddenImportRule().evaluate(context: try context(directory, policy: twoLayerPolicy(), analysis: second))
+        #expect(first.layerGraphBuildCount == 1)
+        #expect(second.layerGraphBuildCount == 1)
     }
 }

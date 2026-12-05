@@ -70,6 +70,9 @@ public struct RuleEngine: Sendable {
     ) -> AuditReport {
         let started = Date()
         let reader = ProjectFileReader(root: root, limits: limits)
+        // One cache per audit: the rules of a single audit read one unchanging
+        // tree, so analysis more than one of them needs is computed once.
+        let analysis = RuleAnalysisCache()
         let filtered = Self.filterPaths(inventory: inventory, policy: policy)
 
         var evaluations: [RuleEvaluation] = []
@@ -108,7 +111,8 @@ public struct RuleEngine: Sendable {
                     redactor: redactor,
                     unreadablePaths: filtered.unreadablePaths,
                     verificationEvidence: verificationEvidence,
-                    now: now
+                    now: now,
+                    analysis: analysis
                 )
                 let result = rule.evaluate(context: context)
                 evaluations.append(Self.evaluation(descriptor, componentID: nil, ecosystem: nil, result: result))
@@ -136,7 +140,8 @@ public struct RuleEngine: Sendable {
                         redactor: redactor,
                         unreadablePaths: filtered.unreadablePaths,
                         verificationEvidence: verificationEvidence,
-                        now: now
+                        now: now,
+                        analysis: analysis
                     )
                     let result = rule.evaluate(context: context)
                     evaluations.append(
