@@ -162,7 +162,7 @@ public struct ReportRenderer: Sendable {
                     lines.append("             \(framework.framework): \(framework.executed.map(String.init) ?? "unknown") executed (\(framework.source))")
                 }
                 if let testFiles = counts.testFilesDiscovered {
-                    lines.append("             \(testFiles) test source files discovered (files, not tests)")
+                    lines.append("             \(testFiles) test source \(testFiles == 1 ? "file" : "files") discovered (files, not tests)")
                 }
             }
             for command in check.commands where style.verbose {

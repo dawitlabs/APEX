@@ -100,7 +100,7 @@ public struct SwiftPMChecks: Sendable {
         let testTargetList = targets.testTargets.isEmpty ? "none" : targets.testTargets.joined(separator: ", ")
         return builder.finish(
             outcome: .passed,
-            summary: "Manifest declares \(targets.targets.count) targets (\(targetList)) and \(targets.testTargets.count) test targets (\(testTargetList)).",
+            summary: "Manifest declares \(targets.targets.count) \(targets.targets.count == 1 ? "target" : "targets") (\(targetList)) and \(targets.testTargets.count) \(targets.testTargets.count == 1 ? "test target" : "test targets") (\(testTargetList)).",
             commands: [command],
             limitations: ["These target names are declared in the manifest, not proven to build."]
         )
