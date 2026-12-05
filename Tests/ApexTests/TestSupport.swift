@@ -1,0 +1,117 @@
+import ApexCore
+import Foundation
+import Testing
+
+/// A directory under the system temporary location, removed when released.
+/// Every test that touches the filesystem works inside one of these.
+final class TemporaryDirectory: @unchecked Sendable {
+    let url: URL
+
+    init(name: String = UUID().uuidString) throws {
+        url = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("apex-tests-\(name)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    @discardableResult
+    func makeDirectory(_ relativePath: String) throws -> URL {
+        let directory = url.appendingPathComponent(relativePath, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    @discardableResult
+    func write(_ contents: String, to relativePath: String) throws -> URL {
+        let file = url.appendingPathComponent(relativePath)
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try contents.write(to: file, atomically: true, encoding: .utf8)
+        return file
+    }
+
+    func location() throws -> ProjectLocation {
+        try ProjectLocation(path: url.path)
+    }
+}
+
+/// Repository paths, derived from this file's location so tests do not depend
+/// on the working directory they are launched from.
+enum Repository {
+    static var root: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()  // ApexTests
+            .deletingLastPathComponent()  // Tests
+            .deletingLastPathComponent()  // repository root
+    }
+
+    static var fixtures: URL { root.appendingPathComponent("Fixtures", isDirectory: true) }
+
+    /// Copies a fixture out of the repository so building or testing it cannot
+    /// leave artifacts behind in the working tree.
+    static func copyFixture(_ name: String, into directory: TemporaryDirectory) throws -> URL {
+        let source = fixtures.appendingPathComponent(name, isDirectory: true)
+        let destination = directory.url.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.copyItem(at: source, to: destination)
+        return destination
+    }
+}
+
+/// A deterministic stand-in for the real process runner, so check logic can be
+/// tested without spawning anything.
+struct FakeProcessRunner: ProcessRunning {
+    let handler: @Sendable (ProcessInvocation) async throws -> ProcessResult
+
+    init(handler: @escaping @Sendable (ProcessInvocation) async throws -> ProcessResult) {
+        self.handler = handler
+    }
+
+    /// Replies to every invocation with the same canned result.
+    init(
+        exitCode: Int32 = 0,
+        standardOutput: String = "",
+        standardError: String = "",
+        timedOut: Bool = false,
+        truncated: Bool = false
+    ) {
+        self.handler = { invocation in
+            ProcessResult(
+                invocation: invocation,
+                exitCode: exitCode,
+                terminatedBySignal: false,
+                standardOutput: CapturedStream(
+                    text: standardOutput,
+                    totalBytes: standardOutput.utf8.count,
+                    truncated: truncated
+                ),
+                standardError: CapturedStream(
+                    text: standardError,
+                    totalBytes: standardError.utf8.count,
+                    truncated: false
+                ),
+                duration: 0.01,
+                timedOut: timedOut
+            )
+        }
+    }
+
+    func run(_ invocation: ProcessInvocation) async throws -> ProcessResult {
+        try await handler(invocation)
+    }
+}
+
+/// `true` when a native Swift toolchain is on PATH. Tests that need a real
+/// compiler are skipped, not silently passed, where there is none.
+var swiftToolchainAvailable: Bool {
+    SystemProcessRunner.resolve(executable: "swiftc") != nil
+        && SystemProcessRunner.resolve(executable: "swift") != nil
+}
+
+func requireExecutable(_ name: String) throws -> String {
+    try #require(SystemProcessRunner.resolve(executable: name), "\(name) is required by this test")
+}

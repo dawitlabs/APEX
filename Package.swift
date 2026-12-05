@@ -14,11 +14,10 @@ let package = Package(
         .target(name: "ApexVerification", dependencies: ["ApexCore", "ApexDiscovery"]),
         .target(name: "ApexReporting", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification"]),
         .executableTarget(name: "ApexCLI", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexReporting"]),
-        .testTarget(name: "ApexCoreTests", dependencies: ["ApexCore"]),
-        .testTarget(name: "ApexDiscoveryTests", dependencies: ["ApexDiscovery", "ApexCore"]),
-        .testTarget(name: "ApexVerificationTests", dependencies: ["ApexVerification", "ApexCore", "ApexDiscovery"]),
-        .testTarget(name: "ApexReportingTests", dependencies: ["ApexReporting", "ApexCore", "ApexVerification"]),
-        .testTarget(name: "ApexCLITests", dependencies: ["ApexCore"]),
+        .testTarget(
+            name: "ApexTests",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexReporting"]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

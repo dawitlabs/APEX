@@ -49,7 +49,7 @@ public struct EvidenceStore: Sendable {
     }
 
     /// File names sort chronologically, so "latest" needs no index.
-    static func fileName(for record: RunRecord) -> String {
+    public static func fileName(for record: RunRecord) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
         formatter.timeZone = TimeZone(identifier: "UTC")

@@ -13,7 +13,7 @@ public struct SwiftSyntaxCheck: Sendable {
 
     /// Argument sets tried against the installed toolchain, best first.
     /// Nothing is assumed: the winner is the first one that parses a probe file.
-    static let candidateArgumentSets: [[String]] = [
+    public static let candidateArgumentSets: [[String]] = [
         ["-frontend", "-parse"],
         ["-parse"],
     ]
