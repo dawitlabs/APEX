@@ -110,6 +110,31 @@ struct EcosystemDiscoveryTests {
         #expect(Set(inventory.detectedEcosystems) == [.swift, .kotlin])
     }
 
+    /// A settings-only Gradle root must be classified from what it declares,
+    /// not from the modules below it. Inheriting a child's sources made the
+    /// build root in MixedRepository read as a Kotlin JVM module, and its
+    /// child's AndroidManifest made it read as an Android library.
+    @Test("A Gradle build root is not classified from the modules beneath it")
+    func buildRootIsNotClassifiedFromItsChildren() throws {
+        let (inventory, _) = try scan(fixture: "MixedRepository")
+        let buildRoot = try #require(inventory.component(id: "gradle:android"))
+        #expect(buildRoot.classification == .gradleBuild)
+        #expect(buildRoot.classification != .kotlinJVMModule)
+        #expect(buildRoot.classification != .androidLibrary)
+        #expect(buildRoot.languages.isEmpty)
+        #expect(buildRoot.targetPlatforms == [.unknown])
+        #expect(buildRoot.evidence.contains { $0.detail.contains("what it builds is unknown") })
+    }
+
+    @Test("A module's AndroidManifest belongs to that module alone")
+    func manifestBelongsToTheNearestModule() throws {
+        let (inventory, _) = try scan(fixture: "MixedRepository")
+        let app = try #require(inventory.component(id: "gradle:android/app"))
+        let buildRoot = try #require(inventory.component(id: "gradle:android"))
+        #expect(app.evidence.contains { $0.detail.contains("AndroidManifest.xml exists under this component") })
+        #expect(buildRoot.evidence.contains { $0.detail.contains("AndroidManifest") } == false)
+    }
+
     @Test("Component ids are deterministic across repeated scans")
     func deterministicIdentifiers() throws {
         let (first, _) = try scan(fixture: "MixedRepository")

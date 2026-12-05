@@ -123,14 +123,42 @@ struct ComponentDetector {
         return components.filter { seen.insert($0.id).inserted }
     }
 
-    /// AndroidManifest.xml paths at or below a component directory.
-    private func androidManifestPaths(under directory: String) -> [String] {
-        let prefix = directory == "." ? "" : directory + "/"
-        return walker.foundManifests
+    /// AndroidManifest.xml paths this component owns: those at or below its
+    /// directory whose *nearest* enclosing Gradle directory is this one. In a
+    /// multi-module build, app/src/main/AndroidManifest.xml belongs to app and
+    /// not also to the settings-only root above it.
+    private func androidManifestPaths(under directory: String, gradleDirectories: Set<String>) -> [String] {
+        walker.foundManifests
             .filter { $0.name == EcosystemSignatures.androidManifest }
             .map(\.directory)
-            .filter { $0 == directory || $0.hasPrefix(prefix) }
+            .filter { nearestGradleDirectory(of: $0, in: gradleDirectories) == directory }
             .map { join($0, EcosystemSignatures.androidManifest) }
+    }
+
+    private func nearestGradleDirectory(of directory: String, in gradleDirectories: Set<String>) -> String? {
+        var candidate = directory
+        while true {
+            if gradleDirectories.contains(candidate) { return candidate }
+            guard candidate != "." else { return nil }
+            guard let slash = candidate.lastIndex(of: "/") else {
+                candidate = "."
+                continue
+            }
+            candidate = String(candidate[candidate.startIndex..<slash])
+        }
+    }
+
+    /// Directories that declare a Gradle build or module, used to decide which
+    /// component an AndroidManifest belongs to.
+    private var gradleDirectories: Set<String> {
+        Set(
+            walker.foundManifests
+                .filter {
+                    EcosystemSignatures.gradleSettingsNames.contains($0.name)
+                        || EcosystemSignatures.gradleBuildNames.contains($0.name)
+                }
+                .map(\.directory)
+        )
     }
 
     private func gradleComponent(directory: String, manifests: [FoundManifest]) -> ProjectComponent? {
@@ -142,7 +170,7 @@ struct ComponentDetector {
         // its build script, so it is looked for below this directory. It never
         // declares a component of its own: a manifest in app/src/main is part
         // of the component rooted at app.
-        let androidManifests = androidManifestPaths(under: directory)
+        let androidManifests = androidManifestPaths(under: directory, gradleDirectories: gradleDirectories)
         let hasAndroidManifest = !androidManifests.isEmpty
 
         var evidence: [ClassificationEvidence] = []
@@ -172,7 +200,7 @@ struct ComponentDetector {
             ))
         }
 
-        let sourceSets = multiplatformSourceSets(under: directory)
+        let sourceSets = multiplatformSourceSets(under: directory, gradleDirectories: gradleDirectories)
         let text = scriptText ?? ""
 
         if EcosystemSignatures.containsAnyMarker(text, EcosystemSignatures.androidApplicationMarkers) {
@@ -228,7 +256,7 @@ struct ComponentDetector {
         }
 
         if classification == .gradleBuild {
-            let languages = Set(sources(under: directory).map(\.language))
+            let languages = Set(sources(under: directory, gradleDirectories: gradleDirectories).map(\.language))
             if languages.contains(.kotlin) {
                 classification = .kotlinJVMModule
                 platforms = [.jvm]
@@ -293,15 +321,22 @@ struct ComponentDetector {
         directory == "." || path == directory || path.hasPrefix(directory + "/")
     }
 
-    private func sources(under directory: String) -> [FoundSource] {
-        walker.sources.filter { isUnder($0.relativePath, directory: directory) }
+    /// Sources this Gradle directory owns: those below it whose nearest Gradle
+    /// directory is this one. Without the nearest-owner rule a settings-only
+    /// root inherits every module's sources and gets classified from them.
+    private func sources(under directory: String, gradleDirectories: Set<String>) -> [FoundSource] {
+        walker.sources.filter { source in
+            guard isUnder(source.relativePath, directory: directory) else { return false }
+            let parent = Walker.parentDirectory(of: source.relativePath)
+            return nearestGradleDirectory(of: parent, in: gradleDirectories) == directory
+        }
     }
 
     /// Source-set directory names of the form `<component>/src/<name>/…` that
     /// match the Kotlin Multiplatform convention, ignoring `main` and `test`.
-    private func multiplatformSourceSets(under directory: String) -> Set<String> {
+    private func multiplatformSourceSets(under directory: String, gradleDirectories: Set<String>) -> Set<String> {
         var found: Set<String> = []
-        for source in sources(under: directory) {
+        for source in sources(under: directory, gradleDirectories: gradleDirectories) {
             let components = source.relativePath.split(separator: "/").map(String.init)
             guard let index = components.firstIndex(of: "src"), index + 1 < components.count else { continue }
             let name = components[index + 1]
