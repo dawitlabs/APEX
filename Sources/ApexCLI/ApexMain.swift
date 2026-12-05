@@ -1,5 +1,6 @@
 import ApexCore
 import ApexReporting
+import ApexSentinel
 import Foundation
 
 @main
@@ -14,6 +15,9 @@ struct ApexMain {
         "verify": ["allow-build", "allow-test", "allow-manifest", "no-save", "all-components"],
         "report": ["list"],
         "diff": [],
+        "audit": ["no-baseline"],
+        "rules": [],
+        "baseline": ["force"],
     ]
 
     private static let commandValues: [String: Set<String>] = [
@@ -23,6 +27,16 @@ struct ApexMain {
         "verify": ["checks", "timeout", "ecosystem", "component"],
         "report": ["format", "output", "run"],
         "diff": ["baseline", "current"],
+        "audit": ["format", "output", "rule", "category", "ecosystem", "component", "fail-on", "baseline"],
+        "rules": ["category", "ecosystem"],
+        "baseline": ["note", "path"],
+    ]
+
+    /// Commands whose first positional is a subcommand rather than a path, so
+    /// `apex rules explain supply.insecure-repository` is not read as a path.
+    private static let subcommands: [String: Set<String>] = [
+        "rules": ["list", "explain"],
+        "baseline": ["create", "inspect"],
     ]
 
     /// Splits a comma-separated option value, dropping empty entries.
@@ -85,11 +99,30 @@ struct ApexMain {
             return input.command == nil && !input.boolean("help") ? .usageError : .success
         }
 
-        guard input.positionals.count <= 1 else {
-            terminal.failure("expected at most one path, got \(input.positionals.count): \(input.positionals.joined(separator: ", "))")
+        // For `rules` and `baseline` the first positional is the subcommand and
+        // the second, if any, is the path.
+        var positionals = input.positionals
+        var subcommand: String?
+        if let command = input.command, let allowed = subcommands[command] {
+            guard let first = positionals.first else {
+                terminal.failure("apex \(command) needs a subcommand: \(allowed.sorted().joined(separator: ", "))")
+                terminal.writeError("")
+                terminal.writeError(Help.text(for: command) ?? Help.root)
+                return .usageError
+            }
+            guard allowed.contains(first) else {
+                terminal.failure("unknown subcommand 'apex \(command) \(first)'. Available: \(allowed.sorted().joined(separator: ", "))")
+                return .usageError
+            }
+            subcommand = first
+            positionals = Array(positionals.dropFirst())
+        }
+
+        guard positionals.count <= 1 else {
+            terminal.failure("expected at most one path, got \(positionals.count): \(positionals.joined(separator: ", "))")
             return .usageError
         }
-        let path = input.positionals.first ?? FileManager.default.currentDirectoryPath
+        let path = positionals.first ?? FileManager.default.currentDirectoryPath
         let commands = Commands(terminal: terminal, json: json, verbose: input.boolean("verbose"))
 
         do {
@@ -142,6 +175,46 @@ struct ApexMain {
                     baseline: baseline,
                     current: input.value("current")
                 ))
+            case "audit":
+                return try commands.audit(path: path, options: .init(
+                    format: try input.value("format").map { try AuditFormat.parse($0) } ?? .terminal,
+                    output: input.value("output"),
+                    rules: list(input.value("rule")) ?? [],
+                    categories: try (list(input.value("category")) ?? []).map { try RuleCategory.parse($0) },
+                    ecosystem: try input.value("ecosystem").map { try Ecosystem.parse($0) },
+                    component: input.value("component"),
+                    failOn: try input.value("fail-on").map { try FailureThreshold.parse($0) },
+                    useBaseline: !input.boolean("no-baseline"),
+                    baselinePath: input.value("baseline")
+                ))
+            case "rules":
+                let options = Commands.RulesOptions(
+                    ruleID: nil,
+                    categories: try (list(input.value("category")) ?? []).map { try RuleCategory.parse($0) },
+                    ecosystem: try input.value("ecosystem").map { try Ecosystem.parse($0) }
+                )
+                switch subcommand {
+                case "explain":
+                    guard let ruleID = positionals.first else {
+                        terminal.failure("apex rules explain needs a rule id. Run 'apex rules list' to see them.")
+                        return .usageError
+                    }
+                    return try commands.rulesExplain(ruleID: ruleID)
+                default:
+                    return try commands.rulesList(options: options)
+                }
+            case "baseline":
+                let options = Commands.BaselineOptions(
+                    force: input.boolean("force"),
+                    note: input.value("note"),
+                    baselinePath: input.value("path")
+                )
+                switch subcommand {
+                case "create":
+                    return try commands.baselineCreate(path: path, options: options)
+                default:
+                    return try commands.baselineInspect(path: path, options: options)
+                }
             default:
                 terminal.failure(ApexError.unknownCommand(input.command ?? "").description)
                 return .usageError

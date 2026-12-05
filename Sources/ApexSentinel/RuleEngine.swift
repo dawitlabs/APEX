@@ -31,7 +31,7 @@ public struct RuleSelection: Sendable {
 /// identical report. Nothing here starts a process, and `RuleContext` gives a
 /// rule nothing it could start one with
 /// ([ADR 0012](../../Documentation/decisions/0012-sentinel-rule-engine.md)).
-public struct RuleEngine {
+public struct RuleEngine: Sendable {
     public let rules: [any SentinelRule]
 
     public init(rules: [any SentinelRule]) {

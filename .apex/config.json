@@ -25,7 +25,268 @@
     "evidenceDirectory": ".apex/evidence",
     "portablePaths": true
   },
-  "schemaVersion": 1,
+  "schemaVersion": 3,
+  "sentinel": {
+    "architecture": {
+      "detectCycles": true,
+      "forbidden": [
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexDiscovery as a dependency of ApexCore",
+          "to": "discovery"
+        },
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexCore",
+          "to": "verification"
+        },
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexSentinel as a dependency of ApexCore",
+          "to": "sentinel"
+        },
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexCore",
+          "to": "swift"
+        },
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexCore",
+          "to": "kotlin"
+        },
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexCore",
+          "to": "reporting"
+        },
+        {
+          "from": "core",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexCore",
+          "to": "cli"
+        },
+        {
+          "from": "discovery",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexDiscovery",
+          "to": "verification"
+        },
+        {
+          "from": "discovery",
+          "reason": "Package.swift does not list ApexSentinel as a dependency of ApexDiscovery",
+          "to": "sentinel"
+        },
+        {
+          "from": "discovery",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexDiscovery",
+          "to": "swift"
+        },
+        {
+          "from": "discovery",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexDiscovery",
+          "to": "kotlin"
+        },
+        {
+          "from": "discovery",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexDiscovery",
+          "to": "reporting"
+        },
+        {
+          "from": "discovery",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexDiscovery",
+          "to": "cli"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexSentinel as a dependency of ApexVerification",
+          "to": "sentinel"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexVerification",
+          "to": "swift"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexVerification",
+          "to": "kotlin"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexVerification",
+          "to": "reporting"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexVerification",
+          "to": "cli"
+        },
+        {
+          "from": "sentinel",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexSentinel",
+          "to": "verification"
+        },
+        {
+          "from": "sentinel",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexSentinel",
+          "to": "swift"
+        },
+        {
+          "from": "sentinel",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexSentinel",
+          "to": "kotlin"
+        },
+        {
+          "from": "sentinel",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexSentinel",
+          "to": "reporting"
+        },
+        {
+          "from": "sentinel",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexSentinel",
+          "to": "cli"
+        },
+        {
+          "from": "swift",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexSwift",
+          "to": "kotlin"
+        },
+        {
+          "from": "swift",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexSwift",
+          "to": "reporting"
+        },
+        {
+          "from": "swift",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexSwift",
+          "to": "cli"
+        },
+        {
+          "from": "kotlin",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexKotlin",
+          "to": "swift"
+        },
+        {
+          "from": "kotlin",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexKotlin",
+          "to": "reporting"
+        },
+        {
+          "from": "kotlin",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexKotlin",
+          "to": "cli"
+        },
+        {
+          "from": "reporting",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexReporting",
+          "to": "verification"
+        },
+        {
+          "from": "reporting",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexReporting",
+          "to": "swift"
+        },
+        {
+          "from": "reporting",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexReporting",
+          "to": "kotlin"
+        },
+        {
+          "from": "reporting",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexReporting",
+          "to": "cli"
+        }
+      ],
+      "layers": [
+        {
+          "modules": [
+            "ApexCore"
+          ],
+          "name": "core",
+          "paths": [
+            "Sources/ApexCore"
+          ]
+        },
+        {
+          "modules": [
+            "ApexDiscovery"
+          ],
+          "name": "discovery",
+          "paths": [
+            "Sources/ApexDiscovery"
+          ]
+        },
+        {
+          "modules": [
+            "ApexVerification"
+          ],
+          "name": "verification",
+          "paths": [
+            "Sources/ApexVerification"
+          ]
+        },
+        {
+          "modules": [
+            "ApexSentinel"
+          ],
+          "name": "sentinel",
+          "paths": [
+            "Sources/ApexSentinel"
+          ]
+        },
+        {
+          "modules": [
+            "ApexSwift"
+          ],
+          "name": "swift",
+          "paths": [
+            "Sources/ApexSwift"
+          ]
+        },
+        {
+          "modules": [
+            "ApexKotlin"
+          ],
+          "name": "kotlin",
+          "paths": [
+            "Sources/ApexKotlin"
+          ]
+        },
+        {
+          "modules": [
+            "ApexReporting"
+          ],
+          "name": "reporting",
+          "paths": [
+            "Sources/ApexReporting"
+          ]
+        },
+        {
+          "modules": [
+            "ApexCLI"
+          ],
+          "name": "cli",
+          "paths": [
+            "Sources/ApexCLI"
+          ]
+        }
+      ]
+    },
+    "failOn": "medium",
+    "mandatoryRules": [
+      "arch.forbidden-import",
+      "arch.layer-cycle",
+      "supply.credential-in-url"
+    ],
+    "requiredVerificationChecks": [
+      "swift.syntax",
+      "swiftpm.manifest"
+    ],
+    "ruleSettings": {
+      "supply.gradle-wrapper-checksum": {
+        "requireChecksum": true
+      }
+    }
+  },
   "verification": {
     "allowBuildExecution": false,
     "allowManifestExecution": false,

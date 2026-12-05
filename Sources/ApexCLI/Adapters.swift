@@ -1,4 +1,5 @@
 import ApexKotlin
+import ApexSentinel
 import ApexSwift
 import ApexVerification
 
@@ -10,4 +11,11 @@ import ApexVerification
 /// here.
 enum Adapters {
     static let registry = AdapterRegistry(adapters: [SwiftAdapter(), KotlinAdapter()])
+
+    /// Every Sentinel rule this build ships: the ecosystem-independent ones,
+    /// plus each ecosystem's own. Composed here for the same reason the
+    /// adapters are, and the engine sorts them into a deterministic order.
+    static let sentinel = RuleEngine(
+        rules: UniversalRules.all + AppleSentinelRules.all + AndroidSentinelRules.all
+    )
 }

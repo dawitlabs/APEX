@@ -9,7 +9,19 @@ enum Help {
         ("verify", "Run verification checks and persist the evidence"),
         ("report", "Render a report from evidence already collected"),
         ("diff", "Compare two evidence records and name what changed"),
+        ("audit", "Evaluate policy rules and report findings, executing nothing"),
+        ("rules", "List the Sentinel rules, or explain one in full"),
+        ("baseline", "Accept the findings a project has today, or inspect what was accepted"),
     ]
+
+    /// The rule list is generated from the rules this build ships, for the same
+    /// reason the check list is: help cannot drift from what runs.
+    static var ruleList: String {
+        Adapters.sentinel.descriptors.map { descriptor in
+            let marker = descriptor.requiresConfiguration ? " [needs configuration]" : ""
+            return "  \(descriptor.id.padded(to: 38))\(descriptor.title)\(marker)"
+        }.joined(separator: "\n")
+    }
 
     /// The check list is generated from the adapters this build ships, so help
     /// cannot drift from what `apex verify` will actually run.
@@ -58,6 +70,11 @@ enum Help {
       apex verify ./MyRepo --component gradle:app --checks kotlin.gradle.wrapper
       apex verify ./MyRepo --all-components
       apex report ./MyPackage --format markdown --output report.md
+      apex audit ./MyRepo
+      apex audit ./MyRepo --category security --format sarif --output audit.sarif
+      apex rules list
+      apex rules explain android.debuggable-manifest
+      apex baseline create ./MyRepo --note "accepted at adoption"
       apex diff ./MyPackage --baseline .apex/evidence/run-A.json
 
     'path' defaults to the current directory. Run 'apex <command> --help' for
@@ -270,6 +287,102 @@ enum Help {
       3  a record could not be read
     """
 
+    static let audit = """
+    apex audit [path] [options]
+
+    Evaluates policy rules over the project and reports findings. Reads files;
+    runs nothing. There is no authorization flag because there is nothing to
+    authorize: a rule is given the inventory and a bounded file reader, and has
+    no way to start a process.
+
+    A finding carries a severity, which is how much it would matter, and an
+    evidence quality, which is how it was established:
+
+      structured  read from XML, JSON or a properties file with a real parser
+      lexical     found in a file's code, with comments and strings accounted for
+      derived     computed from several structured inputs, such as a layer graph
+      declared    stated by the project's own configuration
+
+    OPTIONS
+      --format <f>        terminal (default), json, markdown, sarif
+      --output <path>     Write the report to a file instead of stdout
+      --rule <ids>        Comma-separated rule ids to run
+      --category <names>  architecture, security, privacy, supply_chain, configuration
+      --ecosystem <name>  swift or kotlin
+      --component <id>    One component, as apex inspect prints it
+      --fail-on <level>   critical, high (default), medium, low, informational, never
+      --baseline <path>   Baseline file; defaults to .apex/sentinel-baseline.json
+      --no-baseline       Ignore the baseline and report every finding as new
+
+    THE GATE
+    Exit 1 when a new finding is at or above --fail-on, when a rule listed in
+    sentinel.mandatoryRules did not complete, when policy requires a baseline
+    and none exists, or when the baseline does not apply to this run. Exit 3
+    when a rule failed inside APEX. An audit that could not complete its
+    mandatory analysis is never exit 0.
+
+    RULES IN THIS BUILD
+    \(ruleList)
+
+    EXAMPLES
+      apex audit
+      apex audit --category security
+      apex audit --rule android.debuggable-manifest,android.cleartext-traffic
+      apex audit --format sarif --output apex.sarif
+      apex audit --fail-on critical
+      apex audit --no-baseline --verbose
+    """
+
+    static let rules = """
+    apex rules list [options]
+    apex rules explain <rule id>
+
+    Describes the rules this build ships. 'explain' prints what a rule reads,
+    what a finding does not establish, how to fix one, and which settings it
+    accepts.
+
+    OPTIONS
+      --category <names>  Filter by category
+      --ecosystem <name>  Filter by ecosystem
+      --json              Emit the metadata as JSON
+
+    EXAMPLES
+      apex rules list
+      apex rules list --category supply_chain
+      apex rules explain supply.gradle-wrapper-checksum
+      apex rules explain arch.forbidden-import --json
+    """
+
+    static let baseline = """
+    apex baseline create [path] [options]
+    apex baseline inspect [path] [options]
+
+    A baseline is the set of findings a project has decided to accept for now,
+    so that policy can be adopted without fixing everything first. New findings
+    are measured against it; the findings in it stay visible in every report and
+    are never deleted from one.
+
+    Creating a baseline is always explicit. 'apex audit' reads the file and
+    never writes it: an audit that added its own findings to the baseline would
+    make the gate permanently green and would look exactly like a tool that
+    works.
+
+    A create is refused when the audit did not complete, because the entries
+    would freeze a scope nobody knows; --force overrides that and says so.
+    Critical findings accepted into a baseline are listed back on creation.
+
+    OPTIONS
+      --force             Replace an existing baseline, or accept a partial run
+      --note <text>       Why this baseline exists; recorded in the file
+      --path <path>       Baseline file; defaults to .apex/sentinel-baseline.json
+      --verbose, -v       On inspect, list every accepted finding and fingerprint
+
+    EXAMPLES
+      apex baseline create --note "adopted policy on 2026-12-05"
+      apex baseline inspect --verbose
+      apex baseline create --force
+    """
+
     static func text(for command: String?) -> String? {
         switch command {
         case nil: return root
@@ -279,6 +392,9 @@ enum Help {
         case "verify": return verify
         case "report": return report
         case "diff": return diff
+        case "audit": return audit
+        case "rules": return rules
+        case "baseline": return baseline
         default: return nil
         }
     }
