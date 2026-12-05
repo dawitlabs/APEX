@@ -1,4 +1,9 @@
 # The generated help. The check list comes from the adapters the binary ships, so it cannot drift from what verify will run.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex --help
 APEX — Advanced Platform Engineering & Excellence 0.1.0

@@ -1,4 +1,9 @@
 # The Markdown report, rendered from stored evidence. apex report never re-runs verification.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
 
 # APEX verification report
 
@@ -8,8 +13,8 @@
 | Project | SamplePackage |
 | Project root | `<project>` |
 | Host | Linux x86_64 |
-| Run | `04217E36-79EF-4BCE-B735-75E0B8004AB0` |
-| Generated | 2026-12-05T10:34:53Z |
+| Run | `<run-id>` |
+| Generated | <timestamp> |
 | Overall status | **PASSED** |
 
 ## Project inventory
@@ -76,7 +81,7 @@ Source classification notes:
 - Outcome: **PASS**
 - Component: `swiftpm:.`
 - Summary: All 3 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-- Duration: 0.95s
+- Duration: <duration>
 - Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86_64-unknown-linux-gnu)
 - Files: 3 discovered, 3 attempted, 3 passed, 0 failed, 0 skipped
 - Command: `/usr/bin/swiftc -frontend -parse <project>/Sources/SamplePackage/Arithmetic.swift` → exit 0
@@ -91,7 +96,7 @@ Limitations:
 - Outcome: **PASS**
 - Component: `swiftpm:.`
 - Summary: 1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 1 of 3 discovered Swift files were type-checked; 2 were skipped with a reason recorded.
-- Duration: 1.11s
+- Duration: <duration>
 - Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86_64-unknown-linux-gnu)
 - Files: 3 discovered, 1 attempted, 1 passed, 0 failed, 2 skipped
 - Command: `/usr/bin/swiftc -typecheck <project>/Sources/SamplePackage/Arithmetic.swift` → exit 0
@@ -109,7 +114,7 @@ Limitations:
 - Outcome: **PASS**
 - Component: `swiftpm:.`
 - Summary: Manifest declares 1 target (SamplePackage) and 1 test target (SamplePackageTests).
-- Duration: 0.92s
+- Duration: <duration>
 - Command: `/usr/bin/swift package dump-package` → exit 0
 
 Limitations:
@@ -121,8 +126,8 @@ Limitations:
 - Outcome: **PASS**
 - Component: `swiftpm:.`
 - Summary: 'swift build' completed for the default configuration on Linux.
-- Duration: 4.54s
-- Command: `/usr/bin/swift build --scratch-path <home>/apex-04217E36/swiftpm --jobs 2` → exit 0
+- Duration: <duration>
+- Command: `/usr/bin/swift build --scratch-path <home>/apex-<run-id>/swiftpm --jobs 2` → exit 0
 
 Limitations:
 
@@ -130,21 +135,21 @@ Limitations:
 
 Artifacts:
 
-- stdout: `<project>/.apex/evidence/logs/04217E36/swift-646248B4.out.log` (200 bytes)
-- stderr: `<project>/.apex/evidence/logs/04217E36/swift-646248B4.err.log` (0 bytes)
+- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (200 bytes)
+- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (0 bytes)
 
 ### `swiftpm.test` — Swift package tests
 
 - Outcome: **PASS**
 - Component: `swiftpm:.`
 - Summary: 4 tests executed with no failures (SwiftTesting: 2, XCTest: 2).
-- Duration: 18.37s
+- Duration: <duration>
 - Tests executed: 4
 - Tests failed: 0
   - SwiftTesting: 2 executed, 0 failed (source: test-run summary)
   - XCTest: 2 executed, 0 failed (source: all-tests summary)
   - 2 files classified as test sources, which is not a test count
-- Command: `/usr/bin/swift test --scratch-path <home>/apex-04217E36/swiftpm --jobs 2` → exit 0
+- Command: `/usr/bin/swift test --scratch-path <home>/apex-<run-id>/swiftpm --jobs 2` → exit 0
 
 Limitations:
 
@@ -152,15 +157,15 @@ Limitations:
 
 Artifacts:
 
-- stdout: `<project>/.apex/evidence/logs/04217E36/swift-D98D680A.out.log` (1226 bytes)
-- stderr: `<project>/.apex/evidence/logs/04217E36/swift-D98D680A.err.log` (1249 bytes)
+- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (1226 bytes)
+- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (1248 bytes)
 
 ### `apple.sdk` — Apple SDK verification availability
 
 - Outcome: **UNSUPPORTED**
 - Component: `swiftpm:.`
 - Summary: Apple SDK verification is not available on Linux; it requires macOS with Xcode.
-- Duration: 0.00s
+- Duration: <duration>
 
 Limitations:
 
@@ -174,7 +179,7 @@ Limitations:
 - Outcome: **SKIP**
 - Component: `swiftpm:.`
 - Summary: Nothing in the selected component is verifiable by 'kotlin.gradle.wrapper', so it did not run.
-- Duration: 0.00s
+- Duration: <duration>
 
 Limitations:
 
@@ -186,7 +191,7 @@ Limitations:
 - Outcome: **SKIP**
 - Component: `swiftpm:.`
 - Summary: Nothing in the selected component is verifiable by 'kotlin.compile', so it did not run.
-- Duration: 0.00s
+- Duration: <duration>
 
 Limitations:
 
@@ -198,7 +203,7 @@ Limitations:
 - Outcome: **SKIP**
 - Component: `swiftpm:.`
 - Summary: Nothing in the selected component is verifiable by 'kotlin.gradle.compile', so it did not run.
-- Duration: 0.00s
+- Duration: <duration>
 
 Limitations:
 
@@ -210,7 +215,7 @@ Limitations:
 - Outcome: **SKIP**
 - Component: `swiftpm:.`
 - Summary: Nothing in the selected component is verifiable by 'kotlin.gradle.test', so it did not run.
-- Duration: 0.00s
+- Duration: <duration>
 
 Limitations:
 

@@ -3,16 +3,31 @@
 # output; none of it is written by hand.
 #
 #   ./scripts/swift-docker.sh bash /workspace/scripts/generate-examples.sh
+#   ./scripts/swift-docker.sh bash /workspace/scripts/generate-examples.sh --check
 #
 # Run it from inside the container, where swift and swiftc exist for APEX to
 # invoke. It writes only to Examples/ and to a temporary directory.
+#
+# --check regenerates into a temporary directory and diffs the result against
+# the committed Examples/ and README.md, writing nothing. It is the proof that
+# every example came from running the binary: a hand-edited file, or one left
+# behind by an older binary, makes it fail.
 set -uo pipefail
 
 APEX="${APEX_BINARY:-/workspace/.build/debug/apex}"
 REPO="${APEX_REPO:-/workspace}"
-OUT="${REPO}/Examples"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
+
+CHECK=0
+[[ "${1:-}" == "--check" ]] && CHECK=1
+
+if (( CHECK )); then
+    OUT="${WORK}/Examples"
+    mkdir -p "${OUT}"
+else
+    OUT="${REPO}/Examples"
+fi
 
 [[ -x "${APEX}" ]] || { echo "build apex first: swift build" >&2; exit 1; }
 
@@ -26,7 +41,57 @@ capture() {
     } >> "${OUT}/${file}"
 }
 
-heading() { printf '# %s\n\n' "$2" > "${OUT}/$1"; }
+heading() {
+    printf '# %s\n#\n# Normalized for documentation: timestamps, run ids, temporary paths, durations\n# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,\n# diagnostics, toolchain versions and verification scope are exactly as\n# captured. Prove it: generate-examples.sh --check\n\n' "$2" > "${OUT}/$1"
+}
+
+# Documentation normalization, applied only to the files written under
+# Examples/. The evidence APEX stores under .apex/evidence is never touched:
+# this is a presentation step for documents that have to be byte-identical
+# between two runs of the same binary on the same tree.
+#
+# Replaced: wall-clock timestamps, run identifiers, the temporary directory's
+# name, measured durations, SwiftPM's build progress (whose step numbering and
+# line order vary run to run), and the byte sizes of captured log streams,
+# which vary because the logs themselves contain durations of varying length.
+#
+# Left exactly as captured: every outcome and status word, test, failure and
+# skip counts, file tallies, exit codes, diagnostics and their locations,
+# toolchain and testing-library versions, target triples, and the scope each
+# run covered.
+normalize() {
+    local file="${OUT}/$1"
+    awk '
+        /^Building for (debugging|production)\.\.\.$/ { next }
+        /^\[[0-9]+\/[0-9]+\]/ { progress = 1; next }
+        /^Build complete!/ {
+            if (progress) print "<swiftpm build progress normalized away; the build succeeded>"
+            progress = 0
+            next
+        }
+        {
+            if (progress) { print "<swiftpm build progress normalized away>"; progress = 0 }
+            print
+        }
+    ' "${file}" > "${file}.normalized"
+    sed -E -i \
+        -e "s|${WORK}|/tmp/<temporary>|g" \
+        -e 's|/tmp/tmp\.[A-Za-z0-9]{10}|/tmp/<temporary>|g' \
+        -e 's/run-[0-9]{8}T[0-9]{6}Z-[0-9A-Fa-f]{8}/run-<timestamp>-<id>/g' \
+        -e 's/[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/<run-id>/g' \
+        -e 's|logs/[0-9A-Fa-f]{8}([^0-9A-Fa-f]\|$)|logs/<run-id>\1|g' \
+        -e 's/-[0-9A-F]{8}\b/-<run-id>/g' \
+        -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/<timestamp>/g' \
+        -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+/<timestamp>/g' \
+        -e 's/"durationSeconds" : [0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/"durationSeconds" : 0/g' \
+        -e 's/"(standardOutputBytes|standardErrorBytes|byteCount)" : [0-9]+/"\1" : 0/g' \
+        -e 's/[0-9]+\.[0-9]{2}s/<duration>/g' \
+        -e 's/in [0-9]+\.[0-9]+ \([0-9.]+\) seconds/in <duration>/g' \
+        -e 's/after [0-9]+\.[0-9]+ seconds/after <duration>/g' \
+        -e 's/\(([0-9]+\.[0-9]+)s\)/(<duration>)/g' \
+        "${file}.normalized"
+    mv "${file}.normalized" "${file}"
+}
 
 heading doctor-linux.txt "What this machine can actually verify. Nothing here is installed by APEX."
 capture doctor-linux.txt "${APEX}" doctor "${REPO}"
@@ -77,14 +142,21 @@ capture help.txt "${APEX}" --help
 capture help.txt "${APEX}" --help verify
 capture help.txt "${APEX}" --help diff
 
+GENERATED=(
+    doctor-linux.txt inspect-apex.txt inspect-mixed-repository.txt
+    verify-apex.txt verify-kotlin-project.txt zero-test-detection.txt
+    report-sample.md report-sample.json diff-coverage-loss.txt help.txt
+)
+for file in "${GENERATED[@]}"; do normalize "${file}"; done
+
 # README embeds some of these captures. Each block is fenced by a marker pair,
 # and the text between is replaced from the file, so no example in the README is
 # hand-written either. awk, not python: the Swift container has no python3.
 cd "${REPO}"
-awk '
+awk -v dir="${OUT}" '
     /^<!-- apex:example / {
         print
-        file = "Examples/" $3
+        file = dir "/" $3
         print "```text"
         started = 0
         while ((getline line < file) > 0) {
@@ -103,7 +175,23 @@ awk '
     }
     /^<!-- \/apex:example -->/ { skipping = 0 }
     !skipping { print }
-' README.md > "${WORK}/README.md" && mv "${WORK}/README.md" README.md
+' README.md > "${WORK}/README.spliced" || exit 1
+
+if (( CHECK )); then
+    status=0
+    for file in "${GENERATED[@]}"; do
+        diff -u "${REPO}/Examples/${file}" "${OUT}/${file}" || status=1
+    done
+    diff -u README.md "${WORK}/README.spliced" || status=1
+    if (( status )); then
+        echo "FAIL: Examples/ and README.md are not what this binary produces. Regenerate them." >&2
+    else
+        echo "OK: ${#GENERATED[@]} captures and README.md are byte-identical to a fresh run of this binary."
+    fi
+    exit "${status}"
+fi
+
+mv "${WORK}/README.spliced" README.md
 grep -c '^<!-- apex:example ' README.md | xargs -I{} echo "spliced {} captures into README.md"
 
-echo "regenerated $(ls "${OUT}" | wc -l) files in Examples/"
+echo "regenerated ${#GENERATED[@]} files in Examples/"

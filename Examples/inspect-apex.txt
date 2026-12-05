@@ -1,10 +1,15 @@
 # A read-only inventory of this repository. No manifest, build script or wrapper is executed.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex inspect /workspace --limit 4
 APEX 0.1.0 — inventory of APEX
   root:  /workspace
   kinds: android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
-  git:   round-02-universal-foundation @ 64e5dd3cf7a7
+  git:   round-02-universal-foundation @ c12beca0f79d
 
 Observed
   manifests:            22
@@ -74,7 +79,7 @@ Components (13)
     build systems:  swiftpm
     languages:      kotlin, swift
     platforms:      unknown
-    sources:        41 production, 16 test, 4 unclassified
+    sources:        41 production, 18 test, 4 unclassified
   swiftpm:Fixtures/FailingTestsPackage
     classification: swift_package
     ecosystem:      swift
@@ -106,9 +111,9 @@ Components (13)
 
 Inferred classification
   production sources:   53
-  test sources (files): 27
+  test sources (files): 29
   unclassified sources: 4
-  by language:          java: 1, kotlin: 16, swift: 67
+  by language:          java: 1, kotlin: 16, swift: 69
 
 Manifests (22)
   Fixtures/AndroidLikeProject/app/build.gradle.kts
@@ -118,7 +123,7 @@ Manifests (22)
   … 18 more
 
 Gradle wrappers (1)
-  Fixtures/KotlinOnlyProject/gradle/wrapper/gradle-wrapper.properties → https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  Fixtures/KotlinOnlyProject/gradle/wrapper/gradle-wrapper.properties → https://services.gradle.org/distributions/gradle-8.6-bin.zip
 
 Production sources (53)
   Fixtures/AndroidLikeProject/app/src/main/kotlin/com/example/androidlike/MainActivity.kt [kotlin]
@@ -127,12 +132,12 @@ Production sources (53)
   Fixtures/GradleJavaOnlyProject/src/main/java/com/example/Plain.java [java]
   … 49 more
 
-Test sources (27)
+Test sources (29)
   Fixtures/AndroidLikeProject/app/src/androidTest/kotlin/com/example/androidlike/MainActivityInstrumentedTest.kt [kotlin]
   Fixtures/AndroidLikeProject/app/src/test/kotlin/com/example/androidlike/GreetingTest.kt [kotlin]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift [swift]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift [swift]
-  … 23 more
+  … 25 more
 
 Unclassified sources (4)
   Fixtures/KotlinSources/MissingDependency.kt [kotlin]

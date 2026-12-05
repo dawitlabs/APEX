@@ -1,4 +1,9 @@
 # One repository holding a Swift package and an Android application. Each source file belongs to exactly one component.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex inspect /workspace/Fixtures/MixedRepository
 APEX 0.1.0 — inventory of MixedRepository

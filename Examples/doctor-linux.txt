@@ -1,4 +1,9 @@
 # What this machine can actually verify. Nothing here is installed by APEX.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex doctor /workspace
 Run with --verbose for resolved paths and per-capability notes.
@@ -18,7 +23,7 @@ Capabilities
   docker.image           missing               
   git                    available             git version 2.43.0
   gradle                 missing               
-  gradle.wrapper         configured            https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  gradle.wrapper         configured            https://services.gradle.org/distributions/gradle-8.6-bin.zip
   java                   missing               
   javac                  missing               
   jdk                    missing               

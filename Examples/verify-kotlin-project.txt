@@ -1,14 +1,19 @@
 # A Kotlin/Gradle project on a host with no JVM, no kotlinc and no Gradle. One check reads files and passes; the rest name their blocker.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex verify /workspace/Fixtures/KotlinOnlyProject --checks all --no-save
-No .apex/config.json found; using built-in defaults. Run 'apex init' to record them.
+No .apex/config.json found; using defaults for the ecosystems discovered: kotlin.gradle.wrapper, kotlin.compile. Run 'apex init' to record them.
 Running 10 checks: swift.syntax, swift.typecheck, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: gradle:.
 
 APEX 0.1.0 — verification report
 Project:  KotlinOnlyProject (<project>)
 Host:     Linux x86_64
-Run:      4631F8F6-9B84-4905-956F-E63F2F7586D4 at 2026-12-05T10:33:48Z
+Run:      <run-id> at <timestamp>
 Status:   PASSED  (1 passed, 6 skipped, 1 unsupported, 2 not_executed; 9 established nothing)
 
 Project inventory
@@ -31,7 +36,7 @@ Environment capabilities
   not_checked              docker.image
   available                git — git version 2.43.0
   missing                  gradle
-  configured               gradle.wrapper — https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  configured               gradle.wrapper — https://services.gradle.org/distributions/gradle-8.6-bin.zip
   missing                  java
   missing                  javac
   missing                  jdk
@@ -63,7 +68,7 @@ Checks
       Nothing in the selected component is verifiable by 'apple.sdk', so it did not run.
 
   PASS  kotlin.gradle.wrapper [gradle:.] — Gradle Wrapper configuration
-      1 Gradle Wrapper declares an https distribution: gradle/wrapper/gradle-wrapper.properties: https://services.gradle.org/distributions/gradle-8.14-bin.zip.
+      1 Gradle Wrapper declares an https distribution: gradle/wrapper/gradle-wrapper.properties: https://services.gradle.org/distributions/gradle-8.6-bin.zip.
       files: 1 discovered, 1 attempted, 1 passed, 0 failed, 0 skipped
 
   UNSUPPORTED  kotlin.compile [gradle:.] — Kotlin/JVM compilation

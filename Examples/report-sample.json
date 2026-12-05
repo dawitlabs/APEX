@@ -184,7 +184,7 @@
         "state" : "unsupported_on_platform"
       }
     ],
-    "generatedAt" : "2026-12-05T10:34:27Z",
+    "generatedAt" : "<timestamp>",
     "notes" : [
       "This host is Linux. Apple SDK, xcodebuild and physical-device verification are unavailable here; that is a host limitation, not a project defect.",
       "A capability marked 'available' means its version command exited 0. It does not prove the tool will succeed on this project.",
@@ -300,7 +300,7 @@
               "-parse",
               "<project>/Sources/SamplePackage/Arithmetic.swift"
             ],
-            "durationSeconds" : 0.17956209182739258,
+            "durationSeconds" : 0,
             "executable" : "/usr/bin/swiftc",
             "exitCode" : 0,
             "standardErrorBytes" : 0,
@@ -313,7 +313,7 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 0.9450109004974365,
+        "durationSeconds" : 0,
         "ecosystem" : "swift",
         "files" : {
           "attempted" : 3,
@@ -327,7 +327,7 @@
           "A source importing an Apple framework parses here; proving it compiles needs an Apple SDK."
         ],
         "outcome" : "passed",
-        "startedAt" : "2026-12-05T10:34:27Z",
+        "startedAt" : "<timestamp>",
         "summary" : "All 3 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).",
         "title" : "Swift syntax parse",
         "toolchain" : {
@@ -350,7 +350,7 @@
               "-typecheck",
               "<project>/Sources/SamplePackage/Arithmetic.swift"
             ],
-            "durationSeconds" : 0.29498791694641113,
+            "durationSeconds" : 0,
             "executable" : "/usr/bin/swiftc",
             "exitCode" : 0,
             "standardErrorBytes" : 0,
@@ -363,7 +363,7 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 1.1103936433792114,
+        "durationSeconds" : 0,
         "ecosystem" : "swift",
         "files" : {
           "attempted" : 1,
@@ -380,7 +380,7 @@
           "not type-checked — Tests/SamplePackageTests (2 files): Tests/SamplePackageTests/SwiftTestingCases.swift imports 'SamplePackage', a module no isolated type check can resolve"
         ],
         "outcome" : "passed",
-        "startedAt" : "2026-12-05T10:34:28Z",
+        "startedAt" : "<timestamp>",
         "summary" : "1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 1 of 3 discovered Swift files were type-checked; 2 were skipped with a reason recorded.",
         "title" : "Swift type check",
         "toolchain" : {
@@ -403,11 +403,11 @@
               "package",
               "dump-package"
             ],
-            "durationSeconds" : 0.8983222246170044,
+            "durationSeconds" : 0,
             "executable" : "/usr/bin/swift",
             "exitCode" : 0,
             "standardErrorBytes" : 0,
-            "standardOutputBytes" : 983,
+            "standardOutputBytes" : 0,
             "terminatedBySignal" : false,
             "timedOut" : false
           }
@@ -416,13 +416,13 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 0.9176543951034546,
+        "durationSeconds" : 0,
         "ecosystem" : "swift",
         "limitations" : [
           "These target names are declared in the manifest, not proven to build."
         ],
         "outcome" : "passed",
-        "startedAt" : "2026-12-05T10:34:29Z",
+        "startedAt" : "<timestamp>",
         "summary" : "Manifest declares 1 target (SamplePackage) and 1 test target (SamplePackageTests).",
         "title" : "Swift package manifest evaluation",
         "workingDirectory" : "<project>"
@@ -430,14 +430,14 @@
       {
         "artifacts" : [
           {
-            "byteCount" : 200,
+            "byteCount" : 0,
             "kind" : "stdout",
-            "path" : "<project>/.apex/evidence/logs/04217E36/swift-646248B4.out.log"
+            "path" : "<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log"
           },
           {
             "byteCount" : 0,
             "kind" : "stderr",
-            "path" : "<project>/.apex/evidence/logs/04217E36/swift-646248B4.err.log"
+            "path" : "<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log"
           }
         ],
         "checkID" : "swiftpm.build",
@@ -447,15 +447,15 @@
             "arguments" : [
               "build",
               "--scratch-path",
-              "<home>/apex-04217E36/swiftpm",
+              "<home>/apex-<run-id>/swiftpm",
               "--jobs",
               "2"
             ],
-            "durationSeconds" : 4.534477472305298,
+            "durationSeconds" : 0,
             "executable" : "/usr/bin/swift",
             "exitCode" : 0,
             "standardErrorBytes" : 0,
-            "standardOutputBytes" : 200,
+            "standardOutputBytes" : 0,
             "terminatedBySignal" : false,
             "timedOut" : false
           }
@@ -464,13 +464,13 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 4.543687582015991,
+        "durationSeconds" : 0,
         "ecosystem" : "swift",
         "limitations" : [
           "Proves only that targets reachable on this host compile and link. It says nothing about Apple-platform-only targets."
         ],
         "outcome" : "passed",
-        "startedAt" : "2026-12-05T10:34:30Z",
+        "startedAt" : "<timestamp>",
         "summary" : "'swift build' completed for the default configuration on Linux.",
         "title" : "Swift package build",
         "workingDirectory" : "<project>"
@@ -478,14 +478,14 @@
       {
         "artifacts" : [
           {
-            "byteCount" : 1226,
+            "byteCount" : 0,
             "kind" : "stdout",
-            "path" : "<project>/.apex/evidence/logs/04217E36/swift-D98D680A.out.log"
+            "path" : "<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log"
           },
           {
-            "byteCount" : 1249,
+            "byteCount" : 0,
             "kind" : "stderr",
-            "path" : "<project>/.apex/evidence/logs/04217E36/swift-D98D680A.err.log"
+            "path" : "<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log"
           }
         ],
         "checkID" : "swiftpm.test",
@@ -495,15 +495,15 @@
             "arguments" : [
               "test",
               "--scratch-path",
-              "<home>/apex-04217E36/swiftpm",
+              "<home>/apex-<run-id>/swiftpm",
               "--jobs",
               "2"
             ],
-            "durationSeconds" : 18.357510089874268,
+            "durationSeconds" : 0,
             "executable" : "/usr/bin/swift",
             "exitCode" : 0,
-            "standardErrorBytes" : 1249,
-            "standardOutputBytes" : 1226,
+            "standardErrorBytes" : 0,
+            "standardOutputBytes" : 0,
             "terminatedBySignal" : false,
             "timedOut" : false
           }
@@ -512,13 +512,13 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 18.374301314353943,
+        "durationSeconds" : 0,
         "ecosystem" : "swift",
         "limitations" : [
           "Test counts are read from the runner's text output; the parser understands the XCTest and Swift Testing formats shipped with the toolchain in use."
         ],
         "outcome" : "passed",
-        "startedAt" : "2026-12-05T10:34:35Z",
+        "startedAt" : "<timestamp>",
         "summary" : "4 tests executed with no failures (SwiftTesting: 2, XCTest: 2).",
         "testCounts" : {
           "executed" : 4,
@@ -555,7 +555,7 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 7.987022399902344e-06,
+        "durationSeconds" : 0,
         "ecosystem" : "swift",
         "limitations" : [
           "No claim is made about whether this project compiles, links or runs against an Apple SDK.",
@@ -564,7 +564,7 @@
           "To verify these targets, run APEX on macOS with Xcode installed, or hand off to a macOS runner."
         ],
         "outcome" : "unsupported",
-        "startedAt" : "2026-12-05T10:34:53Z",
+        "startedAt" : "<timestamp>",
         "summary" : "Apple SDK verification is not available on Linux; it requires macOS with Xcode.",
         "title" : "Apple SDK verification availability",
         "workingDirectory" : "<project>"
@@ -582,14 +582,14 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 2.7298927307128906e-05,
+        "durationSeconds" : 0,
         "ecosystem" : "kotlin",
         "limitations" : [
           "Detected components: swiftpm:..",
           "A skipped check establishes nothing about this project."
         ],
         "outcome" : "skipped",
-        "startedAt" : "2026-12-05T10:34:53Z",
+        "startedAt" : "<timestamp>",
         "summary" : "Nothing in the selected component is verifiable by 'kotlin.gradle.wrapper', so it did not run.",
         "title" : "Gradle Wrapper configuration",
         "workingDirectory" : "<project>"
@@ -607,14 +607,14 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 1.0967254638671875e-05,
+        "durationSeconds" : 0,
         "ecosystem" : "kotlin",
         "limitations" : [
           "Detected components: swiftpm:..",
           "A skipped check establishes nothing about this project."
         ],
         "outcome" : "skipped",
-        "startedAt" : "2026-12-05T10:34:53Z",
+        "startedAt" : "<timestamp>",
         "summary" : "Nothing in the selected component is verifiable by 'kotlin.compile', so it did not run.",
         "title" : "Kotlin/JVM compilation",
         "workingDirectory" : "<project>"
@@ -632,14 +632,14 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 2.5510787963867188e-05,
+        "durationSeconds" : 0,
         "ecosystem" : "kotlin",
         "limitations" : [
           "Detected components: swiftpm:..",
           "A skipped check establishes nothing about this project."
         ],
         "outcome" : "skipped",
-        "startedAt" : "2026-12-05T10:34:53Z",
+        "startedAt" : "<timestamp>",
         "summary" : "Nothing in the selected component is verifiable by 'kotlin.gradle.compile', so it did not run.",
         "title" : "Gradle Kotlin compilation",
         "workingDirectory" : "<project>"
@@ -657,20 +657,20 @@
         "diagnostics" : [
 
         ],
-        "durationSeconds" : 1.239776611328125e-05,
+        "durationSeconds" : 0,
         "ecosystem" : "kotlin",
         "limitations" : [
           "Detected components: swiftpm:..",
           "A skipped check establishes nothing about this project."
         ],
         "outcome" : "skipped",
-        "startedAt" : "2026-12-05T10:34:53Z",
+        "startedAt" : "<timestamp>",
         "summary" : "Nothing in the selected component is verifiable by 'kotlin.gradle.test', so it did not run.",
         "title" : "Gradle Kotlin tests",
         "workingDirectory" : "<project>"
       }
     ],
-    "generatedAt" : "2026-12-05T10:34:53Z",
+    "generatedAt" : "<timestamp>",
     "hostArchitecture" : "x86_64",
     "hostPlatform" : "Linux",
     "inventory" : {
@@ -697,7 +697,7 @@
     },
     "projectName" : "SamplePackage",
     "projectRoot" : "<project>",
-    "runID" : "04217E36-79EF-4BCE-B735-75E0B8004AB0",
+    "runID" : "<run-id>",
     "schemaVersion" : 2
   },
   "inventory" : {
@@ -748,7 +748,7 @@
     ],
     "manifests" : [
       {
-        "byteCount" : 249,
+        "byteCount" : 0,
         "path" : "Package.swift"
       }
     ],
@@ -766,7 +766,7 @@
       }
     ],
     "projectName" : "SamplePackage",
-    "projectRoot" : "/tmp/tmp.kW1Klrbezb/SamplePackage",
+    "projectRoot" : "/tmp/<temporary>/SamplePackage",
     "schemaVersion" : 2,
     "symlinksNotFollowed" : [
 

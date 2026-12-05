@@ -25,51 +25,29 @@ This is a real package. Its test target declares no tests at all:
 <!-- apex:example zero-test-detection.txt -->
 ```text
 $ swift test
-Building for debugging...
-[0/13] Write sources
-[2/13] Write swift-version-24593BA9C3E375BF.txt
-[4/15] Emitting module ZeroTestsPackage
-[5/15] Compiling ZeroTestsPackage Empty.swift
-[6/16] Wrapping AST for ZeroTestsPackage for debugging
-[8/18] Emitting module ZeroTestsPackageTests
-[9/18] Compiling ZeroTestsPackageTests NoTestsHere.swift
-[10/19] /tmp/tmp.kW1Klrbezb/ZeroTestsPackage/.build/x86_64-unknown-linux-gnu/debug/ZeroTestsPackagePackageDiscoveredTests.derived/all-discovered-tests.swift
-[11/19] Write sources
-[12/19] Wrapping AST for ZeroTestsPackageTests for debugging
-[14/22] Compiling ZeroTestsPackagePackageDiscoveredTests ZeroTestsPackageTests.swift
-[15/22] Compiling ZeroTestsPackagePackageDiscoveredTests all-discovered-tests.swift
-[16/22] Emitting module ZeroTestsPackagePackageDiscoveredTests
-[17/23] /tmp/tmp.kW1Klrbezb/ZeroTestsPackage/.build/x86_64-unknown-linux-gnu/debug/ZeroTestsPackagePackageTests.derived/runner.swift
-[18/23] Write sources
-[19/23] Wrapping AST for ZeroTestsPackagePackageDiscoveredTests for debugging
-[21/25] Emitting module ZeroTestsPackagePackageTests
-[22/25] Compiling ZeroTestsPackagePackageTests runner.swift
-[23/26] Wrapping AST for ZeroTestsPackagePackageTests for debugging
-[24/26] Write Objects.LinkFileList
-[25/26] Linking ZeroTestsPackagePackageTests.xctest
-Build complete! (15.91s)
-Test Suite 'All tests' started at 2026-12-05 10:34:05.837
-Test Suite 'debug.xctest' started at 2026-12-05 10:34:05.839
-Test Suite 'debug.xctest' passed at 2026-12-05 10:34:05.839
-	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
-Test Suite 'All tests' passed at 2026-12-05 10:34:05.839
-	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+<swiftpm build progress normalized away; the build succeeded>
+Test Suite 'All tests' started at <timestamp>
+Test Suite 'debug.xctest' started at <timestamp>
+Test Suite 'debug.xctest' passed at <timestamp>
+	 Executed 0 tests, with 0 failures (0 unexpected) in <duration>
+Test Suite 'All tests' passed at <timestamp>
+	 Executed 0 tests, with 0 failures (0 unexpected) in <duration>
 ◇ Test run started.
 ↳ Testing Library Version: 6.1.3 (1d1f7e489c9c606)
 ↳ Target Platform: x86_64-unknown-linux-gnu
-✔ Test run with 0 tests passed after 0.001 seconds.
+✔ Test run with 0 tests passed after <duration>.
 
 $ echo $?
 0
-$ /workspace/.build/debug/apex verify /tmp/tmp.kW1Klrbezb/ZeroTestsPackage --checks swiftpm.test --allow-test --no-save
-No .apex/config.json found; using built-in defaults. Run 'apex init' to record them.
+$ /workspace/.build/debug/apex verify /tmp/<temporary>/ZeroTestsPackage --checks swiftpm.test --allow-test --no-save
+No .apex/config.json found; using defaults for the ecosystems discovered: swift.syntax. Run 'apex init' to record them.
 Running 1 check: swiftpm.test
 Scope: swiftpm:.
 
 APEX 0.1.0 — verification report
 Project:  ZeroTestsPackage (<project>)
 Host:     Linux x86_64
-Run:      F139C9DF-C2D3-4864-8E38-FB769F50BCA2 at 2026-12-05T10:34:26Z
+Run:      <run-id> at <timestamp>
 Status:   INCONCLUSIVE
 
 Project inventory
@@ -345,7 +323,7 @@ Capabilities
   docker.image           missing               
   git                    available             git version 2.43.0
   gradle                 missing               
-  gradle.wrapper         configured            https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  gradle.wrapper         configured            https://services.gradle.org/distributions/gradle-8.6-bin.zip
   java                   missing               
   javac                  missing               
   jdk                    missing               
@@ -468,9 +446,9 @@ Scope: swiftpm:.
 APEX 0.1.0 — verification report
 Project:  APEX (<project>)
 Host:     Linux x86_64
-Run:      53D77279-8F94-48BF-B3BC-EE2D4DE826CF at 2026-12-05T10:33:47Z
-Revision: 64e5dd3cf7a7d9546fb95fae874c8cc81ad73ea4
-Status:   PASSED  (3 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 established nothing)
+Run:      <run-id> at <timestamp>
+Revision: c12beca0f79d3f9109b4c879cd4d6dae822455be
+Status:   FAILED  (2 passed, 1 failed, 4 skipped, 1 unsupported, 2 not_executed; 8 established nothing)
 
 Project inventory
   kinds:              android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
@@ -483,13 +461,13 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 61 sources)
+    swiftpm:.                          swift_package (swift, 63 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
   production sources: 53
-  test sources:       27  (files, not tests)
+  test sources:       29  (files, not tests)
   unclassified:       4
   manifests:          22
 
@@ -504,7 +482,7 @@ Environment capabilities
   missing                  docker.image
   available                git — git version 2.43.0
   missing                  gradle
-  configured               gradle.wrapper — https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  configured               gradle.wrapper — https://services.gradle.org/distributions/gradle-8.6-bin.zip
   missing                  java
   missing                  javac
   missing                  jdk
@@ -517,13 +495,14 @@ Environment capabilities
   unsupported_on_platform  xcodebuild
 
 Checks
-  PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 57 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 57 discovered, 57 attempted, 57 passed, 0 failed, 0 skipped
+  FAIL  swift.syntax [swiftpm:.] — Swift syntax parse
+      1 of 59 Swift files failed to parse.
+      files: 59 discovered, 59 attempted, 58 passed, 1 failed, 0 skipped
+      error <project>/Tests/ApexTests/ExampleTests.swift:31:55: unprintable ASCII character found in source file
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 11 of 57 discovered Swift files were type-checked; 46 were skipped with a reason recorded.
-      files: 57 discovered, 11 attempted, 11 passed, 0 failed, 46 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 11 of 59 discovered Swift files were type-checked; 48 were skipped with a reason recorded.
+      files: 59 discovered, 11 attempted, 11 passed, 0 failed, 48 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
       Manifest declares 7 targets (ApexCLI, ApexCore, ApexDiscovery, ApexKotlin, ApexReporting, ApexSwift, ApexVerification) and 1 test target (ApexTests).
@@ -534,7 +513,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             16 test source files discovered (files, not tests)
+             18 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -552,6 +531,7 @@ Checks
       Nothing in the selected component is verifiable by 'kotlin.gradle.test', so it did not run.
 
 Recommendations
+  - Fix the parse errors listed above; no later check can be trusted while sources do not parse.
   - Run 'apex verify --checks swiftpm.build --allow-build' to find out whether the package compiles.
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
@@ -559,7 +539,7 @@ Recommendations
 29 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
-0
+1
 ```
 <!-- /apex:example -->
 
@@ -581,14 +561,14 @@ kind of wrong.
 <!-- apex:example verify-kotlin-project.txt -->
 ```text
 $ /workspace/.build/debug/apex verify /workspace/Fixtures/KotlinOnlyProject --checks all --no-save
-No .apex/config.json found; using built-in defaults. Run 'apex init' to record them.
+No .apex/config.json found; using defaults for the ecosystems discovered: kotlin.gradle.wrapper, kotlin.compile. Run 'apex init' to record them.
 Running 10 checks: swift.syntax, swift.typecheck, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: gradle:.
 
 APEX 0.1.0 — verification report
 Project:  KotlinOnlyProject (<project>)
 Host:     Linux x86_64
-Run:      4631F8F6-9B84-4905-956F-E63F2F7586D4 at 2026-12-05T10:33:48Z
+Run:      <run-id> at <timestamp>
 Status:   PASSED  (1 passed, 6 skipped, 1 unsupported, 2 not_executed; 9 established nothing)
 
 Project inventory
@@ -611,7 +591,7 @@ Environment capabilities
   not_checked              docker.image
   available                git — git version 2.43.0
   missing                  gradle
-  configured               gradle.wrapper — https://services.gradle.org/distributions/gradle-8.14-bin.zip
+  configured               gradle.wrapper — https://services.gradle.org/distributions/gradle-8.6-bin.zip
   missing                  java
   missing                  javac
   missing                  jdk
@@ -643,7 +623,7 @@ Checks
       Nothing in the selected component is verifiable by 'apple.sdk', so it did not run.
 
   PASS  kotlin.gradle.wrapper [gradle:.] — Gradle Wrapper configuration
-      1 Gradle Wrapper declares an https distribution: gradle/wrapper/gradle-wrapper.properties: https://services.gradle.org/distributions/gradle-8.14-bin.zip.
+      1 Gradle Wrapper declares an https distribution: gradle/wrapper/gradle-wrapper.properties: https://services.gradle.org/distributions/gradle-8.6-bin.zip.
       files: 1 discovered, 1 attempted, 1 passed, 0 failed, 0 skipped
 
   UNSUPPORTED  kotlin.compile [gradle:.] — Kotlin/JVM compilation
@@ -679,10 +659,10 @@ Two runs of one project, where the second ran fewer checks:
 
 <!-- apex:example diff-coverage-loss.txt -->
 ```text
-$ /workspace/.build/debug/apex diff . --baseline /tmp/tmp.kW1Klrbezb/SamplePackage/.apex/evidence/run-20261205T103453Z-04217E36.json --current /tmp/tmp.kW1Klrbezb/SamplePackage/.apex/evidence/run-20261205T103455Z-90D85FDB.json
+$ /workspace/.build/debug/apex diff . --baseline /tmp/<temporary>/SamplePackage/.apex/evidence/run-<timestamp>-<id>.json --current /tmp/<temporary>/SamplePackage/.apex/evidence/run-<timestamp>-<id>.json
 APEX evidence comparison
-Baseline: 04217E36-79EF-4BCE-B735-75E0B8004AB0 at 2026-12-05T10:34:53Z
-Current:  90D85FDB-9A9E-415E-8BB6-18C48254AB5A at 2026-12-05T10:34:55Z
+Baseline: <run-id> at <timestamp>
+Current:  <run-id> at <timestamp>
 Verdict:  REGRESSED
 
   CHECK GONE    apple.sdk [swiftpm:.]

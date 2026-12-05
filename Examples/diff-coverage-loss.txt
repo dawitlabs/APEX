@@ -1,9 +1,14 @@
 # Two runs of one project. The second ran fewer checks, so checks that used to pass stopped running. Fewer failures is not an improvement.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
 
-$ /workspace/.build/debug/apex diff . --baseline /tmp/tmp.kW1Klrbezb/SamplePackage/.apex/evidence/run-20261205T103453Z-04217E36.json --current /tmp/tmp.kW1Klrbezb/SamplePackage/.apex/evidence/run-20261205T103455Z-90D85FDB.json
+$ /workspace/.build/debug/apex diff . --baseline /tmp/<temporary>/SamplePackage/.apex/evidence/run-<timestamp>-<id>.json --current /tmp/<temporary>/SamplePackage/.apex/evidence/run-<timestamp>-<id>.json
 APEX evidence comparison
-Baseline: 04217E36-79EF-4BCE-B735-75E0B8004AB0 at 2026-12-05T10:34:53Z
-Current:  90D85FDB-9A9E-415E-8BB6-18C48254AB5A at 2026-12-05T10:34:55Z
+Baseline: <run-id> at <timestamp>
+Current:  <run-id> at <timestamp>
 Verdict:  REGRESSED
 
   CHECK GONE    apple.sdk [swiftpm:.]
