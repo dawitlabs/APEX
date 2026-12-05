@@ -6,9 +6,11 @@ public struct Redactor: Sendable {
     public static let projectPlaceholder = "<project>"
     public static let homePlaceholder = "<home>"
 
+    /// Matched against the argument with separators stripped, so `--api-key`,
+    /// `--api_key` and `--apikey` are all caught by one entry.
     private static let sensitiveFragments = [
-        "api_key", "apikey", "auth", "bearer", "credential", "passphrase", "password",
-        "passwd", "private_key", "secret", "session", "token",
+        "apikey", "auth", "bearer", "credential", "passphrase", "password",
+        "passwd", "privatekey", "secret", "session", "token",
     ]
 
     public let projectRoot: String?
@@ -91,8 +93,10 @@ public struct Redactor: Sendable {
     }
 
     static func isSensitive(_ text: String) -> Bool {
-        let lowered = text.lowercased()
-        return sensitiveFragments.contains { lowered.contains($0) }
+        let normalized = text.lowercased()
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: "_", with: "")
+        return sensitiveFragments.contains { normalized.contains($0) }
     }
 
     /// Environment variables are never persisted; this filter exists for the few
