@@ -1,10 +1,10 @@
 # A read-only inventory of this repository. No manifest, build script or wrapper is executed.
 
-$ /workspace/.build/debug/apex inspect /workspace
+$ /workspace/.build/debug/apex inspect /workspace --limit 4
 APEX 0.1.0 — inventory of APEX
   root:  /workspace
   kinds: android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
-  git:   round-02-universal-foundation @ f001c480e99f
+  git:   round-02-universal-foundation @ 64e5dd3cf7a7
 
 Observed
   manifests:            22
@@ -115,13 +115,7 @@ Manifests (22)
   Fixtures/AndroidLikeProject/app/src/main/AndroidManifest.xml
   Fixtures/AndroidLikeProject/core/build.gradle.kts
   Fixtures/AndroidLikeProject/core/src/main/AndroidManifest.xml
-  Fixtures/AndroidLikeProject/gradle/libs.versions.toml
-  Fixtures/AndroidLikeProject/settings.gradle.kts
-  Fixtures/FailingTestsPackage/Package.swift
-  Fixtures/GradleJavaOnlyProject/build.gradle
-  Fixtures/GradleJavaOnlyProject/settings.gradle
-  Fixtures/KMPLikeProject/build.gradle.kts
-  … 12 more
+  … 18 more
 
 Gradle wrappers (1)
   Fixtures/KotlinOnlyProject/gradle/wrapper/gradle-wrapper.properties → https://services.gradle.org/distributions/gradle-8.14-bin.zip
@@ -131,26 +125,14 @@ Production sources (53)
   Fixtures/AndroidLikeProject/core/src/main/kotlin/com/example/core/Repository.kt [kotlin]
   Fixtures/FailingTestsPackage/Sources/FailingTestsPackage/Defective.swift [swift]
   Fixtures/GradleJavaOnlyProject/src/main/java/com/example/Plain.java [java]
-  Fixtures/KMPLikeProject/src/commonMain/kotlin/com/example/kmp/Shared.kt [kotlin]
-  Fixtures/KMPLikeProject/src/iosMain/kotlin/com/example/kmp/SharedIos.kt [kotlin]
-  Fixtures/KMPLikeProject/src/jvmMain/kotlin/com/example/kmp/SharedJvm.kt [kotlin]
-  Fixtures/KotlinOnlyProject/src/main/kotlin/com/example/Calculator.kt [kotlin]
-  Fixtures/MixedRepository/Sources/MixedCore/Shared.swift [swift]
-  Fixtures/MixedRepository/android/app/src/main/kotlin/com/example/mixed/Entry.kt [kotlin]
-  … 43 more
+  … 49 more
 
 Test sources (27)
   Fixtures/AndroidLikeProject/app/src/androidTest/kotlin/com/example/androidlike/MainActivityInstrumentedTest.kt [kotlin]
   Fixtures/AndroidLikeProject/app/src/test/kotlin/com/example/androidlike/GreetingTest.kt [kotlin]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift [swift]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift [swift]
-  Fixtures/KMPLikeProject/src/commonTest/kotlin/com/example/kmp/SharedTest.kt [kotlin]
-  Fixtures/KotlinOnlyProject/src/test/kotlin/com/example/CalculatorTest.kt [kotlin]
-  Fixtures/MixedRepository/Tests/MixedCoreTests/SharedTests.swift [swift]
-  Fixtures/MixedRepository/android/app/src/test/kotlin/com/example/mixed/EntryTest.kt [kotlin]
-  Fixtures/SamplePackage/Tests/SamplePackageTests/SwiftTestingCases.swift [swift]
-  Fixtures/SamplePackage/Tests/SamplePackageTests/XCTestCases.swift [swift]
-  … 17 more
+  … 23 more
 
 Unclassified sources (4)
   Fixtures/KotlinSources/MissingDependency.kt [kotlin]

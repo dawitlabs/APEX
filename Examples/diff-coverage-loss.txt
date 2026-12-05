@@ -1,9 +1,9 @@
 # Two runs of one project. The second ran fewer checks, so checks that used to pass stopped running. Fewer failures is not an improvement.
 
-$ /workspace/.build/debug/apex diff . --baseline /tmp/tmp.yxaHFFh4lC/SamplePackage/.apex/evidence/run-20261205T102346Z-494D75F6.json --current /tmp/tmp.yxaHFFh4lC/SamplePackage/.apex/evidence/run-20261205T102348Z-5978541D.json
+$ /workspace/.build/debug/apex diff . --baseline /tmp/tmp.kW1Klrbezb/SamplePackage/.apex/evidence/run-20261205T103453Z-04217E36.json --current /tmp/tmp.kW1Klrbezb/SamplePackage/.apex/evidence/run-20261205T103455Z-90D85FDB.json
 APEX evidence comparison
-Baseline: 494D75F6-3FE8-4AB2-AD77-175B52F77CD4 at 2026-12-05T10:23:46Z
-Current:  5978541D-623A-4E73-9C45-E0A487F3B54E at 2026-12-05T10:23:48Z
+Baseline: 04217E36-79EF-4BCE-B735-75E0B8004AB0 at 2026-12-05T10:34:53Z
+Current:  90D85FDB-9A9E-415E-8BB6-18C48254AB5A at 2026-12-05T10:34:55Z
 Verdict:  REGRESSED
 
   CHECK GONE    apple.sdk [swiftpm:.]

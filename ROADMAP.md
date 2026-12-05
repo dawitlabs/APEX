@@ -19,23 +19,65 @@ Dates are deliberately absent. Order is not a schedule.
 - Evidence schema v1 with seven outcomes, and zero-test detection.
 - Reporting as terminal text, JSON and Markdown from persisted evidence.
 
-## Next — 0.2 Verification depth
+## Shipped — universal foundation
 
-The goal is to make the gap between "parses" and "compiles" disappear on
-non-Apple hosts, and to make evidence comparable between runs.
+The foundation stopped being Swift-shaped. Nothing here is a plugin system
+([ADR 0008](Documentation/decisions/0008-static-adapter-registry.md)).
 
-- `swift.typecheck`: a real type-check check, separate from parsing, with its
-  per-target module context.
+- A shared vocabulary in the core: ecosystem, source language, build system,
+  component, target platform, capability. None of it is Swift-specific.
+- A static adapter registry with two adapters, `ApexSwift` and `ApexKotlin`,
+  composed in one line in the CLI. `ApexReporting` no longer links the module
+  that runs processes.
+- Component discovery for Swift packages, Xcode projects and workspaces, Gradle
+  and Maven projects, Android modules and Kotlin Multiplatform source sets, in
+  one walk, with **every source file attributed to exactly one component**.
+- `swift.typecheck`: type checking as a level distinct from parsing, bounded,
+  with a negative control that fails the check rather than the project when the
+  compiler stops rejecting invalid code.
+- The Kotlin adapter: `kotlin.gradle.wrapper`, `kotlin.compile`,
+  `kotlin.gradle.compile`, `kotlin.gradle.test`. Implemented; the three that
+  need a toolchain have **never executed on this machine** — see
+  [ADR 0010](Documentation/decisions/0010-kotlin-toolchain-strategy.md).
+- A bounded JUnit XML reader that refuses `<!DOCTYPE` outright, rejects stale
+  reports by modification time, and never counts a skipped case as executed.
+- `apex diff`: evidence comparison that calls lost coverage a regression.
+- Schema 2, entirely additive, still reading schema 1
+  ([ADR 0009](Documentation/decisions/0009-additive-schema-versioning.md)).
+- Component selection on the CLI: `--component`, `--ecosystem`,
+  `--all-components`, with a refusal rather than a guess in an ambiguous
+  monorepo. `apex doctor --require` for CI.
+- 248 tests, five of them mutation-tested.
+
+## Next — execute the Kotlin path
+
+The single most valuable thing left, because it is the one claim this project
+cannot currently make.
+
+- Install a JDK and Gradle, or build a container image that carries them, and
+  **run** `kotlin.compile`, `kotlin.gradle.compile` and `kotlin.gradle.test`
+  against `Fixtures/KotlinOnlyProject`. The procedure is in ADR 0010.
+- Until that is done, every statement about Kotlin verification in this
+  repository is "implemented", never "works".
+- Distribute a statically linked binary via the Swift Static Linux SDK, so a
+  Kotlin developer needs no Swift toolchain
+  ([ADR 0011](Documentation/decisions/0011-distribution-without-a-swift-toolchain.md)).
+
+## Then — verification depth
+
 - Xcode project and workspace reading: targets, schemes and build settings,
   without executing anything.
-- Evidence comparison: diff two run records and report what changed, so a
-  regression is visible rather than inferred.
-- Coverage ingestion from `swift test --enable-code-coverage`, reported as
-  measured line coverage with its limitations, never as a quality score.
+- Coverage ingestion from `swift test --enable-code-coverage`, and from JaCoCo
+  for Kotlin, reported as measured line coverage with its limitations, never as
+  a quality score.
 - `apex verify --fail-on <outcome>` so CI can decide whether an inconclusive
   result should block.
+- A committed baseline `apex diff` can compare a single run against, so CI
+  catches lost coverage without a second record to hand.
+- Maven, as the second JVM build system, if the adapter contract holds for it
+  without being bent.
 
-## Then — 0.3 Apple platforms
+## Then — Apple platforms
 
 Requires macOS, and will not be claimed to work until it has been executed
 there.
@@ -47,34 +89,50 @@ there.
 - A macOS and device verification handoff format, so a Linux run can state
   exactly what still needs an Apple machine and a device run can complete it.
 
-## Later — engineering modules
+## Later — Android and Kotlin Multiplatform
 
-The ten planned modules, their intended checks and their evidence boundaries
-are specified in
+Both are **discovered today and verified not at all**, which is stated
+everywhere it matters. Closing either needs tooling this project does not have
+installed, and neither will be claimed before it has run.
+
+- Android: `assemble<Variant>`, the compile-SDK and `minSdk` matrix, lint,
+  instrumentation tests on an emulator, APK and AAB inspection.
+- Kotlin Multiplatform: per-target compilation, including Kotlin/Native, and
+  common-vs-platform source-set attribution that is observed rather than
+  inferred from directory names.
+
+## Later — engineering capabilities
+
+The ten planned modules are **capabilities, not Apple modules**: each has an
+instantiation per ecosystem, specified with its intended checks and evidence
+boundaries in
 [Documentation/architecture/modules.md](Documentation/architecture/modules.md).
 They reuse the existing evidence and execution architecture; none of them is a
 plugin system.
 
-Summary of intent:
+| Capability | Swift / Apple | Kotlin / JVM / Android |
+| --- | --- | --- |
+| Native | Xcode, SDK matrix, simulators | Android SDK, variants, emulators |
+| Velocity | SwiftPM and Xcode build timing | Gradle scans, cache hit rates |
+| Media | Asset catalogs | Density sets, Compose resources |
+| Touch | UIKit and SwiftUI surfaces | Views and Compose surfaces |
+| Efficiency | Binary size, launch, memory | APK and AAB size, dex counts, startup |
+| Ecosystem | SwiftPM and CocoaPods health | Gradle and Maven health, version catalogs |
+| Intelligence | Core ML integration | TensorFlow Lite and ML Kit integration |
+| Sentinel | **partly shipped as `apex diff`** | the same command; it is language-independent |
+| Verification | **shipped** | **shipped**, one adapter each |
+| Certification | A real iPhone | A real Android device |
 
-| Module | Concern |
-| --- | --- |
-| APEX Native | Apple platform build and SDK correctness |
-| APEX Velocity | Build and test performance, measured |
-| APEX Media | Asset and media pipeline correctness |
-| APEX Touch | Interaction, input and accessibility surfaces |
-| APEX Efficiency | Binary size, memory and energy evidence |
-| APEX Ecosystem | Dependency health and supply-chain facts |
-| APEX Intelligence | Structured evidence for engineering agents |
-| APEX Sentinel | Regression and drift detection across runs |
-| APEX Verification | The check and evidence core, already present |
-| APEX Certification | Physical-device certification handoff |
+Rust, Go and TypeScript adapters are **not planned**. The adapter contract has
+two implementations; that is not enough experience to build a third against.
 
 ## Explicitly not planned
 
 - An overall engineering score, grade or health percentage.
 - A built-in LLM client, or any feature that requires an API key.
-- A dynamic plugin system, before a real need for one exists.
+- A dynamic plugin system, a dependency-injection framework, reflection-based
+  check registration or runtime language discovery. A static registry is
+  sufficient and will stay until something it cannot express appears.
 - Telemetry, analytics or any network call APEX makes on its own.
 - Modifying the projects APEX inspects.
 - Claiming to be a security scanner or an application-security certifier.

@@ -7,8 +7,8 @@ Scope: swiftpm:.
 APEX 0.1.0 — verification report
 Project:  APEX (<project>)
 Host:     Linux x86_64
-Run:      B197B972-7522-4121-A148-15A331B09258 at 2026-12-05T10:22:45Z
-Revision: f001c480e99f8bd9dbe443f65a55d72658c5d595
+Run:      53D77279-8F94-48BF-B3BC-EE2D4DE826CF at 2026-12-05T10:33:47Z
+Revision: 64e5dd3cf7a7d9546fb95fae874c8cc81ad73ea4
 Status:   PASSED  (3 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 established nothing)
 
 Project inventory

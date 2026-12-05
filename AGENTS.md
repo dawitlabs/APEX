@@ -19,6 +19,15 @@ standard the tool enforces.
    acceptable answer.
 5. **Distinguish what you read from what you ran.** Source observation and
    executed evidence are different claims. Label which one you have.
+6. **Implemented is not executed.** Code that compiles and has never run proves
+   nothing about the tool it drives. This repository's Kotlin adapter is the
+   live example: it is written, it is unit-tested, and the checks that need a
+   toolchain have never run here. Write "implemented, not executed", never
+   "works".
+7. **Fewer failures is not an improvement if checks stopped running.** Before
+   you call a run better than the last one, compare what each one covered:
+   `apex diff --baseline <old> --current <new>` does exactly this and exits 1
+   when coverage was lost.
 
 ## Working sequence
 
@@ -32,13 +41,26 @@ apex inspect --json       # what is here? executes nothing
 Read the code you are about to change. Do not infer a project's shape from its
 file names: `apex inspect` marks every classification `inferred` for a reason.
 
+In a repository with more than one application, find out which component you are
+about to verify. APEX refuses to guess:
+
+```sh
+apex inspect --json | jq '.components | map({id, classification, ecosystem})'
+apex verify --component gradle:android/app
+```
+
+A number reported for "the project" in a monorepo, without naming the
+component, is a number nobody can act on.
+
 ### 2. Establish a baseline
 
 ```sh
 apex verify --checks all --allow-manifest
 ```
 
-Run this **before** your change. A failure you did not cause is still a failure
+`--checks all` matters: a new configuration enables `swift.syntax` only, and a
+baseline of one check tells you almost nothing. Run this **before** your
+change. A failure you did not cause is still a failure
 you must not attribute to your change, and a failure you did cause is only
 visible against a baseline.
 
@@ -62,6 +84,15 @@ apex verify --checks all --allow-manifest --allow-build --allow-test
 Report the actual executed test count and the actual failure count. If you
 could not run something, say which and why.
 
+Then compare, rather than trusting two summaries side by side:
+
+```sh
+apex diff --baseline <the baseline record> --current <the new record>
+```
+
+Exit 1 here means a check that used to pass does not any more, or does not run
+any more. The second is the easier one to miss and the more dangerous.
+
 ### 5. Report honestly
 
 State, separately:
@@ -78,8 +109,8 @@ failure or an inconclusive result, `2` bad invocation or no evidence, `3` APEX
 could not do the work.
 
 ```sh
-# Which checks ran, and what did each conclude?
-apex report --format json | jq '.evidence.checks | map({checkID, outcome})'
+# Which checks ran, against which component, and what did each conclude?
+apex report --format json | jq '.evidence.checks | map({checkID, componentID, outcome})'
 
 # Never trust a suite whose executed count is 0 or null.
 apex report --format json | jq '
@@ -108,6 +139,24 @@ controls. APEX refuses all three by default.
 - The subprocess runner is **not a sandbox**. Authorized project code runs with
   the user's full privileges.
 
+**Gradle deserves more caution than SwiftPM.** A Gradle build runs the build
+script, every plugin it applies, and code from repositories the project names;
+the project's own `gradlew` downloads and executes a distribution from a URL the
+project chose.
+
+- Never add a Gradle task to `verification.kotlin.gradleCompileTasks` or
+  `gradleTestTasks` that the user has not named. There are no defaults on
+  purpose, and `compileKotlin` is not assumed to exist.
+- Never set `allowProjectWrapper` for a project the user has not vouched for.
+  It is a separate opt-in from `--allow-build` because consenting to a build is
+  not consenting to fetch and run a distribution the project chose.
+- Never run `./gradlew --version` to find out a wrapper's version. It is
+  executable project-controlled content, and the version is in
+  `gradle-wrapper.properties`, which APEX reads as text.
+- `--offline` is not an operating-system network sandbox, and `--no-daemon` does
+  not guarantee that every descendant process has exited. Do not write either
+  claim down.
+
 ## Privacy and secrets
 
 - Never print, log or commit a secret. Not in a report, an error, a URL or a
@@ -129,12 +178,33 @@ controls. APEX refuses all three by default.
 - Never assert a coverage percentage. Never invent a test count.
 - A fast green run on a capability-dependent suite is suspicious: those suites
   are `.enabled(if:)` and skip rather than pass. Confirm the suite executed.
+  `248 tests passed` with `4 skipped` is this repository's normal state on a
+  host with no Kotlin toolchain, and those four are exactly the tests that would
+  prove Kotlin execution works.
+- A gate you have never seen fail is not a gate. Break what it watches, watch it
+  go red, then restore the file **from a copy you made**, never with
+  `git checkout -- <path>`, which throws away uncommitted work. The five
+  mutations already done are tabulated in
+  [building.md](Documentation/development/building.md#the-five-mutations-and-what-caught-each).
 
-## Adding a check
+## Adding a check, or an ecosystem
 
 Read the checklist in [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-verification-check).
 The two rules that are most often broken: return evidence on *every* path
 including failure, and state in `limitations` what a reader must not conclude.
+
+A check belongs in its ecosystem's adapter, `ApexSwift` or `ApexKotlin`, and a
+new ecosystem is a new target plus one line in `Sources/ApexCLI/Adapters.swift`.
+The guide is
+[Documentation/guides/adapter-development.md](Documentation/guides/adapter-development.md),
+and the shared machinery it lists — process execution, authorization,
+redaction, evidence, rendering, test-report reading — must be reused rather than
+reimplemented. Nothing in `ApexCore` or `ApexVerification` may learn about a
+specific language.
+
+Do not walk the filesystem from inside a check. Discovery runs once, and
+`CheckContext` hands you the files in your scope; a second walk is how the same
+source file gets counted twice.
 
 ## Repository conventions
 
@@ -160,3 +230,15 @@ including failure, and state in `limitations` what a reader must not conclude.
   application-security certifier.
 - Do not claim macOS or Apple-platform verification works. It is implemented in
   part and has not been executed on macOS.
+- Do not claim Kotlin verification works. The adapter is implemented and the
+  toolchain-dependent checks have never executed here
+  ([ADR 0010](Documentation/decisions/0010-kotlin-toolchain-strategy.md)).
+- Do not claim Android or Kotlin Multiplatform verification exists. Both are
+  discovered and reported; no check compiles either, and a placeholder check
+  that returns success for them would be the worst change anyone could make to
+  this repository.
+- Do not add a Rust, Go or TypeScript adapter. Two implementations are not
+  enough experience to generalise the contract.
+- Do not install a toolchain, pull an image, or make a network call to work
+  around a missing capability. Report the blocker instead; that is the whole
+  point of the `unsupported` outcome.

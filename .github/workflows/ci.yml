@@ -41,12 +41,44 @@ jobs:
 
       # APEX verifies itself with the binary just built. --allow-manifest is
       # safe here because the manifest being evaluated is this repository's own.
+      # This repository's .apex/config.json is deliberately still at schema
+      # version 1, so this step is also the schema-compatibility check.
       - name: Verify APEX with APEX
         run: |
           .build/release/apex doctor .
           .build/release/apex inspect . --json > /dev/null
           .build/release/apex verify . --checks all --allow-manifest --allow-build --allow-test
           .build/release/apex report . --format markdown
+
+      # Each fixture repository shape, inspected read-only. A failure here means
+      # component detection or source attribution regressed.
+      - name: Inspect every fixture shape
+        run: |
+          for fixture in KotlinOnlyProject AndroidLikeProject KMPLikeProject \
+                         GradleJavaOnlyProject MixedRepository SamplePackage; do
+            echo "── ${fixture}"
+            .build/release/apex inspect "Fixtures/${fixture}" --json > /dev/null
+          done
+
+      # A Kotlin-only project must be verifiable without a Swift compiler for
+      # that project. Here the Kotlin toolchain is absent, so the toolchain
+      # checks must report unsupported rather than passing or failing.
+      - name: Verify a Kotlin project with no Kotlin toolchain
+        run: .build/release/apex verify Fixtures/KotlinOnlyProject --checks all --no-save
+
+      # apex diff must call lost coverage a regression, which is exit 1.
+      - name: Evidence comparison catches lost coverage
+        run: |
+          cd Fixtures/SamplePackage
+          ../../.build/release/apex init . --name SamplePackage --force
+          ../../.build/release/apex verify . --checks all --allow-manifest --allow-build --allow-test
+          ../../.build/release/apex verify . --checks swift.syntax
+          baseline="$(ls .apex/evidence/run-*.json | head -1)"
+          current="$(ls .apex/evidence/run-*.json | tail -1)"
+          if ../../.build/release/apex diff . --baseline "${baseline}" --current "${current}"; then
+            echo "apex diff exited 0 after four passing checks stopped running"
+            exit 1
+          fi
 
       - name: Upload evidence
         if: always()
@@ -84,6 +116,47 @@ jobs:
           .build/debug/apex doctor . --json
           .build/debug/apex verify . --checks all --allow-manifest --allow-build --allow-test
 
+  # Prepared, and never executed. It is deliberately modest: it proves the JVM
+  # capability probes work against a real JDK and that the wrapper check reads a
+  # real wrapper. It does NOT execute kotlin.compile or the Gradle checks,
+  # because kotlinc is not installed by setup-java and because resolving the
+  # Kotlin Gradle plugin needs network access that APEX's default offline mode
+  # withholds. Until a job here compiles and tests real Kotlin, no claim in this
+  # repository says Kotlin verification works.
+  kotlin-capabilities:
+    name: Kotlin capability probes — JDK 21
+    runs-on: ubuntu-24.04
+    container:
+      image: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build
+        run: swift build
+
+      - name: Toolchain identity
+        run: |
+          swift --version
+          java -version
+          javac -version
+
+      # The JVM must now be reported available, and kotlinc must still be
+      # reported missing. --require fails the job if the first is untrue.
+      - name: The JVM is detected
+        run: |
+          .build/debug/apex doctor . --require java,javac
+          .build/debug/apex doctor Fixtures/KotlinOnlyProject
+
+      - name: The wrapper check reads a real wrapper
+        run: |
+          .build/debug/apex verify Fixtures/KotlinOnlyProject \
+            --checks kotlin.gradle.wrapper --no-save
+
   hygiene:
     name: Repository hygiene
     runs-on: ubuntu-24.04
@@ -107,3 +180,18 @@ jobs:
 
       - name: Licence and notice present
         run: test -s LICENSE && test -s NOTICE
+
+      # The README's example blocks are spliced from Examples/ by
+      # scripts/generate-examples.sh. A marker naming a file that does not exist
+      # means the README is carrying hand-written output.
+      - name: Every README example marker resolves to a captured file
+        run: |
+          missing=0
+          while read -r name; do
+            if [ ! -f "Examples/${name}" ]; then
+              echo "README references Examples/${name}, which does not exist"
+              missing=1
+            fi
+          done < <(sed -n 's/^<!-- apex:example \(.*\) -->$/\1/p' README.md)
+          exit "${missing}"
+        shell: bash

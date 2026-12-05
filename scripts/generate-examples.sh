@@ -32,7 +32,7 @@ heading doctor-linux.txt "What this machine can actually verify. Nothing here is
 capture doctor-linux.txt "${APEX}" doctor "${REPO}"
 
 heading inspect-apex.txt "A read-only inventory of this repository. No manifest, build script or wrapper is executed."
-capture inspect-apex.txt "${APEX}" inspect "${REPO}"
+capture inspect-apex.txt "${APEX}" inspect "${REPO}" --limit 4
 
 heading inspect-mixed-repository.txt "One repository holding a Swift package and an Android application. Each source file belongs to exactly one component."
 capture inspect-mixed-repository.txt "${APEX}" inspect "${REPO}/Fixtures/MixedRepository"
@@ -76,5 +76,34 @@ heading help.txt "The generated help. The check list comes from the adapters the
 capture help.txt "${APEX}" --help
 capture help.txt "${APEX}" --help verify
 capture help.txt "${APEX}" --help diff
+
+# README embeds some of these captures. Each block is fenced by a marker pair,
+# and the text between is replaced from the file, so no example in the README is
+# hand-written either. awk, not python: the Swift container has no python3.
+cd "${REPO}"
+awk '
+    /^<!-- apex:example / {
+        print
+        file = "Examples/" $3
+        print "```text"
+        started = 0
+        while ((getline line < file) > 0) {
+            if (!started && (line ~ /^#/ || line ~ /^[ \t]*$/)) continue
+            started = 1
+            buffer[++n] = line
+        }
+        close(file)
+        while (n > 0 && buffer[n] ~ /^[ \t]*$/) n--
+        for (i = 1; i <= n; i++) print buffer[i]
+        n = 0
+        print "```"
+        spliced = spliced " " $3
+        skipping = 1
+        next
+    }
+    /^<!-- \/apex:example -->/ { skipping = 0 }
+    !skipping { print }
+' README.md > "${WORK}/README.md" && mv "${WORK}/README.md" README.md
+grep -c '^<!-- apex:example ' README.md | xargs -I{} echo "spliced {} captures into README.md"
 
 echo "regenerated $(ls "${OUT}" | wc -l) files in Examples/"

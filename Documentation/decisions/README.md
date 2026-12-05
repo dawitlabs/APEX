@@ -12,3 +12,11 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0005](0005-ai-independence.md) | AI-independent, with evidence agents can consume | Accepted |
 | [0006](0006-containerized-toolchain.md) | Build and verify in a pinned container on hosts without Swift | Accepted |
 | [0007](0007-no-overall-score.md) | No overall engineering score | Accepted |
+| [0008](0008-static-adapter-registry.md) | A static adapter registry, not a plugin system, for multiple ecosystems | Accepted |
+| [0009](0009-additive-schema-versioning.md) | Schema 2 is additive, and schema 1 keeps being read | Accepted |
+| [0010](0010-kotlin-toolchain-strategy.md) | How Kotlin verification gets a toolchain, and what is blocked without one | Accepted |
+| [0011](0011-distribution-without-a-swift-toolchain.md) | The Static Linux SDK is how a Kotlin developer gets APEX | Accepted |
+
+ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
+when a second ecosystem actually arrived: it extends 0004 rather than reversing
+it, because a static registry is not a plugin system.
