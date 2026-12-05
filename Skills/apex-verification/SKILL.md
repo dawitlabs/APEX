@@ -1,6 +1,6 @@
 ---
 name: apex-verification
-description: Discover and verify a Swift or Kotlin project with the APEX CLI, then report only what was actually established. Use when asked to verify, audit, inspect or establish a baseline for a Swift package, Xcode project, Kotlin or Gradle project, Android or Kotlin Multiplatform repository, or a repository holding several of these; when asked whether a project builds, parses or passes its tests; when a build or test result needs to be trusted rather than assumed; or when a previous claim about a project's health needs checking. Also use before and after changing a project, to establish a baseline and prove the change did not regress it.
+description: Discover and verify a Swift or Kotlin project with the APEX CLI, then report only what was actually established. Use when asked to verify, audit, inspect or establish a baseline for a Swift package, Xcode project, Kotlin or Gradle project, Android or Kotlin Multiplatform repository, or a repository holding several of these; when asked whether a project builds, parses or passes its tests; when a build or test result needs to be trusted rather than assumed; or when a previous claim about a project's health needs checking. Also use before and after changing a project, to establish a baseline and prove the change did not regress it, including when the question is about performance, speed, memory, a benchmark, a regression or a performance budget.
 ---
 
 # APEX verification
@@ -250,6 +250,56 @@ it has no check for that.
 
 **`outcome` and `exitCode` are different fields.** Quote the outcome.
 
+## Measuring performance
+
+Only when the question is about speed, memory or a regression. `apex benchmark`
+runs a command the project's own `.apex/benchmarks.json` names, so it executes
+project-controlled code and refuses to without a flag.
+
+```sh
+apex benchmark list                                  # what is declared; runs nothing
+apex benchmark run --allow-benchmark-execution       # measure, and save the evidence
+apex benchmark compare                               # against a baseline somebody accepted
+apex benchmark gate                                  # enforce the declared budgets
+```
+
+Ask before passing `--allow-benchmark-execution` on a project you were not told
+to benchmark, and read the definitions first: `apex benchmark list` prints the
+executable and arguments of each. APEX is not a sandbox.
+
+If there is no `.apex/benchmarks.json`, there are no benchmarks. Do not write
+one, and do not write a budget: a threshold that did not come from a
+measurement on the machine that will enforce it is a guess. Say that measuring
+would need benchmarks to be declared first.
+
+Then read the result rather than the headline:
+
+```sh
+# Outcome per benchmark, and any required metric that is missing.
+apex benchmark inspect --format json | jq '.results | map({benchmarkID, outcome, completedMeasuredIterations, failedMeasuredIterations, missingRequiredMetrics})'
+
+# Everything the run does not establish.
+apex benchmark inspect --format json | jq -r '.limitations[], (.results[].limitations[])'
+```
+
+Five traps, each of which APEX reports correctly and a summary can still get
+wrong:
+
+- **A measurement is not a limit.** The run records the load average and any
+  cgroup quota it was under and says its numbers are not an upper bound. Report
+  the conditions with the number.
+- **An absent metric is not zero.** `unsupported`, `unavailable`,
+  `not_requested`, `invalid` and `withheld` all mean no value was measured.
+- **A lower median is not an improvement** until it clears the tolerance and the
+  measured spread. `within_tolerance` and `inconclusive` are the honest answers
+  in between, and APEX uses them.
+- **Scopes are not interchangeable.** `memory.maxrss.target` is the largest
+  single process's peak in the tree, not a total, and it is not an iOS app's
+  memory, an Android app's memory or a JVM heap. CPU time is not wall clock.
+  Nothing here measures a device, a frame, a battery or a thermal state.
+- **Fewer benchmarks is lost coverage**, and `compare` exits 1 for it. That is
+  not a clean comparison.
+
 ## Reporting back
 
 State these separately, and omit none of them:
@@ -260,6 +310,9 @@ State these separately, and omit none of them:
    applicable.
 4. What the evidence explicitly does not establish — read `limitations`.
 5. The exact blocker for anything you could not verify.
+6. For a measurement: the machine and the conditions it was taken under, the
+   number of iterations, and whether anything failed. A figure without its
+   conditions is not a measurement anybody can act on.
 
 Good: "57 of 57 Swift files parsed with Swift 6.1.3, and 11 of them
 type-checked; the other 46 were skipped because they import sibling modules, and

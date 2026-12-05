@@ -10,8 +10,92 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Two rounds of work, both unreleased: the universal foundation that made APEX
-more than a Swift tool, and APEX Sentinel, the policy engine built on it.
+Three rounds of work, all unreleased: the universal foundation that made APEX
+more than a Swift tool, APEX Sentinel, the policy engine built on it, and APEX
+Velocity and Efficiency, the measurement engine beside both.
+
+### Added — APEX Velocity and Efficiency
+
+Performance measurement, resource accounting and regression prevention. A third
+kind of evidence: `apex verify` runs a project's tools, `apex audit` reads its
+files, `apex benchmark` measures a command APEX starts itself.
+
+- Two new targets. `ApexPerformance` holds the domain — metrics, statistics,
+  benchmark definitions and evidence, comparison, budgets, the evidence store,
+  external import — and executes nothing. `ApexBenchmark` is the only module
+  that spawns and reaps. The split exists so that `ApexReporting` can render
+  benchmark evidence without linking anything that can run a process
+  ([ADR 0014](Documentation/decisions/0014-performance-module-split.md)).
+- Real host-process measurement: `posix_spawn` into a fresh process group, a
+  blocking `wait4`, and `CLOCK_MONOTONIC` either side of it. Twelve metrics
+  from the kernel's own `rusage` for the process that was just reaped, rather
+  than a difference of cumulative counters, which for `ru_maxrss` would not be a
+  difference of anything.
+- Eight measurement provenance states, so `unsupported`, `unavailable`,
+  `not_requested`, `invalid` and `withheld` are each distinguishable from a
+  value. An absent metric is never stored as zero.
+- Eight measurement scopes, so a figure for one process, a process tree, a
+  tree's largest peak, a container, a host, a mobile app or a whole device
+  cannot be compared as though they were the same quantity.
+- Deterministic statistics: mean, median, extremes, Bessel-corrected sample
+  standard deviation, median absolute deviation, R-7 percentiles, coefficient of
+  variation, and a noise floor of 1.4826 × MAD. Tail percentiles from too few
+  samples carry an explicit limitation. No claim of statistical significance is
+  made anywhere.
+- `.apex/benchmarks.json`: benchmark definitions with twenty declared fields, a
+  workload-identity digest over everything that changes what runs, and suite
+  limits on iterations, timeout, total run time and captured output. No shell,
+  no absolute executable path, no path escaping the project root, no
+  credential-shaped environment variable.
+- Explicit authorization. A benchmark definition is executable intent and does
+  not authorize itself: without `--allow-benchmark-execution` every selected
+  benchmark is recorded as `not_executed` with the missing flag named, and
+  nothing runs.
+- Comparison with six outcomes — improvement, regression, within tolerance,
+  inconclusive, incomparable, missing evidence — where a difference must clear
+  both the declared tolerance and the measured spread, a zero baseline gives an
+  absolute difference and no relative one, and a benchmark the baseline measured
+  that did not run here is reported as lost coverage and gates.
+- Budgets with five outcomes and no `not_applicable`, because a budget that
+  could not be evaluated established nothing. A missing required metric is
+  **not satisfied**; an environment mismatch is not a pass.
+- An explicit baseline. `apex benchmark accept` is the only thing that writes
+  `.apex/performance/baseline.json`, and overwriting one needs `--force`.
+- `apex benchmark import`, which records another tool's measurements with
+  provenance `imported`, the tool named and an artifact digest, refuses a
+  document that names no tool, refuses non-finite numbers, bounds the document's
+  size and contents, performs no network lookup, and executes nothing it reads.
+- `apex benchmark` with seven subcommands — `list`, `run`, `inspect`, `import`,
+  `compare`, `gate`, `accept` — rendering to terminal text, Markdown and JSON.
+- Documentation/performance/: the metric catalogue, the methodology, the
+  configuration and its trust boundary, comparison and budgets, the Linux
+  measurement mechanics, build-performance boundaries, and the Apple and
+  Android integrations, which are designed and have never executed here
+  ([ADR 0015](Documentation/decisions/0015-host-process-measurement-boundary.md)).
+
+### Changed — APEX Velocity and Efficiency
+
+- `apex audit` on this repository went from about 690 ms to about 355 ms,
+  measured with the same binary on the same tree. Each rule was timed alone
+  first: the two architecture rules each cost about 300 ms of rule work above a
+  110 ms discovery floor and were each resolving every import in every declared
+  layer, so the tree was lexed twice per audit. The layer graph is now built
+  once per audit, held by a `RuleAnalysisCache` on `RuleContext`. No rule's
+  analysis changed, and a test asserts both rules report identical
+  fingerprints, messages and lines with the cache shared and with a cache per
+  rule. The derivation and the confounds are recorded in
+  [measurements.md](Documentation/performance/measurements.md).
+- A hand-written `.apex/config.json` may now name only its schema version and
+  its project. The synthesized decoder required `discovery`, `verification` and
+  `reporting` to be spelled out even though all three have defaults APEX itself
+  applies; a custom decoder supplies them. Every configuration that decoded
+  before decodes to the same value. `schemaVersion` and `project` stay
+  required: a version cannot be defaulted safely in a versioned format, and
+  APEX does not name a project for its owner.
+- The declared architecture in `.apex/config.json` grew from 8 layers and 33
+  forbidden edges to 10 and 59, covering the two new targets.
+- A count below one is rendered with two decimals, so a noise floor of 0.55
+  page faults no longer prints as "1" beside a difference of 1.
 
 ### Added — APEX Sentinel
 

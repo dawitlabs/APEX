@@ -22,14 +22,20 @@ does not, and where the boundary is.
 | The inspected project's file names and contents | untrusted |
 | The inspected project's `Package.swift`, plugins, build scripts, tests | untrusted and executable |
 | The project's `gradlew`, `gradle-wrapper.jar` and Gradle init scripts | untrusted and executable |
+| `.apex/benchmarks.json` | semi-trusted and **executable intent**: validated, path-constrained, and inert without `--allow-benchmark-execution` |
+| A benchmark's declared executable and arguments | untrusted and executable |
+| A performance report imported with `apex benchmark import` | untrusted data, bounded, never executed |
 | Test reports the build wrote (`build/test-results/**.xml`) | untrusted data, parsed with a bounded reader |
 | The installed toolchain | trusted; its output is parsed defensively |
 | The Swift container image, the host OS, CI actions | trusted, and **inputs to the supply chain** |
 | The network | used only by an authorized build that resolves dependencies |
 
-The central rule: **reading is safe, executing is not.** `apex inspect` and
-`apex doctor` never execute anything the project controls. `apex verify` does so
-only for checks that are explicitly authorized.
+The central rule: **reading is safe, executing is not.** `apex inspect`,
+`apex doctor`, `apex audit`, `apex benchmark list`, `inspect`, `import`,
+`compare` and `gate` never execute anything the project controls. `apex verify`
+and `apex benchmark run` do so only when explicitly authorized, with separate
+flags: `--allow-manifest`, `--allow-build`, `--allow-test` and
+`--allow-benchmark-execution` are four decisions, not one.
 
 ## Threats and what APEX does
 
@@ -283,6 +289,73 @@ see: coverage that quietly shrinks. A check that passed yesterday and does not
 run today is reported as a regression, and a smaller failure count is never
 called an improvement when the checks that found those failures stopped
 running.
+
+### A malicious or hostile benchmark definition
+
+`.apex/benchmarks.json` names commands, in a file a pull request can edit. The
+threats and what APEX does about each:
+
+| Threat | What APEX does |
+| --- | --- |
+| A definition runs something destructive | It is inert until the owner passes `--allow-benchmark-execution`; without it every selected benchmark is recorded as `not_executed`. A mutation check (`unauthorized-execution`) breaks this guard and proves a test goes red. |
+| A definition runs a binary from outside the project | An absolute executable path is refused; a relative path that resolves outside the project root is refused; a bare name is resolved on `PATH`, which is the same trust the owner's own shell has. |
+| A definition smuggles a shell pipeline | There is no shell. The executable and its argument vector go to `posix_spawn`. A definition cannot express a redirection, a pipe or a second command. |
+| A definition harvests the environment | `inherit_minimal` is the default: `PATH`, `HOME`, `LANG`, `TERM`. `explicit` passes only what the definition lists. `inherit_all` exists, is opt-in, and attaches a limitation saying the measurement is not reproducible from its definition alone. |
+| A definition declares a credential as an environment variable | A credential-shaped name is refused at validation. A credential-shaped **argument** is redacted in the recorded command; the process still receives it, and the report does not. |
+| Resource exhaustion by iteration count or run time | `limits` caps warmup and measured iterations, per-iteration timeout and total run time. A command-line override is capped by the same limits rather than permitted to exceed them. |
+| Output flooding | Captured stdout and stderr per iteration are capped by `maximumCapturedBytesPerIteration`; output beyond it is truncated and the truncation is recorded. Only byte counts reach the report. |
+| A process that will not exit | Each iteration is spawned into its own process group and a watchdog signals the group at the timeout. This does **not** guarantee every descendant has exited: a process that leaves its group or ignores the signal is outside APEX's reach, and the iteration says the measurement may be incomplete. |
+| Escaping the scratch directory | Scratch lives under `.apex/performance/scratch/<run id>/`, is created by APEX, and is removed as the run proceeds unless the definition keeps it. APEX does not write anywhere else for a benchmark. |
+
+**APEX is not a sandbox for a benchmark either.** An authorized benchmark runs
+with the invoking user's privileges. Read the definition before authorizing it,
+exactly as you would read a build script.
+
+### A hostile imported performance report
+
+`apex benchmark import` reads a JSON document another tool produced, which may
+have come from anywhere.
+
+- Bounded before it is decoded: a maximum file size, a maximum number of
+  results and a maximum number of observations, each refused with a reason
+  rather than part-decoded.
+- Non-finite numbers are refused. Values are not altered: an import that
+  succeeds carries the numbers the document stated.
+- Provenance is rewritten to `imported` and the source to `imported_external`
+  whatever the document claims, and a document that names no producing tool is
+  refused. An artifact digest is recorded.
+- **Nothing in an imported document is executed.** A command string inside it is
+  data. No network lookup happens during an import, for a schema, a tool
+  identity or anything else.
+- Paths inside an imported document go through the same redactor as everything
+  else, so `<project>` and `<home>` rewriting applies.
+
+### Performance evidence as an attack surface on the gate
+
+A performance gate is only as good as what it refuses to call a pass.
+
+- A missing required metric is **not satisfied**, never a zero. A mutation check
+  (`missing-metric-read-as-zero`) proves it.
+- A violated budget cannot be reported as satisfied
+  (`violated-budget-reported-as-passing`).
+- Warmups cannot reach a statistic (`warmup-counted-as-measurement`) and failed
+  iterations cannot be dropped (`failed-iterations-dropped`).
+- Two measurements in different units, by different methods or at different
+  scopes are not compared (`incompatible-units-compared`,
+  `changed-scope-treated-as-equivalent`).
+- A benchmark the baseline measured that did not run here is lost coverage and
+  gates (`lost-coverage-called-improvement`).
+- `.apex/performance/baseline.json` is written only by `apex benchmark accept`,
+  and overwriting one needs `--force`. A baseline that moves on its own is a
+  gate that cannot fail.
+
+### Traces and profiling output
+
+APEX produces none, imports only JSON in its own exchange format, and **never
+uploads anything**. An Instruments trace, a Perfetto trace or an `.xcresult`
+bundle can contain file paths, user data and application state; keeping one,
+and deciding where it goes, is the owner's decision and not something a
+measurement tool should do for them.
 
 ## What is not a boundary
 

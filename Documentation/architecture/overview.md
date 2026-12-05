@@ -5,12 +5,17 @@
 Dependencies run one way, with no cycles. A module exists only where it has an
 implemented responsibility.
 
+Ten targets, in ten declared layers. The graph below is not a description: it is
+declared in `.apex/config.json` as 10 layers and 59 forbidden edges, and
+`arch.forbidden-import` and `arch.layer-cycle` are mandatory rules, so
+`apex audit` on this repository fails on a crossing.
+
 ```
-                 ┌──▶ ApexSwift  ──┐
-ApexCLI  ────────┤                 ├──▶ ApexVerification ──▶ ApexDiscovery ──▶ ApexCore
-   │             └──▶ ApexKotlin ──┘                                 │             ▲
-   │                                                                 │             │
-   └──▶ ApexReporting ────────────────────────────────────────────────┴─────────────┘
+ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
+                   ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
+                   │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
+                   │                  ▲                                            │
+                   └────── ApexReporting ◀──────────────────────────────────────────┘
 ```
 
 | Module | Responsibility | Knows nothing about |
@@ -20,7 +25,10 @@ ApexCLI  ────────┤                 ├──▶ ApexVerificati
 | `ApexVerification` | Capability probing, the adapter contract and registry, the check context, structured test-report reading | Any particular language |
 | `ApexSwift` | The Swift adapter: six checks | Kotlin, reporting, the CLI |
 | `ApexKotlin` | The Kotlin adapter: four checks | Swift, reporting, the CLI |
-| `ApexReporting` | Persisting run records, rendering them, comparing two of them | How checks work, and **how to run a process** |
+| `ApexSentinel` | The rule engine, the policy, the bounded file reader, the lexer, thirteen rules | Running anything, and any particular adapter |
+| `ApexPerformance` | Metrics, statistics, benchmark definitions and evidence, comparison, budgets, the evidence store, external import | **How to run a process** |
+| `ApexBenchmark` | `posix_spawn` plus a blocking `wait4`, the host environment readers, the benchmark runner | Reporting, and any particular language |
+| `ApexReporting` | Persisting run records, rendering them, comparing two of them, rendering findings and benchmark evidence | How checks work, and **how to run a process** |
 | `ApexCLI` | Argument parsing, help, terminal styling, command dispatch, composing the adapter registry | Any business logic |
 
 The two adapters are siblings: neither can see the other, and neither is
@@ -28,12 +36,25 @@ reachable from reporting. Adding an ecosystem is a new target plus one line in
 `Sources/ApexCLI/Adapters.swift`. There is no plugin loader and no runtime
 registration ([ADR 0008](../decisions/0008-static-adapter-registry.md)).
 
-Three rules keep this honest:
+Four rules keep this honest:
 
-- **Reporting cannot execute anything.** `ApexReporting` depends on `ApexCore`
-  and `ApexDiscovery` only, so the module that renders evidence does not link
-  the one that spawns processes. That used to be a convention; the module graph
-  now enforces it. `EnvironmentReport` lives in `ApexCore` to make it possible.
+- **Reporting cannot execute anything.** `ApexReporting` depends on `ApexCore`,
+  `ApexDiscovery`, `ApexSentinel` and `ApexPerformance`, and on none of
+  `ApexVerification`, `ApexBenchmark`, `ApexSwift` or `ApexKotlin`: the module
+  that renders evidence does not link any module that spawns a process. That
+  used to be a convention; the module graph now enforces it.
+  `EnvironmentReport` lives in `ApexCore` to make it possible, and the
+  performance layer was deliberately split in two so that adding benchmark
+  rendering did not give this away
+  ([ADR 0014](../decisions/0014-performance-module-split.md)).
+
+- **Neither policy nor performance evidence can run a process.**
+  `ApexSentinel` and `ApexPerformance` are both below the modules that execute:
+  a rule's `RuleContext` has no process runner, and a benchmark definition can
+  be loaded, validated, compared and budgeted without linking the spawner. Both
+  are architectural restrictions backed by the declared layer graph and a test,
+  not compiler-enforced impossibilities
+  ([ADR 0012](../decisions/0012-sentinel-rule-engine.md)).
 
 - **Argument handling never reaches business logic.** `ApexCLI` parses and
   validates, then calls into typed APIs. `Commands` works on validated values.

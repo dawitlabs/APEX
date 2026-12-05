@@ -13,7 +13,7 @@ input.
 
 | Not done | How that is enforced |
 | --- | --- |
-| Execute project code | A rule receives a `RuleContext` with no process runner and no way to obtain one. `ApexSentinel` does not depend on `ApexVerification`, and a test asserts no Sentinel source names a process type. |
+| Execute project code | A rule receives a `RuleContext` with no process runner and no execution authorization, so it has nothing to call. This is an architectural restriction, not an impossibility: Foundation is importable and `ApexCore` holds the runner, so the enforcement is `ApexSentinel` not depending on `ApexVerification` plus a test asserting no Sentinel source names a process type ([ADR 0012](../decisions/0012-sentinel-rule-engine.md)). |
 | Open a network connection | No rule has a client, and the toolchain container runs with `--network=none`. There is no telemetry, no update check and no advisory lookup. |
 | Install anything | Nothing is fetched, so nothing is installed. |
 | Modify the project | Rules read. The only writes are the files you ask for: `--output`, `.apex/sentinel-baseline.json` from `baseline create`, and evidence from `verify`. |

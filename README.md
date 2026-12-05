@@ -227,6 +227,7 @@ than guessing which application you meant.
 | `apex audit` | Evaluates policy rules and reports findings | No |
 | `apex rules` | Lists the rules, or explains one in full | No |
 | `apex baseline` | Accepts the findings a project has today, or inspects what was accepted | No |
+| `apex benchmark` | Declares, measures, compares and budgets performance | Only with `--allow-benchmark-execution` |
 
 Exit codes, the same everywhere:
 
@@ -340,6 +341,48 @@ baseline changes the gate, never the report.
 
 See [Documentation/sentinel/](Documentation/sentinel/README.md) for the rule
 catalogue, the adoption guide and the threat model.
+
+## Performance
+
+A third kind of evidence. `apex verify` runs a project's tools, `apex audit`
+reads its files, and `apex benchmark` measures a command APEX starts itself.
+
+```sh
+apex benchmark list                                   # what is declared; executes nothing
+apex benchmark run --allow-benchmark-execution        # measure, and save the evidence
+apex benchmark compare                                # against the baseline you accepted
+apex benchmark gate                                   # enforce the declared budgets
+```
+
+Measurement comes from `posix_spawn` plus a blocking `wait4`, so each iteration's
+CPU time, peak resident set size, page faults, context switches and block I/O
+are the kernel's numbers for that process, not a sampled guess and not a
+difference of cumulative counters.
+
+Three properties matter more than the measurements:
+
+- **A benchmark definition does not authorize itself.** Without
+  `--allow-benchmark-execution`, every selected benchmark is recorded as
+  `not_executed` with the missing flag named. Nothing runs.
+- **An absent metric is never a zero.** Eight provenance states exist so that
+  `unsupported`, `unavailable`, `not_requested`, `invalid` and `withheld` are
+  distinguishable from a measured value, and a budget with a missing required
+  metric is **not satisfied**.
+- **A lower median is not automatically an improvement.** A difference must
+  clear both the declared tolerance and the measured spread; a run that measured
+  fewer benchmarks than the baseline reports lost coverage and exits non-zero.
+
+APEX ships **no budgets for your project**, and never writes one. A threshold
+that did not come from a measurement on the machine that will enforce it is a
+guess. This repository's own sixteen budgets were derived from two measured
+runs, and the derivation is written down in
+[measurements.md](Documentation/performance/measurements.md#how-the-budgets-were-derived).
+
+Nothing in APEX measures an iOS, macOS or Android application, a device, a
+frame, a battery or a thermal state. Those integrations are designed and written
+down in [apple.md](Documentation/performance/apple.md) and
+[android.md](Documentation/performance/android.md), and none of them has
+executed here.
 
 ## Example output
 
@@ -507,13 +550,13 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 88 sources)
+    swiftpm:.                          swift_package (swift, 104 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 73
-  test sources:       34  (files, not tests)
+  production sources: 87
+  test sources:       36  (files, not tests)
   unclassified:       4
   manifests:          22
 
@@ -542,15 +585,15 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 84 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 84 discovered, 84 attempted, 84 passed, 0 failed, 0 skipped
+      All 100 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 100 discovered, 100 attempted, 100 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 84 discovered Swift files were type-checked; 71 were skipped with a reason recorded.
-      files: 84 discovered, 13 attempted, 13 passed, 0 failed, 71 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 100 discovered Swift files were type-checked; 87 were skipped with a reason recorded.
+      files: 100 discovered, 13 attempted, 13 passed, 0 failed, 87 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
-      Manifest declares 8 targets (ApexCLI, ApexCore, ApexDiscovery, ApexKotlin, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+      Manifest declares 10 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDiscovery, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
 
   NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
@@ -558,7 +601,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             23 test source files discovered (files, not tests)
+             25 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -580,7 +623,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-31 recorded limitations are hidden; run with --verbose or read the JSON report.
+33 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0
@@ -915,7 +958,8 @@ it to a public issue.
 | [Sentinel](Documentation/sentinel/README.md) | The thirteen policy rules, the eight outcomes, severity versus evidence quality, and what an audit does not establish |
 | [Sentinel adoption](Documentation/sentinel/adoption.md) | Baselines, suppressions and gating a policy in CI without hiding anything |
 | [Sentinel threat model](Documentation/sentinel/threat-model.md) | What APEX does with your files, how secrets are kept out of every output, and where the enforcement lives |
-| [Decisions](Documentation/decisions/) | Thirteen ADRs, including why there are no dependencies, no score and no plugin system |
+| [Velocity and Efficiency](Documentation/performance/README.md) | Benchmarking: the metric catalogue, the statistics, comparison and budgets, what was measured, and the Apple and Android boundaries |
+| [Decisions](Documentation/decisions/) | Fifteen ADRs, including why there are no dependencies, no score and no plugin system |
 | [Building](Documentation/development/building.md) | Native and container workflows, the test suite, negative controls, the mutation table |
 | [AGENTS.md](AGENTS.md) | Engineering contract for AI coding agents |
 

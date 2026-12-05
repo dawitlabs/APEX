@@ -12,11 +12,15 @@ import Testing
 struct ExampleTests {
     static let directory = Repository.root.appendingPathComponent("Examples", isDirectory: true)
 
-    /// Every file the generator writes. `README.md` is prose and is not one.
+    /// Every file the generator writes, which is every entry of `GENERATED` in
+    /// `scripts/generate-examples.sh`. `README.md` is prose and is not one.
+    /// A capture missing from this list is a capture nothing here checks.
     static let generated = [
+        "audit-baseline.txt", "audit-boundary.txt", "audit-sarif.json", "rules.txt",
         "doctor-linux.txt", "inspect-apex.txt", "inspect-mixed-repository.txt",
         "verify-apex.txt", "verify-kotlin-project.txt", "zero-test-detection.txt",
         "report-sample.md", "report-sample.json", "diff-coverage-loss.txt", "help.txt",
+        "benchmarks.txt", "benchmark-metrics.txt",
     ]
 
     /// Each pattern is a value that differs between two identical runs. A match

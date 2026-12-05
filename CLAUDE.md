@@ -46,28 +46,36 @@ That is expected. See
 
 ## The targets
 
-Eight. Two splits matter, and neither is an adapter: `ApexReporting` does not
-depend on `ApexVerification`, so the module that renders evidence cannot run a
-process; and `ApexSentinel` does not either, so the engine that evaluates
-policy rules cannot run one. A rule's `RuleContext` carries no process runner
-at all.
+Ten. Three splits matter, and none is an adapter: `ApexReporting` does not
+depend on `ApexVerification` or `ApexBenchmark`, so the module that renders
+evidence cannot run a process; `ApexSentinel` does not either, so the engine
+that evaluates policy rules cannot run one; and `ApexPerformance` does not, so
+a benchmark can be loaded, validated, compared and budgeted by code that cannot
+spawn anything. `ApexBenchmark` is the only module that spawns and reaps.
+
+A rule's `RuleContext` carries no process runner at all. That is an
+architectural restriction, not an impossibility: Foundation is importable and
+`ApexCore` holds `SystemProcessRunner`, so the enforcement is the layer graph
+plus a test asserting no Sentinel source names a process type
+([ADR 0012](Documentation/decisions/0012-sentinel-rule-engine.md)). Say it that
+way round.
 
 ```
 ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
-                   ▲      ◀── ApexSentinel ◀─────┼── ApexSwift, ApexKotlin ◀── ApexCLI
-                   └────────── ApexReporting ◀───┘                                 │
-                                    ▲                                              │
-                                    └──────────────────────────────────────────────┘
+                   ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
+                   │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
+                   │                  ▲                                            │
+                   └────── ApexReporting ◀──────────────────────────────────────────┘
 ```
 
 This graph is enforced, not described: `.apex/config.json` declares it as
-eight layers and 33 forbidden edges, `arch.forbidden-import` and
+ten layers and 59 forbidden edges, `arch.forbidden-import` and
 `arch.layer-cycle` are mandatory, and `apex audit` fails the gate on a
 crossing. Run it before claiming a dependency change is clean.
 
 A check belongs in `ApexSwift` or `ApexKotlin`. So does an ecosystem-specific
-rule. Nothing in `ApexCore`, `ApexVerification` or `ApexSentinel` may learn
-about a specific language, and a new ecosystem is a new target plus one line in
+rule. Nothing in `ApexCore`, `ApexVerification`, `ApexSentinel`,
+`ApexPerformance` or `ApexBenchmark` may learn about a specific language, and a new ecosystem is a new target plus one line in
 `Sources/ApexCLI/Adapters.swift` — which composes both the adapters and the
 rule registry. Do not walk the filesystem inside a check or a rule: discovery
 runs once, and a second walk is how a source file gets counted twice. A rule
@@ -76,13 +84,17 @@ bounded and refuses anything outside the project root.
 
 ## Before you say it works
 
-- `swift build` clean, `swift test` green, with the executed count quoted. The
-  normal state here is **399 tests passed**, plus the four Kotlin toolchain
-  tests that `.enabled(if:)` excludes on a host without `kotlinc`.
-- For a change to Sentinel, `./scripts/mutation-tests.sh` as well. It breaks
-  each of six guards and fails if the suite does not go red. It is also the
-  thing that caught my own harness reporting "caught" while every filter
-  selected nothing, so read its output rather than its exit code alone.
+- `swift build` clean, `swift test` green, with the executed count quoted. Be
+  precise about which count: Swift Testing's summary counts **registered**
+  tests, so `N tests passed` with four Kotlin toolchain tests excluded by
+  `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
+- For a change to Sentinel or to the performance engine,
+  `./scripts/mutation-tests.sh` as well. It breaks each of fourteen guards —
+  six in Sentinel, eight in Velocity and Efficiency — and fails if the suite
+  does not go red. It is also the thing that caught my own harness reporting
+  "caught" while every filter selected nothing, and in Round 04 it refused a
+  performance mutation that did not compile, so read its output rather than its
+  exit code alone.
 - The specific behaviour exercised through the real CLI, not only through a
   unit test. `./scripts/generate-examples.sh` is the fastest way to see the CLI
   surface for real, and it is what caught the status-line, classification and
@@ -118,6 +130,17 @@ already records which attractive rules were deferred and why — force unwrappin
 sensitive logging (needs taint analysis). Do not add a rule that reports a
 `potentialRisk` a reader cannot act on, and never weaken a rule to make this
 repository's own audit green.
+
+For Velocity and Efficiency: a number APEX did not measure is not reported as
+one, and a host measurement is never described as a device, app, frame, battery
+or thermal measurement
+([ADR 0015](Documentation/decisions/0015-host-process-measurement-boundary.md)).
+APEX ships no budgets for anybody's project; this repository's own sixteen were
+derived from two measured runs, and the derivation and its confounds are in
+[Documentation/performance/measurements.md](Documentation/performance/measurements.md).
+Do not quote the −45.9% that `apex benchmark compare` printed for the audit
+benchmark as the effect of the change: about half of it was the machine being
+faster that afternoon, which that file explains and quantifies.
 
 Three things are specifically not wanted next: a Rust, Go or TypeScript adapter
 (two implementations are not enough experience to generalise the contract), an

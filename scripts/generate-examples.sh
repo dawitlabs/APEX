@@ -264,12 +264,28 @@ capture help.txt "${APEX}" --help verify
 capture help.txt "${APEX}" --help diff
 capture help.txt "${APEX}" --help audit
 capture help.txt "${APEX}" --help baseline
+capture help.txt "${APEX}" --help benchmark
+
+# Benchmarks: the declaration and the metric catalogue, both of which execute
+# nothing and depend only on this binary and .apex/benchmarks.json.
+#
+# A measured run is deliberately NOT captured here. Every number in one is
+# volatile by construction, and normalizing timings, memory figures, run ids and
+# the load average away would leave a file that looks like evidence and is not.
+# Real measurements live in Documentation/performance/measurements.md, with the
+# conditions they were taken under.
+heading benchmarks.txt "Every benchmark this repository declares, from .apex/benchmarks.json. Executes nothing: it prints what would run, its workload digest and what you must set up first."
+capture benchmarks.txt "${APEX}" benchmark list .
+
+heading benchmark-metrics.txt "The metric catalogue, generated from the binary. Each metric states its unit, its measurement method, the scope it applies to, where it is supported and what it does not establish."
+capture benchmark-metrics.txt "${APEX}" benchmark list . --metrics
 
 GENERATED=(
     audit-baseline.txt audit-boundary.txt audit-sarif.json rules.txt
     doctor-linux.txt inspect-apex.txt inspect-mixed-repository.txt
     verify-apex.txt verify-kotlin-project.txt zero-test-detection.txt
     report-sample.md report-sample.json diff-coverage-loss.txt help.txt
+    benchmarks.txt benchmark-metrics.txt
 )
 for file in "${GENERATED[@]}"; do normalize "${file}"; done
 

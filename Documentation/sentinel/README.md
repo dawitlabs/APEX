@@ -50,12 +50,20 @@ candidates were dropped rather than shipped weak (see
 
 ## It runs nothing
 
-Sentinel evaluates rules against an inventory and a bounded file reader. A rule
-is handed no process runner, no network client and no way to obtain one: the
-`RuleContext` it receives has no such field, so "Sentinel executes no project
-code" is a property of the type it is given rather than a promise in a
-document. `ApexSentinel` does not depend on `ApexVerification`, and a test
-asserts that no Sentinel source names a process type.
+Sentinel evaluates rules against an inventory and a bounded file reader. The
+`RuleContext` a rule receives has no process runner, no network client and no
+execution authorization, so a rule has nothing to call and no APEX machinery to
+reach for.
+
+That is an architectural restriction, not a proof. A rule is Swift code in a
+target that depends on `ApexCore`, which holds `SystemProcessRunner`, and
+Foundation is importable from anywhere: a rule that *wanted* to spawn a process
+could write the code. What stops it is `ApexSentinel` not depending on
+`ApexVerification`, plus a test asserting that no file under
+`Sources/ApexSentinel` names `SystemProcessRunner`, `ProcessInvocation` or
+`Foundation.Process`, so adding one is a failing test rather than something a
+reviewer has to notice. [ADR 0012](../decisions/0012-sentinel-rule-engine.md)
+records this as weaker than a compiler-enforced boundary, which is what it is.
 
 The honest caveat, recorded in [ADR 0012](../decisions/0012-sentinel-rule-engine.md):
 `SystemProcessRunner` lives in `ApexCore`, which every target depends on, so

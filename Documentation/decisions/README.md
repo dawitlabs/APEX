@@ -16,6 +16,10 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0009](0009-additive-schema-versioning.md) | Schema 2 is additive, and schema 1 keeps being read | Accepted |
 | [0010](0010-kotlin-toolchain-strategy.md) | How Kotlin verification gets a toolchain, and what is blocked without one | Accepted |
 | [0011](0011-distribution-without-a-swift-toolchain.md) | The Static Linux SDK is how a Kotlin developer gets APEX | Accepted |
+| [0012](0012-sentinel-rule-engine.md) | A rule engine beside verification, with its own outcome vocabulary | Accepted |
+| [0013](0013-lexical-source-analysis-boundary.md) | What a bounded lexer may claim, and the rules deferred until it cannot | Accepted |
+| [0014](0014-performance-module-split.md) | Two performance targets, so the reporting layer still cannot run a process | Accepted |
+| [0015](0015-host-process-measurement-boundary.md) | What APEX measures, and what it refuses to pretend to measure | Accepted |
 
 ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
 when a second ecosystem actually arrived: it extends 0004 rather than reversing

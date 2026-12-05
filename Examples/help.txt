@@ -26,6 +26,7 @@ COMMANDS
   audit     Evaluate policy rules and report findings, executing nothing
   rules     List the Sentinel rules, or explain one in full
   baseline  Accept the findings a project has today, or inspect what was accepted
+  benchmark Measure a declared workload, compare runs and enforce performance budgets
 
 GLOBAL OPTIONS
   --json              Machine-readable output, free of terminal escape codes
@@ -244,6 +245,85 @@ EXAMPLES
   apex baseline create --note "adopted policy on 2026-12-05"
   apex baseline inspect --verbose
   apex baseline create --force
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help benchmark
+apex benchmark list [path] [options]
+apex benchmark run [path] [options]
+apex benchmark inspect [path] [options]
+apex benchmark import [path] --file <document> [options]
+apex benchmark compare [path] [options]
+apex benchmark gate [path] [options]
+apex benchmark accept [path] [options]
+
+Measures workloads this project declares in .apex/benchmarks.json, on this
+host. A benchmark spawns a process and reaps it directly, so the CPU time
+and peak resident set size recorded are the ones the kernel accounted to
+that process and the descendants it waited for.
+
+Running a benchmark executes a command the project chose, so it needs
+--allow-benchmark-execution. A definition in a repository is executable
+intent; its presence is not consent to run it. Without the flag every
+benchmark is recorded as not executed, with the flag named.
+
+What is measured, and what is not:
+  - Wall-clock time comes from CLOCK_MONOTONIC around the spawn and the reap.
+  - CPU time, peak resident set size, page faults, context switches and
+    block I/O come from the rusage wait4 filled in.
+  - An unavailable metric has no value. It is never recorded as zero.
+  - No Apple or Android device measurement happens here, at all. Those need
+    the device, and APEX does not pretend otherwise.
+
+Warmup and measured iterations are distinct, warmups are excluded from every
+statistic, and failed iterations stay in the evidence rather than being
+dropped. Benchmarks run one at a time: two workloads measured at once
+measure each other.
+
+'compare' classifies a difference only when it clears both the tolerance and
+the measured spread, so a lower median is not automatically an improvement.
+A benchmark the baseline measured and this run did not is lost coverage and
+fails, for the same reason 'apex diff' fails on a check that stopped running.
+
+'gate' evaluates the budgets the suite declares. A budget whose metric,
+benchmark or baseline is missing is not satisfied: treating a missing sample
+as a pass is how a performance gate stops being one.
+
+SUBCOMMANDS
+  list                Show the declared benchmarks and budgets; runs nothing
+  run                 Measure the selected benchmarks
+  inspect             Render a stored benchmark record
+  import              Read measurements another tool produced
+  compare             Compare a run against a baseline
+  gate                Enforce the declared performance budgets
+  accept              Accept a run as the performance baseline
+
+OPTIONS
+  --allow-benchmark-execution   Authorize running the declared commands
+  --benchmark <id,...>          Which benchmarks to run or gate; default all
+  --warmup <n>                  Override the warmup iteration count
+  --iterations <n>              Override the measured iteration count
+  --timeout <seconds>           Override the per-iteration timeout
+  --metrics                     On list, print the metric catalogue instead
+  --no-save                     Do not write the run under .apex/performance
+  --run <path>                  Record to inspect or accept; default latest
+  --baseline <path>             Baseline record; default the accepted one
+  --current <path>              Current record; default latest
+  --file <path>                 Document to import
+  --tool <name>                 The external tool that produced an import
+  --statistic <name>            Statistic to compare on; default median
+  --tolerance <fraction>        Tolerance as a fraction; default 0.10
+  --force                       On accept, replace or accept a partial run
+  --format <terminal|json|markdown>
+  --output <path>               Write the report to a file
+
+EXAMPLES
+  apex benchmark list --metrics
+  apex benchmark run --benchmark cli.startup --allow-benchmark-execution
+  apex benchmark accept
+  apex benchmark compare --baseline .apex/performance/baseline.json
+  apex benchmark gate --format json
+  apex benchmark import --file macrobenchmark.json --tool "Jetpack Macrobenchmark"
 
 $ echo $?
 0

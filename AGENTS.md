@@ -176,13 +176,63 @@ Before telling anyone what a rule can see, run `apex rules explain <id>`. Its
 "What a finding does NOT establish" section is the rule's own account of its
 limits, and it is more reliable than reading the rule's source and inferring.
 
+## Using APEX's measurements
+
+`apex benchmark` measures a command APEX starts itself. It runs nothing without
+`--allow-benchmark-execution`, and a benchmark definition does not authorize
+itself.
+
+```sh
+# What is declared, and what each benchmark needs before it can run.
+apex benchmark list
+
+# Measure. Without the flag this records not_executed and runs nothing.
+apex benchmark run --allow-benchmark-execution
+
+# Which benchmarks measured what, and which required metrics are missing?
+apex benchmark inspect --format json | jq '.results | map({benchmarkID, outcome, missingRequiredMetrics})'
+
+# Everything the run does not establish. Read this before quoting a number.
+apex benchmark inspect --format json | jq -r '.limitations[], (.results[].limitations[])'
+
+# Against a baseline somebody accepted on purpose.
+apex benchmark compare
+```
+
+Five things to get right when reporting a measurement:
+
+1. **A measurement is not a limit.** Every number is what happened on one
+   machine under whatever else it was doing. The run records the load average
+   and any cgroup quota, and says its numbers are not an upper bound. Do not
+   turn one into a capability claim.
+2. **An absent metric is not zero.** `unsupported`, `unavailable`,
+   `not_requested`, `invalid` and `withheld` all mean no value. Quote the
+   provenance. A missing required metric makes a budget **not satisfied**, not
+   passing.
+3. **A lower median is not an improvement** until it clears both the tolerance
+   and the measured spread. `inconclusive` and `within_tolerance` are real
+   answers; neither is "faster".
+4. **Check the scope before comparing anything.** `memory.maxrss.target` is the
+   largest single process's peak, not a tree total, and it is not Apple's
+   physical footprint, a JVM heap or an Android app's memory. CPU time is not
+   wall clock. Nothing in APEX measures energy, thermal state or a device.
+5. **Fewer benchmarks is lost coverage.** `apex benchmark compare` exits 1 when
+   a benchmark the baseline measured did not run. Do not summarise that as a
+   clean comparison.
+
+Before quoting a figure for this repository, read
+[Documentation/performance/measurements.md](Documentation/performance/measurements.md):
+it records the conditions, the two-run variation of about 25% on the
+maintainer's machine, and the confounds in the one optimization that was made.
+
 ## Authorization
 
-Evaluating a manifest, building, or running tests executes code the project
-controls. APEX refuses all three by default.
+Evaluating a manifest, building, running tests, or running a benchmark executes
+code the project controls. APEX refuses all four by default.
 
-- Pass `--allow-manifest`, `--allow-build`, `--allow-test` only for a project
-  the user trusts, or has told you to verify.
+- Pass `--allow-manifest`, `--allow-build`, `--allow-test`,
+  `--allow-benchmark-execution` only for a project the user trusts, or has told
+  you to verify. They are four separate decisions.
 - For an unfamiliar or third-party project, ask first, and prefer a container.
 - The subprocess runner is **not a sandbox**. Authorized project code runs with
   the user's full privileges.
@@ -204,6 +254,14 @@ project chose.
 - `--offline` is not an operating-system network sandbox, and `--no-daemon` does
   not guarantee that every descendant process has exited. Do not write either
   claim down.
+
+**A benchmark definition is executable intent.** `.apex/benchmarks.json` names
+commands, and a pull request can add one. Read a definition before authorizing
+it. APEX gives it no shell, refuses an absolute executable path or one that
+escapes the project root, and bounds iterations, timeout, total run time and
+captured output — and none of that makes it a sandbox: an authorized benchmark
+runs with the user's full privileges. Do not benchmark an unfamiliar project
+outside a container.
 
 ## Privacy and secrets
 
@@ -233,14 +291,18 @@ project chose.
 - Never assert a coverage percentage. Never invent a test count.
 - A fast green run on a capability-dependent suite is suspicious: those suites
   are `.enabled(if:)` and skip rather than pass. Confirm the suite executed.
-  `272 tests passed` with `4 skipped` is this repository's normal state on a
-  host with no Kotlin toolchain, and those four are exactly the tests that would
-  prove Kotlin execution works.
+  Read the executed count, and know which one it is: Swift Testing's summary
+  line counts **registered** tests, so a run reporting `N tests passed` with
+  skips means N registered and N minus the skips executed. On this host the four
+  `.enabled(if: kotlinToolchainAvailable)` tests skip, and they are exactly the
+  ones that would prove Kotlin execution works.
 - A gate you have never seen fail is not a gate. Break what it watches, watch it
   go red, then restore the file **from a copy you made**, never with
-  `git checkout -- <path>`, which throws away uncommitted work. The five
-  mutations already done are tabulated in
-  [building.md](Documentation/development/building.md#the-five-mutations-and-what-caught-each).
+  `git checkout -- <path>`, which throws away uncommitted work.
+  `./scripts/mutation-tests.sh` does this for fourteen bypasses, six in
+  Sentinel and eight in the performance engine, and it refuses to count a
+  mutation that did not compile or a filter that selected no test: a zero-test
+  mutation run is an invalid control, not a pass.
 
 ## Adding a check, or an ecosystem
 
@@ -294,6 +356,14 @@ source file gets counted twice.
   this repository.
 - Do not add a Rust, Go or TypeScript adapter. Two implementations are not
   enough experience to generalise the contract.
+- Do not report a performance number APEX did not measure, and do not describe a
+  host measurement as a device, app, frame, battery or thermal measurement. The
+  boundary is [ADR 0015](Documentation/decisions/0015-host-process-measurement-boundary.md).
+- Do not write a budget into a project's configuration from a guess. Measure
+  first on the machine that will enforce it, then declare the threshold.
+- Do not make a benchmark look better by narrowing what it measures, disabling a
+  rule or dropping an iteration. A faster run that covered less is not a faster
+  run.
 - Do not install a toolchain, pull an image, or make a network call to work
   around a missing capability. Report the blocker instead; that is the whole
   point of the `unsupported` outcome.

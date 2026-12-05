@@ -1,0 +1,76 @@
+# The metric catalogue, generated from the binary. Each metric states its unit, its measurement method, the scope it applies to, where it is supported and what it does not establish.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex benchmark list . --metrics
+Metric catalogue (12)
+  time.elapsed.wall
+    Elapsed wall-clock time
+    unit seconds · method monotonic_clock · scope target_process · lower_is_better
+    supported on: every environment APEX runs in
+    - Wall-clock time is not CPU time: it includes every wait for I/O, for the scheduler and for other work on this machine.
+    - It is measured from immediately before the spawn to immediately after the reap, so it includes process creation and exit.
+  cpu.user.target
+    User CPU time
+    unit seconds · method wait4_rusage · scope target_process_tree · lower_is_better
+    supported on: Linux
+    - This is ru_utime from the rusage wait4 filled in, which covers the spawned process and the descendants it itself waited for.
+    - A descendant the spawned process did not reap is not counted here.
+  cpu.system.target
+    System CPU time
+    unit seconds · method wait4_rusage · scope target_process_tree · lower_is_better
+    supported on: Linux
+    - This is ru_stime from the rusage wait4 filled in, with the same tree boundary as cpu.user.target.
+  cpu.total.target
+    Total CPU time
+    unit seconds · method wait4_rusage · scope target_process_tree · lower_is_better
+    supported on: Linux
+    - Derived as ru_utime + ru_stime. It is not wall-clock time, and on more than one core it can exceed it.
+  memory.maxrss.target
+    Maximum resident set size
+    unit bytes · method wait4_rusage · scope target_process_tree_peak · lower_is_better
+    supported on: Linux
+    - ru_maxrss is a high-water mark, not an average, and on Linux it is reported in kilobytes; APEX multiplies by 1024 and records that conversion here.
+    - Across a process tree it is the largest single process's peak, not the sum of the tree's peaks, so it is not a total memory figure.
+    - Resident set size counts pages in physical memory. It is not Apple's physical footprint, not a JVM heap size and not an Android application's memory.
+  faults.minor.target
+    Minor page faults
+    unit count · method wait4_rusage · scope target_process_tree · neither
+    supported on: Linux
+    - ru_minflt counts faults served without disk I/O; a change is a signal to investigate, not a defect.
+  faults.major.target
+    Major page faults
+    unit count · method wait4_rusage · scope target_process_tree · lower_is_better
+    supported on: Linux
+    - ru_majflt counts faults that required I/O. It depends heavily on what the page cache already held.
+  ctxsw.voluntary.target
+    Voluntary context switches
+    unit count · method wait4_rusage · scope target_process_tree · neither
+    supported on: Linux
+    - ru_nvcsw counts yields, usually waiting for I/O or a lock. Interpreting it needs the workload's own structure.
+  ctxsw.involuntary.target
+    Involuntary context switches
+    unit count · method wait4_rusage · scope target_process_tree · neither
+    supported on: Linux
+    - ru_nivcsw rises with competition for the CPU, so it reflects the state of the machine as much as the workload.
+  io.block.read.target
+    Block input operations
+    unit blocks_512 · method wait4_rusage · scope target_process_tree · neither
+    supported on: Linux
+    - ru_inblock counts 512-byte block-device reads. A read served from the page cache is not counted, so zero does not mean no file was read.
+  io.block.write.target
+    Block output operations
+    unit blocks_512 · method wait4_rusage · scope target_process_tree · neither
+    supported on: Linux
+    - ru_oublock counts 512-byte block-device writes, which the kernel may account long after the write call returned.
+  output.stdout.bytes
+    Bytes written to standard output
+    unit bytes · method stream_capture · scope target_process · neither
+    supported on: every environment APEX runs in
+    - Measured from the capture file's size, which is bounded by the suite's output limit.
+
+$ echo $?
+0

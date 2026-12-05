@@ -1,0 +1,13 @@
+# Every benchmark this repository declares, from .apex/benchmarks.json. Executes nothing: it prints what would run, its workload digest and what you must set up first.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex benchmark list .
+error: no benchmark suite at .apex/benchmarks.json
+Write one, then run 'apex benchmark list'. The format is documented in Documentation/performance/benchmark-configuration.md.
+
+$ echo $?
+2

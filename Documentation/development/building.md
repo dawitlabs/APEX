@@ -232,6 +232,37 @@ docker run --rm --env APEX_REQUIRE_KOTLIN_INTEGRATION=1 ... swift test \
 ./scripts/swift-docker.sh swift test --filter KotlinIntegrationRequirementTests
 ```
 
+#### Eight more, added in Round 04 for the performance engine
+
+Run individually on 2026-12-05 in the same container, through
+`./scripts/mutation-tests.sh`. Each one is a way to make APEX report a
+performance result better than the truth.
+
+| Mutation | Where | What went red |
+| --- | --- | --- |
+| A benchmark runs unauthorized | `BenchmarkRunner.run` authorization guard made unconditional | `Without authorization nothing runs, and the evidence says which flag is missing` — 1 of 21 |
+| Warmups reach the statistics | `BenchmarkResult.measuredIterations` stops filtering by role | `Warmup iterations are kept in the evidence and excluded from every statistic` — 1 of 35 |
+| Failed iterations counted as none | `failedMeasuredIterations` hard-coded to 0 | `A failing iteration is recorded rather than dropped, and no statistic hides it` — 1 of 21 |
+| Incompatible measurements compared | the unit, method and scope guard in `PerformanceComparator` removed | `A changed measurement scope is incomparable, not an equivalent measurement` and `Incompatible units are never compared` — 2 of 13 |
+| A changed scope treated as equivalent | the same guard, with only the scope clause removed | `A changed measurement scope is incomparable, not an equivalent measurement` — 1 of 13 |
+| A missing metric read as zero | `BudgetEvaluator` substitutes a zero-valued statistic instead of returning missing evidence | `A missing metric is not satisfied, and is never read as zero` — 1 of 12 |
+| A violated budget reported as satisfied | the `observed > maximum` branch made unreachable | `A statistic above the maximum is violated and gates` and `A warn-only budget records the real outcome and does not gate` — 2 of 12 |
+| Lost coverage dropped silently | `benchmarksMissingFromCurrent` set to empty | `A benchmark the baseline measured and this run did not is lost coverage and gates` — 1 of 13 |
+
+The harness earned its keep twice in this round. The missing-metric mutation
+first produced source that would not compile, and it was reported as
+`BROKEN MUTATION: the source no longer compiles, so nothing was tested` rather
+than counted — which is the exact failure mode Round 03's harness had, where
+"caught" was reported while every filter selected nothing. And every check
+prints the number of tests the filter selected, so a filter that matches
+nothing is a visible `NO TESTS RAN`, not a pass.
+
+One thing worth knowing if you add a check here: Swift Testing's `--filter`
+matches test **identifiers**, not display names. `--filter 'Shared rule
+analysis'` selects nothing and reports `Test run with 0 tests passed`;
+`--filter SharedRuleAnalysisTests` selects three. The harness treats a
+zero-test run as a failure for this reason.
+
 A third gate was added without a source mutation, because it found its own
 defects: `scripts/generate-examples.sh --check`. On first use it failed against
 four real sources of volatility in the committed captures that the

@@ -49,6 +49,27 @@ The foundation stopped being Swift-shaped. Nothing here is a plugin system
   monorepo. `apex doctor --require` for CI.
 - 272 tests, seven of them mutation-tested.
 
+## Shipped — Sentinel and Velocity and Efficiency
+
+Two engines beside verification. Neither runs a project's build.
+
+- Sentinel: a rule engine with thirteen rules over five categories, eight rule
+  outcomes, a bounded root-confined file reader, a comment- and string-aware
+  lexer, baselines, suppressions with expiry, a mandatory-rule gate and SARIF
+  output ([ADR 0012](Documentation/decisions/0012-sentinel-rule-engine.md),
+  [ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)).
+- Velocity and Efficiency: real host-process benchmarking through `posix_spawn`
+  and a blocking `wait4`, twelve metrics with declared unit, method, scope and
+  provenance, deterministic statistics, workload identity, an explicit
+  baseline, six-outcome comparison, five-outcome budgets, and
+  `apex benchmark import` for another tool's numbers
+  ([ADR 0014](Documentation/decisions/0014-performance-module-split.md),
+  [ADR 0015](Documentation/decisions/0015-host-process-measurement-boundary.md)).
+- What Velocity and Efficiency does **not** do: measure an application on a
+  device, a frame, a battery, a thermal state or a build phase it cannot
+  separate. Those are written down as boundaries, not as gaps to be filled with
+  plausible numbers.
+
 ## Next — execute the Kotlin path
 
 The single most valuable thing left, because it is the one claim this project
@@ -113,10 +134,10 @@ plugin system.
 | Capability | Swift / Apple | Kotlin / JVM / Android |
 | --- | --- | --- |
 | Native | Xcode, SDK matrix, simulators | Android SDK, variants, emulators |
-| Velocity | SwiftPM and Xcode build timing | Gradle scans, cache hit rates |
+| Velocity | **partly shipped**: host-process benchmarking, statistics, comparison, budgets. Build-phase attribution is **not** shipped and is bounded in [build-performance.md](Documentation/performance/build-performance.md) | the same engine; no Gradle build has been measured here |
 | Media | Asset catalogs | Density sets, Compose resources |
 | Touch | UIKit and SwiftUI surfaces | Views and Compose surfaces |
-| Efficiency | Binary size, launch, memory | APK and AAB size, dex counts, startup |
+| Efficiency | **partly shipped**: peak RSS, CPU time, page faults and block I/O per process tree. Binary size, app launch and device memory are **not** shipped ([apple.md](Documentation/performance/apple.md)) | APK and AAB size, dex counts, startup: none measured ([android.md](Documentation/performance/android.md)) |
 | Ecosystem | SwiftPM and CocoaPods health | Gradle and Maven health, version catalogs |
 | Intelligence | Core ML integration | TensorFlow Lite and ML Kit integration |
 | Sentinel | **partly shipped as `apex diff`** | the same command; it is language-independent |
