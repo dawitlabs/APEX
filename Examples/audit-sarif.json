@@ -1,0 +1,426 @@
+{
+  "$schema" : "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs" : [
+    {
+      "invocations" : [
+        {
+          "endTimeUtc" : "<timestamp>",
+          "executionSuccessful" : false,
+          "properties" : {
+            "apexGateFailures" : [
+              "1 new finding at or above the 'high' threshold"
+            ]
+          },
+          "toolExecutionNotifications" : [
+            {
+              "associatedRule" : {
+                "id" : "policy.missing-verification"
+              },
+              "level" : "warning",
+              "message" : {
+                "text" : "Rule 'policy.missing-verification' is 'skipped': Not enabled: list check ids in sentinel.requiredVerificationChecks."
+              }
+            },
+            {
+              "associatedRule" : {
+                "id" : "supply.gradle-wrapper-checksum"
+              },
+              "level" : "warning",
+              "message" : {
+                "text" : "Rule 'supply.gradle-wrapper-checksum' is 'skipped': Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one."
+              }
+            },
+            {
+              "associatedRule" : {
+                "id" : "supply.missing-lockfile"
+              },
+              "level" : "warning",
+              "message" : {
+                "text" : "Rule 'supply.missing-lockfile' is 'skipped': Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor."
+              }
+            },
+            {
+              "associatedRule" : {
+                "id" : "supply.missing-lockfile"
+              },
+              "level" : "warning",
+              "message" : {
+                "text" : "Rule 'supply.missing-lockfile' is 'skipped': Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor."
+              }
+            }
+          ]
+        }
+      ],
+      "originalUriBaseIds" : {
+        "PROJECTROOT" : {
+          "uri" : "file:///"
+        }
+      },
+      "properties" : {
+        "apexAnalysisLimitations" : [
+
+        ],
+        "apexPolicyId" : "55236288321aa765",
+        "apexProjectName" : "Boundary",
+        "apexRunId" : "<run-id>",
+        "apexSchemaValidation" : "This output is written to the SARIF 2.1.0 specification and has not been validated against the published JSON schema, because APEX makes no network calls."
+      },
+      "results" : [
+        {
+          "level" : "error",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "Sources/UI/Screen.swift",
+                  "uriBaseId" : "PROJECTROOT"
+                },
+                "region" : {
+                  "startColumn" : 8,
+                  "startLine" : 2
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "Layer 'ui' imports 'Database', which belongs to layer 'database'. That dependency is declared forbidden. Declared reason: the UI reads through a service, so that storage can be replaced"
+          },
+          "partialFingerprints" : {
+            "apexFindingFingerprint/v1" : "74c5268466a34a53"
+          },
+          "properties" : {
+            "apexCategory" : "policy_violation",
+            "apexComponentId" : "",
+            "apexEvidenceQuality" : "lexical",
+            "apexIsNew" : true,
+            "apexLimitations" : [
+              "An import is read from source text, not from a compiled module graph. A dependency introduced by a build file, a transitive re-export or a bridging header is invisible here.",
+              "Conditional compilation is not evaluated. An import inside '#if DEBUG' is reported even where that branch is never compiled, which is a deliberate false positive in exchange for never missing a real one.",
+              "An import that names a module outside the declared layers is not a finding: a layer graph that does not mention a module says nothing about it.",
+              "Imports are resolved by layer name or declared module name. Two layers whose declared module names overlap resolve to the longest match."
+            ],
+            "apexRuleVersion" : 1,
+            "apexSeverity" : "high"
+          },
+          "ruleId" : "arch.forbidden-import",
+          "ruleIndex" : 4
+        },
+        {
+          "level" : "warning",
+          "locations" : [
+            {
+              "physicalLocation" : {
+                "artifactLocation" : {
+                  "uri" : "build.gradle.kts",
+                  "uriBaseId" : "PROJECTROOT"
+                },
+                "region" : {
+                  "startColumn" : 24,
+                  "startLine" : 2
+                }
+              }
+            }
+          ],
+          "message" : {
+            "text" : "A plaintext http:// endpoint is declared for host 'repo.example.internal'."
+          },
+          "partialFingerprints" : {
+            "apexFindingFingerprint/v1" : "fd7a9004d1da78d8"
+          },
+          "properties" : {
+            "apexCategory" : "potential_risk",
+            "apexComponentId" : "gradle:.",
+            "apexEvidenceQuality" : "lexical",
+            "apexIsNew" : true,
+            "apexLimitations" : [
+              "A URL in a build script is not proof that a dependency was resolved from it. Reading the script is not evaluating it, and a repository may be unused, overridden or added by a convention plugin APEX cannot see.",
+              "Any http:// URL in a non-comment position is reported, including one in a string that is not a repository, such as a documentation link.",
+              "A repository declared in a plugin, an init script outside the project, or a Gradle property is invisible here.",
+              "Loopback hosts are not reported."
+            ],
+            "apexRuleVersion" : 1,
+            "apexSeverity" : "medium"
+          },
+          "ruleId" : "supply.insecure-repository",
+          "ruleIndex" : 11
+        }
+      ],
+      "tool" : {
+        "driver" : {
+          "informationUri" : "https://github.com/apex-engineering/apex",
+          "name" : "apex",
+          "rules" : [
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Cleartext traffic is not permitted application-wide. This rule does not establish: A source AndroidManifest.xml is not the merged manifest that ships. Gradle merges library manifests, applies build-type overlays and substitutes manifest placeholders, and APEX reads none of those, so this describes what the file declares. The attribute is ignored when a network security configuration is also declared, so the effective setting may differ from this one. When both are present the finding says so. Permitting cleartext can be correct, for an app talking to a device on the local network or a developer build. This is a risk to justify, not a defect proven. An attribute whose value is a manifest placeholder such as ${debuggable} cannot be resolved without evaluating Gradle, and is reported as an observation rather than a setting."
+              },
+              "id" : "android.cleartext-traffic",
+              "name" : "AndroidCleartextTraffic",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "security",
+                "tags" : [
+                  "security"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Cleartext traffic is not permitted application-wide"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Debuggable is not declared in a source manifest. This rule does not establish: A source AndroidManifest.xml is not the merged manifest that ships. Gradle merges library manifests, applies build-type overlays and substitutes manifest placeholders, and APEX reads none of those, so this describes what the file declares. A debuggable attribute in src/debug/AndroidManifest.xml is correct and expected. APEX reports the source set it was found in and lowers the severity, but it cannot know which variants a build produces. The attribute being absent is the right answer and is not evidence that release builds are not debuggable: that is decided by the build type. An attribute whose value is a manifest placeholder such as ${debuggable} cannot be resolved without evaluating Gradle, and is reported as an observation rather than a setting."
+              },
+              "id" : "android.debuggable-manifest",
+              "name" : "AndroidDebuggableManifest",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "security",
+                "tags" : [
+                  "security"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Debuggable is not declared in a source manifest"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Network security configuration does not permit cleartext broadly. This rule does not establish: APEX does not check that the manifest actually references this file. A configuration present but unreferenced has no effect, and one referenced under another name is not found by this rule. A domain-config permitting cleartext for a named host can be entirely correct, for a device on the local network or a legacy endpoint. Only base-config and loopback-free broad domains are reported above informational. Which configuration applies can depend on the build variant, and APEX reads no build files."
+              },
+              "id" : "android.network-security-cleartext",
+              "name" : "AndroidNetworkSecurityCleartext",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "security",
+                "tags" : [
+                  "security"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Network security configuration does not permit cleartext broadly"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "App Transport Security is not disabled wholesale. This rule does not establish: A source Info.plist is not the built application's plist. A build setting, an xcconfig, a build phase or a merged plist from a dependency can add or remove this key, and APEX reads neither the build nor the product. A binary property list is reported as unread, never as clean: APEX does not parse that format. NSAllowsArbitraryLoads is ignored by iOS 10 and later when NSExceptionDomains is also present, so a finding may describe a key the platform does not honour. It is still reported, because the key says what the project asked for. An arbitrary-loads exception can be correct, for a developer build or an app that must reach a user-supplied host. This is a risk to justify, not a defect proven."
+              },
+              "id" : "apple.ats-arbitrary-loads",
+              "name" : "AppleAtsArbitraryLoads",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "security",
+                "tags" : [
+                  "security"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "App Transport Security is not disabled wholesale"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "error"
+              },
+              "fullDescription" : {
+                "text" : "Declared architecture boundaries are not crossed. This rule does not establish: An import is read from source text, not from a compiled module graph. A dependency introduced by a build file, a transitive re-export or a bridging header is invisible here. Conditional compilation is not evaluated. An import inside '#if DEBUG' is reported even where that branch is never compiled, which is a deliberate false positive in exchange for never missing a real one. An import that names a module outside the declared layers is not a finding: a layer graph that does not mention a module says nothing about it. Imports are resolved by layer name or declared module name. Two layers whose declared module names overlap resolve to the longest match."
+              },
+              "help" : {
+                "text" : "Remove the import, move the shared type into a layer both may depend on, or change the declared policy if the dependency is intended."
+              },
+              "id" : "arch.forbidden-import",
+              "name" : "ArchForbiddenImport",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "architecture",
+                "tags" : [
+                  "architecture"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Declared architecture boundaries are not crossed"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Declared layers form no dependency cycle. This rule does not establish: The graph is built from imports read as text, so it is as complete as the imports are: a dependency expressed only in a build file is missing from it. A cycle is reported between declared layers only. Two files inside one layer importing each other is not reported, and in Swift a cycle between files of one module is legal. Conditional compilation is not evaluated, so an edge may exist only in a configuration that is never built. The reported cycle is one of possibly several; breaking it may reveal another."
+              },
+              "id" : "arch.layer-cycle",
+              "name" : "ArchLayerCycle",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "architecture",
+                "tags" : [
+                  "architecture"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Declared layers form no dependency cycle"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Suppressions are current and scoped. This rule does not establish: Whether the reason given for a suppression is true is not knowable from the file. This rule reports expiry and scope, never justification. A suppression with no expiry is not reported by this rule. Requiring one is a policy APEX does not impose."
+              },
+              "id" : "policy.expired-suppression",
+              "name" : "PolicyExpiredSuppression",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Suppressions are current and scoped"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Required verification checks have passing evidence. This rule does not establish: The evidence's age is reported but not judged: a passing check recorded against an older revision is still reported as passing, because APEX cannot know which source changes mattered. This rule reads the recorded outcome. It does not re-run the check and cannot detect evidence that was edited by hand. A required check that no installed adapter provides is reported as missing evidence, which is correct but does not distinguish a typo in the policy from an unsupported check. APEX does not decide which verification checks a project must pass."
+              },
+              "id" : "policy.missing-verification",
+              "name" : "PolicyMissingVerification",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Required verification checks have passing evidence"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Repository URLs carry no embedded credentials. This rule does not establish: APEX never tests the credential against anything, so it cannot say whether it is live, revoked or a placeholder. A userinfo field holding only a username is reported at a lower severity: it may be deliberate and carries no secret. Only build scripts are read. This is not a secret scanner; it does not look at source, environment files or history."
+              },
+              "id" : "supply.credential-in-url",
+              "name" : "SupplyCredentialInUrl",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "security",
+                "tags" : [
+                  "security"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Repository URLs carry no embedded credentials"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Gradle Wrapper declares a distribution checksum. This rule does not establish: A missing checksum is not a compromised distribution. It means the download is unverified, not that it is wrong. APEX does not compute the distribution's real checksum: that needs the archive, and fetching it would be a network call. A checksum that is present is not checked for being the published one. Only its presence and shape are read. Gradle does not require a checksum, so APEX does not assume the project does."
+              },
+              "id" : "supply.gradle-wrapper-checksum",
+              "name" : "SupplyGradleWrapperChecksum",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "supply_chain",
+                "tags" : [
+                  "supply_chain"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Gradle Wrapper declares a distribution checksum"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Gradle Wrapper distribution uses a secure transport. This rule does not establish: A plaintext URL is not proof of a compromised build. It means the archive's integrity rests on the network. A file:// distribution is reported as an observation, not a defect: it is the right answer for an air-gapped build."
+              },
+              "id" : "supply.insecure-distribution",
+              "name" : "SupplyInsecureDistribution",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "supply_chain",
+                "tags" : [
+                  "supply_chain"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Gradle Wrapper distribution uses a secure transport"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Dependency repositories use a secure transport. This rule does not establish: A URL in a build script is not proof that a dependency was resolved from it. Reading the script is not evaluating it, and a repository may be unused, overridden or added by a convention plugin APEX cannot see. Any http:// URL in a non-comment position is reported, including one in a string that is not a repository, such as a documentation link. A repository declared in a plugin, an init script outside the project, or a Gradle property is invisible here. Loopback hosts are not reported."
+              },
+              "help" : {
+                "text" : "Use the https:// endpoint of the same repository, or add the host to sentinel.ruleSettings['supply.insecure-repository'].allowedInsecureHosts when it is a local mirror."
+              },
+              "id" : "supply.insecure-repository",
+              "name" : "SupplyInsecureRepository",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "supply_chain",
+                "tags" : [
+                  "supply_chain"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Dependency repositories use a secure transport"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Components commit a resolved-dependency lockfile. This rule does not establish: A missing lockfile is not a defect in a library, where committing resolved versions is usually wrong. This is why the rule is configuration-only; APEX does not decide which of the two a component is. A lockfile that exists is not read. Its presence is reported, not its contents, its age or whether it matches the manifest. Swift packages are not required to commit Package.resolved and this rule does not imply they should. Whether a lockfile belongs in a repository depends on whether the component ships as an application or a library."
+              },
+              "id" : "supply.missing-lockfile",
+              "name" : "SupplyMissingLockfile",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "supply_chain",
+                "tags" : [
+                  "supply_chain"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Components commit a resolved-dependency lockfile"
+              }
+            }
+          ],
+          "version" : "0.1.0"
+        }
+      }
+    }
+  ],
+  "version" : "2.1.0"
+}

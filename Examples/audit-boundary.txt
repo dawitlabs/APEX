@@ -1,0 +1,88 @@
+# A declared architecture boundary, crossed. The rule reports the import, the line and what the finding does not establish; the audit exits 1.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex audit /tmp/<temporary>/Boundary --verbose
+apex 0.1.0 — policy audit
+Project:  Boundary (<project>)
+Run:      <run-id> at <timestamp>
+Policy:   55236288321aa765
+Status:   FAILED  (2 new findings, 3 rules clean, 4 incomplete)
+
+Findings
+  HIGH         1
+  MEDIUM       1
+
+New findings
+  HIGH  arch.forbidden-import  Sources/UI/Screen.swift:2:8
+      Layer 'ui' imports 'Database', which belongs to layer 'database'. That dependency is declared forbidden. Declared reason: the UI reads through a service, so that storage can be replaced
+      evidence: import Database
+      basis: lexical, policy violation
+      fix: Remove the import, move the shared type into a layer both may depend on, or change the declared policy if the dependency is intended.
+      note: An import is read from source text, not from a compiled module graph. A dependency introduced by a build file, a transitive re-export or a bridging header is invisible here.
+      note: Conditional compilation is not evaluated. An import inside '#if DEBUG' is reported even where that branch is never compiled, which is a deliberate false positive in exchange for never missing a real one.
+      note: An import that names a module outside the declared layers is not a finding: a layer graph that does not mention a module says nothing about it.
+      note: Imports are resolved by layer name or declared module name. Two layers whose declared module names overlap resolve to the longest match.
+      fingerprint: 74c5268466a34a53
+  MEDIUM  supply.insecure-repository  build.gradle.kts:2:24
+      A plaintext http:// endpoint is declared for host 'repo.example.internal'.
+      evidence: http://repo.example.internal
+      basis: lexical, potential risk
+      fix: Use the https:// endpoint of the same repository, or add the host to sentinel.ruleSettings['supply.insecure-repository'].allowedInsecureHosts when it is a local mirror.
+      note: A URL in a build script is not proof that a dependency was resolved from it. Reading the script is not evaluating it, and a repository may be unused, overridden or added by a convention plugin APEX cannot see.
+      note: Any http:// URL in a non-comment position is reported, including one in a string that is not a repository, such as a documentation link.
+      note: A repository declared in a plugin, an init script outside the project, or a Gradle property is invisible here.
+      note: Loopback hosts are not reported.
+      fingerprint: fd7a9004d1da78d8
+
+Rules
+  N/A           android.cleartext-traffic
+      None of the 2 components in scope are verifiable by this rule.
+  N/A           android.debuggable-manifest
+      None of the 2 components in scope are verifiable by this rule.
+  N/A           android.network-security-cleartext
+      None of the 2 components in scope are verifiable by this rule.
+  N/A           apple.ats-arbitrary-loads
+      None of the 2 components in scope are verifiable by this rule.
+  FINDINGS      arch.forbidden-import
+      1 forbidden import across 2 sources in 2 declared layers.
+  CLEAN         arch.layer-cycle
+      The 2 declared layers form an acyclic graph over 2 sources.
+      inspected 2 files
+  N/A           policy.expired-suppression
+      No suppressions are declared.
+  SKIP          policy.missing-verification
+      Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  CLEAN         supply.credential-in-url [gradle:.]
+      No embedded credentials in 2 build scripts.
+      inspected 2 files
+  SKIP          supply.gradle-wrapper-checksum [gradle:.]
+      Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
+  CLEAN         supply.insecure-distribution [gradle:.]
+      Every Gradle Wrapper in scope fetches its distribution over https.
+      inspected 1 file
+  FINDINGS      supply.insecure-repository [gradle:.]
+      1 plaintext endpoint in 2 build scripts.
+  SKIP          supply.missing-lockfile [gradle:.]
+      Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
+  SKIP          supply.missing-lockfile [swiftpm:.]
+      Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
+
+Incomplete analysis
+  These rules did not establish that their defect is absent.
+  SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  SKIP          supply.gradle-wrapper-checksum — Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
+  SKIP          supply.missing-lockfile — Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.  (2 components)
+
+Why this audit did not pass
+  - 1 new finding at or above the 'high' threshold
+
+Cost
+  14 rule evaluations over 2 source files in scope
+  read 4 files, 249 bytes, in <duration>
+
+$ echo $?
+1

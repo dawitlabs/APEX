@@ -1,0 +1,130 @@
+# Adoption. The finding is accepted into a baseline, the next audit passes with it still printed, and a second crossing fails again. A baseline changes the gate, never the report.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex baseline create . --note accepted when the policy was adopted
+accepted 2 findings into .apex/sentinel-baseline.json
+
+Commit this file. New findings are measured against it; the ones in it stay visible in every report.
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex audit .
+apex 0.1.0 — policy audit
+Project:  Boundary (<project>)
+Run:      <run-id> at <timestamp>
+Policy:   55236288321aa765
+Status:   PASSED  (0 new findings, 3 rules clean, 4 incomplete)
+
+Findings
+  HIGH         1  (0 new, 1 accepted or suppressed)
+  MEDIUM       1  (0 new, 1 accepted or suppressed)
+
+Accepted and suppressed (2, still reported)
+  HIGH      arch.forbidden-import  Sources/UI/Screen.swift:2:8  [baselined]
+  MEDIUM    supply.insecure-repository  build.gradle.kts:2:24  [baselined]
+
+Rules
+  FINDINGS      arch.forbidden-import
+      1 forbidden import across 2 sources in 2 declared layers.
+  CLEAN         arch.layer-cycle
+      The 2 declared layers form an acyclic graph over 2 sources.
+      inspected 2 files
+  SKIP          policy.missing-verification
+      Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  CLEAN         supply.credential-in-url [gradle:.]
+      No embedded credentials in 2 build scripts.
+      inspected 2 files
+  SKIP          supply.gradle-wrapper-checksum [gradle:.]
+      Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
+  CLEAN         supply.insecure-distribution [gradle:.]
+      Every Gradle Wrapper in scope fetches its distribution over https.
+      inspected 1 file
+  FINDINGS      supply.insecure-repository [gradle:.]
+      1 plaintext endpoint in 2 build scripts.
+  SKIP          supply.missing-lockfile [gradle:.]
+      Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
+  SKIP          supply.missing-lockfile [swiftpm:.]
+      Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
+  5 rules had nothing in scope to inspect; run with --verbose to list them.
+
+Incomplete analysis
+  These rules did not establish that their defect is absent.
+  SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  SKIP          supply.gradle-wrapper-checksum — Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
+  SKIP          supply.missing-lockfile — Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.  (2 components)
+
+50 recorded limitations are hidden; run with --verbose or read the JSON report.
+
+Cost
+  14 rule evaluations over 2 source files in scope
+  read 4 files, 249 bytes, in <duration>
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex audit .
+apex 0.1.0 — policy audit
+Project:  Boundary (<project>)
+Run:      <run-id> at <timestamp>
+Policy:   55236288321aa765
+Status:   FAILED  (1 new finding, 3 rules clean, 4 incomplete)
+
+Findings
+  HIGH         2  (1 new, 1 accepted or suppressed)
+  MEDIUM       1  (0 new, 1 accepted or suppressed)
+
+New findings
+  HIGH  arch.forbidden-import  Sources/UI/Second.swift:1:8
+      Layer 'ui' imports 'Database', which belongs to layer 'database'. That dependency is declared forbidden. Declared reason: the UI reads through a service, so that storage can be replaced
+      evidence: import Database
+      basis: lexical, policy violation
+      fix: Remove the import, move the shared type into a layer both may depend on, or change the declared policy if the dependency is intended.
+
+Accepted and suppressed (2, still reported)
+  HIGH      arch.forbidden-import  Sources/UI/Screen.swift:2:8  [baselined]
+  MEDIUM    supply.insecure-repository  build.gradle.kts:2:24  [baselined]
+
+Rules
+  FINDINGS      arch.forbidden-import
+      2 forbidden imports across 3 sources in 2 declared layers.
+  CLEAN         arch.layer-cycle
+      The 2 declared layers form an acyclic graph over 3 sources.
+      inspected 3 files
+  SKIP          policy.missing-verification
+      Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  CLEAN         supply.credential-in-url [gradle:.]
+      No embedded credentials in 2 build scripts.
+      inspected 2 files
+  SKIP          supply.gradle-wrapper-checksum [gradle:.]
+      Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
+  CLEAN         supply.insecure-distribution [gradle:.]
+      Every Gradle Wrapper in scope fetches its distribution over https.
+      inspected 1 file
+  FINDINGS      supply.insecure-repository [gradle:.]
+      1 plaintext endpoint in 2 build scripts.
+  SKIP          supply.missing-lockfile [gradle:.]
+      Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
+  SKIP          supply.missing-lockfile [swiftpm:.]
+      Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
+  5 rules had nothing in scope to inspect; run with --verbose to list them.
+
+Incomplete analysis
+  These rules did not establish that their defect is absent.
+  SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  SKIP          supply.gradle-wrapper-checksum — Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
+  SKIP          supply.missing-lockfile — Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.  (2 components)
+
+Why this audit did not pass
+  - 1 new finding at or above the 'high' threshold
+
+50 recorded limitations are hidden; run with --verbose or read the JSON report.
+
+Cost
+  14 rule evaluations over 3 source files in scope
+  read 5 files, 301 bytes, in <duration>
+
+$ echo $?
+1

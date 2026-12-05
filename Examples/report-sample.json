@@ -734,6 +734,9 @@
         ]
       }
     ],
+    "configurationFiles" : [
+
+    ],
     "detectedKinds" : [
       "swift_package"
     ],
@@ -767,7 +770,7 @@
     ],
     "projectName" : "SamplePackage",
     "projectRoot" : "/tmp/<temporary>/SamplePackage",
-    "schemaVersion" : 2,
+    "schemaVersion" : 3,
     "symlinksNotFollowed" : [
 
     ],

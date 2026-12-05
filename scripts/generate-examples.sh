@@ -146,12 +146,127 @@ CURRENT="$(ls "${EVIDENCE}"/run-*.json | tail -1)"
 heading diff-coverage-loss.txt "Two runs of one project. The second ran fewer checks, so checks that used to pass stopped running. Fewer failures is not an improvement."
 capture diff-coverage-loss.txt "${APEX}" diff . --baseline "${BASELINE}" --current "${CURRENT}"
 
+# Sentinel, over a synthetic project built here rather than in the repository,
+# so the captures do not depend on the working tree and nothing is written into
+# it. The boundary is declared in config, because a directory name is not a
+# boundary and the rule refuses to guess one.
+mkdir -p "${WORK}/Boundary/Sources/UI" "${WORK}/Boundary/Sources/Database"
+cat > "${WORK}/Boundary/Package.swift" <<'SWIFTPM'
+// swift-tools-version:6.1
+import PackageDescription
+
+let package = Package(
+    name: "Boundary",
+    targets: [.target(name: "UI", dependencies: ["Database"]), .target(name: "Database")]
+)
+SWIFTPM
+cat > "${WORK}/Boundary/Sources/UI/Screen.swift" <<'SOURCE'
+import Foundation
+import Database
+
+struct Screen {
+    let rows: [Row]
+}
+SOURCE
+cat > "${WORK}/Boundary/Sources/Database/Row.swift" <<'SOURCE'
+import Foundation
+
+public struct Row {
+    public let id: Int
+}
+SOURCE
+cat > "${WORK}/Boundary/build.gradle.kts" <<'GRADLE'
+repositories {
+    maven { url = uri("http://repo.example.internal/releases") }
+}
+GRADLE
+cat > "${WORK}/Boundary/settings.gradle.kts" <<'GRADLE'
+rootProject.name = "boundary"
+GRADLE
+mkdir -p "${WORK}/Boundary/gradle/wrapper"
+cat > "${WORK}/Boundary/gradle/wrapper/gradle-wrapper.properties" <<'PROPERTIES'
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.6-bin.zip
+PROPERTIES
+: > "${WORK}/Boundary/gradlew"
+
+# The config is written in full rather than patched, because the toolchain
+# container has no Python and a silently failed patch would have produced a
+# capture of the rule skipping.
+mkdir -p "${WORK}/Boundary/.apex"
+cat > "${WORK}/Boundary/.apex/config.json" <<'CONFIG'
+{
+  "discovery": {
+    "excludedDirectories": [".apex", ".build", ".git"],
+    "followSymlinks": false,
+    "maximumFileCount": 50000,
+    "sourceRoots": []
+  },
+  "project": { "name": "Boundary" },
+  "reporting": { "evidenceDirectory": ".apex/evidence", "portablePaths": true },
+  "schemaVersion": 3,
+  "sentinel": {
+    "architecture": {
+      "detectCycles": true,
+      "forbidden": [
+        {
+          "from": "ui",
+          "reason": "the UI reads through a service, so that storage can be replaced",
+          "to": "database"
+        }
+      ],
+      "layers": [
+        { "modules": ["UI"], "name": "ui", "paths": ["Sources/UI"] },
+        { "modules": ["Database"], "name": "database", "paths": ["Sources/Database"] }
+      ]
+    },
+    "mandatoryRules": ["arch.forbidden-import"]
+  },
+  "verification": {
+    "allowBuildExecution": false,
+    "allowManifestExecution": false,
+    "allowTestExecution": false,
+    "checks": ["swift.syntax"],
+    "dockerImage": "swift:6.1",
+    "maximumParallelProcesses": 2,
+    "timeoutSeconds": 600
+  }
+}
+CONFIG
+
+heading audit-boundary.txt "A declared architecture boundary, crossed. The rule reports the import, the line and what the finding does not establish; the audit exits 1."
+capture audit-boundary.txt "${APEX}" audit "${WORK}/Boundary" --verbose
+
+heading audit-baseline.txt "Adoption. The finding is accepted into a baseline, the next audit passes with it still printed, and a second crossing fails again. A baseline changes the gate, never the report."
+(cd "${WORK}/Boundary" && capture audit-baseline.txt "${APEX}" baseline create . --note "accepted when the policy was adopted")
+(cd "${WORK}/Boundary" && capture audit-baseline.txt "${APEX}" audit .)
+cat > "${WORK}/Boundary/Sources/UI/Second.swift" <<'SOURCE'
+import Database
+
+struct Second {
+    let row: Row
+}
+SOURCE
+(cd "${WORK}/Boundary" && capture audit-baseline.txt "${APEX}" audit .)
+rm "${WORK}/Boundary/Sources/UI/Second.swift"
+
+heading audit-sarif.json "The same audit as SARIF 2.1.0. Written to the specification and not validated against its published schema, because APEX makes no network calls."
+: > "${OUT}/audit-sarif.json"
+"${APEX}" audit "${WORK}/Boundary" --format sarif --no-baseline > "${OUT}/audit-sarif.json" 2>&1
+
+heading rules.txt "Every rule this binary ships, and one of them explained in full. Generated from the registry, so the catalogue cannot drift from what audit will run."
+capture rules.txt "${APEX}" rules list
+capture rules.txt "${APEX}" rules explain arch.forbidden-import
+capture rules.txt "${APEX}" rules explain supply.credential-in-url
+
 heading help.txt "The generated help. The check list comes from the adapters the binary ships, so it cannot drift from what verify will run."
 capture help.txt "${APEX}" --help
 capture help.txt "${APEX}" --help verify
 capture help.txt "${APEX}" --help diff
+capture help.txt "${APEX}" --help audit
+capture help.txt "${APEX}" --help baseline
 
 GENERATED=(
+    audit-baseline.txt audit-boundary.txt audit-sarif.json rules.txt
     doctor-linux.txt inspect-apex.txt inspect-mixed-repository.txt
     verify-apex.txt verify-kotlin-project.txt zero-test-detection.txt
     report-sample.md report-sample.json diff-coverage-loss.txt help.txt

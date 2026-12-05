@@ -23,6 +23,9 @@ COMMANDS
   verify    Run verification checks and persist the evidence
   report    Render a report from evidence already collected
   diff      Compare two evidence records and name what changed
+  audit     Evaluate policy rules and report findings, executing nothing
+  rules     List the Sentinel rules, or explain one in full
+  baseline  Accept the findings a project has today, or inspect what was accepted
 
 GLOBAL OPTIONS
   --json              Machine-readable output, free of terminal escape codes
@@ -48,6 +51,11 @@ EXAMPLES
   apex verify ./MyRepo --component gradle:app --checks kotlin.gradle.wrapper
   apex verify ./MyRepo --all-components
   apex report ./MyPackage --format markdown --output report.md
+  apex audit ./MyRepo
+  apex audit ./MyRepo --category security --format sarif --output audit.sarif
+  apex rules list
+  apex rules explain android.debuggable-manifest
+  apex baseline create ./MyRepo --note "accepted at adoption"
   apex diff ./MyPackage --baseline .apex/evidence/run-A.json
 
 'path' defaults to the current directory. Run 'apex <command> --help' for
@@ -146,6 +154,96 @@ EXIT CODES
   1  a regression, or a passing check that stopped running
   2  the two records cannot be compared, or a bad option
   3  a record could not be read
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help audit
+apex audit [path] [options]
+
+Evaluates policy rules over the project and reports findings. Reads files;
+runs nothing. There is no authorization flag because there is nothing to
+authorize: a rule is given the inventory and a bounded file reader, and has
+no way to start a process.
+
+A finding carries a severity, which is how much it would matter, and an
+evidence quality, which is how it was established:
+
+  structured  read from XML, JSON or a properties file with a real parser
+  lexical     found in a file's code, with comments and strings accounted for
+  derived     computed from several structured inputs, such as a layer graph
+  declared    stated by the project's own configuration
+
+OPTIONS
+  --format <f>        terminal (default), json, markdown, sarif
+  --output <path>     Write the report to a file instead of stdout
+  --rule <ids>        Comma-separated rule ids to run
+  --category <names>  architecture, security, privacy, supply_chain, configuration
+  --ecosystem <name>  swift or kotlin
+  --component <id>    One component, as apex inspect prints it
+  --fail-on <level>   critical, high (default), medium, low, informational, never
+  --baseline <path>   Baseline file; defaults to .apex/sentinel-baseline.json
+  --no-baseline       Ignore the baseline and report every finding as new
+
+THE GATE
+Exit 1 when a new finding is at or above --fail-on, when a rule listed in
+sentinel.mandatoryRules did not complete, when policy requires a baseline
+and none exists, or when the baseline does not apply to this run. Exit 3
+when a rule failed inside APEX. An audit that could not complete its
+mandatory analysis is never exit 0.
+
+RULES IN THIS BUILD
+  android.cleartext-traffic             Cleartext traffic is not permitted application-wide
+  android.debuggable-manifest           Debuggable is not declared in a source manifest
+  android.network-security-cleartext    Network security configuration does not permit cleartext broadly
+  apple.ats-arbitrary-loads             App Transport Security is not disabled wholesale
+  arch.forbidden-import                 Declared architecture boundaries are not crossed [needs configuration]
+  arch.layer-cycle                      Declared layers form no dependency cycle [needs configuration]
+  policy.expired-suppression            Suppressions are current and scoped
+  policy.missing-verification           Required verification checks have passing evidence [needs configuration]
+  supply.credential-in-url              Repository URLs carry no embedded credentials
+  supply.gradle-wrapper-checksum        Gradle Wrapper declares a distribution checksum [needs configuration]
+  supply.insecure-distribution          Gradle Wrapper distribution uses a secure transport
+  supply.insecure-repository            Dependency repositories use a secure transport
+  supply.missing-lockfile               Components commit a resolved-dependency lockfile [needs configuration]
+
+EXAMPLES
+  apex audit
+  apex audit --category security
+  apex audit --rule android.debuggable-manifest,android.cleartext-traffic
+  apex audit --format sarif --output apex.sarif
+  apex audit --fail-on critical
+  apex audit --no-baseline --verbose
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help baseline
+apex baseline create [path] [options]
+apex baseline inspect [path] [options]
+
+A baseline is the set of findings a project has decided to accept for now,
+so that policy can be adopted without fixing everything first. New findings
+are measured against it; the findings in it stay visible in every report and
+are never deleted from one.
+
+Creating a baseline is always explicit. 'apex audit' reads the file and
+never writes it: an audit that added its own findings to the baseline would
+make the gate permanently green and would look exactly like a tool that
+works.
+
+A create is refused when the audit did not complete, because the entries
+would freeze a scope nobody knows; --force overrides that and says so.
+Critical findings accepted into a baseline are listed back on creation.
+
+OPTIONS
+  --force             Replace an existing baseline, or accept a partial run
+  --note <text>       Why this baseline exists; recorded in the file
+  --path <path>       Baseline file; defaults to .apex/sentinel-baseline.json
+  --verbose, -v       On inspect, list every accepted finding and fingerprint
+
+EXAMPLES
+  apex baseline create --note "adopted policy on 2026-12-05"
+  apex baseline inspect --verbose
+  apex baseline create --force
 
 $ echo $?
 0

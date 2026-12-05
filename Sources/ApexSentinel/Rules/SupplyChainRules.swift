@@ -118,12 +118,36 @@ enum BuildScriptFiles {
         "init.gradle", "init.gradle.kts", "Podfile",
     ]
 
+    /// The build system each script name belongs to, so a Gradle script is not
+    /// also read as part of a Swift package that happens to share its
+    /// directory. Without this, a repository with a Package.swift and a
+    /// build.gradle.kts in one folder has two components rooted at the same
+    /// path, both claim the same script, and one defect is reported twice with
+    /// two different fingerprints.
+    static let buildSystems: [String: BuildSystem] = [
+        "build.gradle": .gradle, "build.gradle.kts": .gradle,
+        "settings.gradle": .gradle, "settings.gradle.kts": .gradle,
+        "init.gradle": .gradle, "init.gradle.kts": .gradle,
+        "Podfile": .cocoapods,
+    ]
+
     static func paths(in context: RuleContext) -> [String] {
+        let componentSystems = context.component?.buildSystems
         let all = context.inventory.manifests.map(\.path).filter { path in
             let name = (path as NSString).lastPathComponent
-            return names.contains(name)
+            guard let scriptSystem = buildSystems[name] else { return false }
+            guard let componentSystems else { return true }
+            return componentSystems.contains(scriptSystem)
         }
         return context.scoped(all).sorted()
+    }
+
+    /// True when this component's build system owns at least one script this
+    /// rule can read.
+    static func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
+        let owned = Set(inventory.manifests.compactMap { buildSystems[($0.path as NSString).lastPathComponent] })
+        guard let componentSystems = component?.buildSystems else { return !owned.isEmpty }
+        return !owned.isDisjoint(with: componentSystems)
     }
 
     /// Gradle Kotlin scripts lex as Kotlin. Groovy scripts share the comment
@@ -375,7 +399,7 @@ public struct InsecureRepositoryRule: SentinelRule {
     public init() {}
 
     public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
-        inventory.manifests.contains { BuildScriptFiles.names.contains(($0.path as NSString).lastPathComponent) }
+        BuildScriptFiles.claims(component, inventory: inventory)
     }
 
     public func evaluate(context: RuleContext) -> RuleResult {
@@ -486,7 +510,7 @@ public struct CredentialInURLRule: SentinelRule {
     public init() {}
 
     public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
-        inventory.manifests.contains { BuildScriptFiles.names.contains(($0.path as NSString).lastPathComponent) }
+        BuildScriptFiles.claims(component, inventory: inventory)
     }
 
     public func evaluate(context: RuleContext) -> RuleResult {

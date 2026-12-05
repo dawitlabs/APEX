@@ -1,0 +1,124 @@
+# Every rule this binary ships, and one of them explained in full. Generated from the registry, so the catalogue cannot drift from what audit will run.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex rules list
+APEX 0.1.0 — 13 Sentinel rules
+
+architecture
+  arch.forbidden-import                 HIGH     any     lexical  (needs configuration)
+    Declared architecture boundaries are not crossed
+  arch.layer-cycle                      HIGH     any     derived  (needs configuration)
+    Declared layers form no dependency cycle
+
+security
+  android.cleartext-traffic             HIGH     kotlin  structured
+    Cleartext traffic is not permitted application-wide
+  android.debuggable-manifest           CRITICAL kotlin  structured
+    Debuggable is not declared in a source manifest
+  android.network-security-cleartext    HIGH     kotlin  structured
+    Network security configuration does not permit cleartext broadly
+  apple.ats-arbitrary-loads             HIGH     swift   structured
+    App Transport Security is not disabled wholesale
+  supply.credential-in-url              CRITICAL any     lexical
+    Repository URLs carry no embedded credentials
+
+supply chain
+  supply.gradle-wrapper-checksum        MEDIUM   kotlin  structured  (needs configuration)
+    Gradle Wrapper declares a distribution checksum
+  supply.insecure-distribution          HIGH     kotlin  structured
+    Gradle Wrapper distribution uses a secure transport
+  supply.insecure-repository            MEDIUM   any     lexical
+    Dependency repositories use a secure transport
+  supply.missing-lockfile               LOW      any     structured  (needs configuration)
+    Components commit a resolved-dependency lockfile
+
+configuration
+  policy.expired-suppression            MEDIUM   any     declared
+    Suppressions are current and scoped
+  policy.missing-verification           HIGH     any     declared  (needs configuration)
+    Required verification checks have passing evidence
+
+Run 'apex rules explain <rule id>' for what a rule reads, what it cannot see, and how to fix a finding.
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex rules explain arch.forbidden-import
+arch.forbidden-import  (version 1)
+Declared architecture boundaries are not crossed
+
+  category:          architecture
+  default severity:  high
+  finding category:  policy violation
+  evidence quality:  lexical
+  scope:             project
+  ecosystems:        any
+  reads:             sentinel.architecture.layers, and readable sources in those layers
+  configuration:     required; without it this rule reports 'skipped' and finds nothing
+
+What it detects
+  Resolves every import in a declared layer to the layer it reaches, using the
+  comment- and string-aware lexer, and reports an edge the owner listed as
+  forbidden. Produces nothing without a declared architecture: APEX never
+  infers a boundary from a directory name, because 'Sources/Foo' is a
+  build-system convention and not a statement of intent.
+
+What a finding does NOT establish
+  - An import is read from source text, not from a compiled module graph. A
+    dependency introduced by a build file, a transitive re-export or a
+    bridging header is invisible here.
+  - Conditional compilation is not evaluated. An import inside '#if DEBUG'
+    is reported even where that branch is never compiled, which is a
+    deliberate false positive in exchange for never missing a real one.
+  - An import that names a module outside the declared layers is not a
+    finding: a layer graph that does not mention a module says nothing about
+    it.
+  - Imports are resolved by layer name or declared module name. Two layers
+    whose declared module names overlap resolve to the longest match.
+
+Remediation
+  Remove the import, move the shared type into a layer both may depend on, or
+  change the declared policy if the dependency is intended.
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex rules explain supply.credential-in-url
+supply.credential-in-url  (version 1)
+Repository URLs carry no embedded credentials
+
+  category:          security
+  default severity:  critical
+  finding category:  confirmed defect
+  evidence quality:  lexical
+  scope:             component
+  ecosystems:        any
+  reads:             build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts or Podfile
+
+What it detects
+  Reports a URL in a build script whose authority contains userinfo, as in
+  https://user:password@host/path. A credential written into a committed file
+  is readable by everyone with repository access and is in the history after
+  it is removed.
+
+What a finding does NOT establish
+  - APEX never tests the credential against anything, so it cannot say
+    whether it is live, revoked or a placeholder.
+  - A userinfo field holding only a username is reported at a lower
+    severity: it may be deliberate and carries no secret.
+  - Only build scripts are read. This is not a secret scanner; it does not
+    look at source, environment files or history.
+
+Remediation
+  Remove the credential from the URL and supply it through a Gradle
+  credentials block reading an environment variable or
+  ~/.gradle/gradle.properties. Treat the committed value as disclosed and
+  rotate it.
+
+References
+  https://docs.gradle.org/current/userguide/declaring_repositories.html#sec:handling_credentials
+
+$ echo $?
+0

@@ -398,3 +398,36 @@ struct AndroidSentinelRuleTests {
         #expect(findings.allSatisfy { $0.category == .configurationObservation })
     }
 }
+
+@Suite("Build-script scoping")
+struct BuildScriptScopingTests {
+    /// A Swift package and a Gradle build in one directory produce two
+    /// components rooted at the same path. Both used to claim the same
+    /// build.gradle.kts, so one plaintext endpoint was reported twice with two
+    /// different fingerprints, and a baseline would have held two entries for
+    /// one defect.
+    @Test("A Gradle script in a mixed root is read once, by the Gradle component")
+    func scriptReadOnce() throws {
+        let directory = try TemporaryDirectory()
+        try writeSwiftPackage(directory, sources: ["Sources/App/App.swift": "import Foundation\n"])
+        try writeGradleProject(
+            directory,
+            at: ".",
+            buildScript: "repositories { maven { url = uri(\"http://repo.example.com/maven\") } }\n"
+        )
+        let report = try audit(directory)
+        let findings = report.findings(ruleID: "supply.insecure-repository")
+        #expect(findings.count == 1)
+        #expect(try #require(findings.first).componentID?.hasPrefix("gradle:") == true)
+        #expect(Set(findings.map(\.fingerprint)).count == findings.count)
+    }
+
+    @Test("A Swift-only component does not claim a build-script rule at all")
+    func swiftOnlyDoesNotClaim() throws {
+        let directory = try TemporaryDirectory()
+        try writeSwiftPackage(directory)
+        let report = try audit(directory)
+        let evaluations = report.evaluations.filter { $0.ruleID == "supply.insecure-repository" }
+        #expect(evaluations.allSatisfy { $0.outcome == .notApplicable })
+    }
+}
