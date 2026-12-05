@@ -20,7 +20,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 BACKUP="$(mktemp -d)"
-RUNNER="./scripts/swift-docker.sh"
+RUNNER="${RUNNER:-./scripts/swift-docker.sh}"
 
 restore() {
     local relative saved
@@ -191,6 +191,81 @@ if selected secret-reaches-the-report; then
         'evidence: url.raw,'
     check secret-reaches-the-report "SentinelRedactionTests" \
         "The matched credential is written into the finding's evidence."
+fi
+
+# --- APEX Velocity and Efficiency ---------------------------------------------
+#
+# The same discipline for the performance gates. Each of these is a way to make
+# APEX report a performance result that is better than the truth: a benchmark
+# that never ran, a warmup counted as a measurement, a failure dropped from the
+# sample, two different quantities compared, a missing metric read as zero, a
+# violated budget passed, lost coverage called an improvement.
+
+if selected unauthorized-execution; then
+    mutate Sources/ApexBenchmark/BenchmarkRunner.swift \
+        'guard request.authorized else {' \
+        'guard request.authorized || true else {'
+    check unauthorized-execution "BenchmarkExecutionTests" \
+        "A benchmark runs without --allow-benchmark-execution."
+fi
+
+if selected warmup-counted-as-measurement; then
+    mutate Sources/ApexPerformance/BenchmarkEvidence.swift \
+        'iterations.filter { $0.role == .measured }' \
+        'iterations'
+    check warmup-counted-as-measurement "BenchmarkExecutionTests|PerformanceStatisticsTests" \
+        "Warmup iterations reach the statistics, so a cold first run flatters or spoils the summary."
+fi
+
+if selected failed-iterations-dropped; then
+    mutate Sources/ApexBenchmark/BenchmarkRunner.swift \
+        'failedMeasuredIterations: failedMeasured,' \
+        'failedMeasuredIterations: 0,'
+    check failed-iterations-dropped "BenchmarkExecutionTests" \
+        "Iterations that failed are counted as none, so a benchmark that never succeeded reports as measured."
+fi
+
+if selected incompatible-units-compared; then
+    mutate Sources/ApexPerformance/Comparison.swift \
+        'if current.unit != baseline.unit || current.method != baseline.method || current.scope != baseline.scope {' \
+        'if false {'
+    check incompatible-units-compared "BenchmarkComparisonTests" \
+        "Two measurements in different units, by different methods or at different scopes are compared as one quantity."
+fi
+
+if selected changed-scope-treated-as-equivalent; then
+    mutate Sources/ApexPerformance/Comparison.swift \
+        'if current.unit != baseline.unit || current.method != baseline.method || current.scope != baseline.scope {' \
+        'if current.unit != baseline.unit || current.method != baseline.method {'
+    check changed-scope-treated-as-equivalent "BenchmarkComparisonTests" \
+        "A metric measured at a new scope is compared with the old scope's numbers as though they were the same measurement."
+fi
+
+if selected missing-metric-read-as-zero; then
+    mutate Sources/ApexPerformance/Budgets.swift \
+        "guard let statistics = result.recomputedStatistics().first(where: { \$0.metricID == budget.metric }) else {
+            return missing(\"Benchmark '\\(budget.benchmark)' collected no observation of '\\(budget.metric)'.\")
+        }" \
+        "let statistics = result.recomputedStatistics().first(where: { \$0.metricID == budget.metric })
+            ?? MetricStatistics(metricID: budget.metric, unit: budget.unit, method: .monotonicClock, scope: .targetProcess, sampleCount: 1, minimum: 0, maximum: 0, mean: 0, median: 0)"
+    check missing-metric-read-as-zero "PerformanceBudgetTests" \
+        "A metric the run never measured is read as zero, so every budget on it passes."
+fi
+
+if selected violated-budget-reported-as-passing; then
+    mutate Sources/ApexPerformance/Budgets.swift \
+        'if let maximum = budget.maximum, observed > maximum {' \
+        'if let maximum = budget.maximum, observed > maximum, false {'
+    check violated-budget-reported-as-passing "PerformanceBudgetTests" \
+        "A statistic above the budget's maximum is reported as satisfied."
+fi
+
+if selected lost-coverage-called-improvement; then
+    mutate Sources/ApexPerformance/Comparison.swift \
+        'comparison.benchmarksMissingFromCurrent = baselineIDs.filter { !currentIDs.contains($0) }' \
+        'comparison.benchmarksMissingFromCurrent = []'
+    check lost-coverage-called-improvement "BenchmarkComparisonTests" \
+        "A benchmark the baseline measured and this run did not is silently dropped, so fewer benchmarks reads as a clean comparison."
 fi
 
 printf '\n'
