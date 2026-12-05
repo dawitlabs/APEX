@@ -1,0 +1,109 @@
+# Prepared, not yet executed. No run of this workflow has been dispatched, so
+# nothing here is claimed to pass. YAML that parses is not a passing build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Least privilege: the jobs only read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux — Swift 6.1
+    runs-on: ubuntu-24.04
+    container:
+      image: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain identity
+        run: |
+          swift --version
+          swift package --version
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Test
+        run: swift test
+
+      - name: Build release
+        run: swift build -c release
+
+      # APEX verifies itself with the binary just built. --allow-manifest is
+      # safe here because the manifest being evaluated is this repository's own.
+      - name: Verify APEX with APEX
+        run: |
+          .build/release/apex doctor .
+          .build/release/apex inspect . --json > /dev/null
+          .build/release/apex verify . --checks all --allow-manifest --allow-build --allow-test
+          .build/release/apex report . --format markdown
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apex-evidence-linux
+          path: .apex/evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Prepared, and never executed: no macOS run has happened, so macOS support is
+  # not claimed. The first green run here is what makes that claim allowed.
+  macos:
+    name: macOS — Swift 6.1
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain identity
+        run: |
+          swift --version
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-path
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Test
+        run: swift test
+
+      # The macOS capability probes in EnvironmentProbe have never been
+      # executed. This step is what will first exercise them.
+      - name: Verify APEX with APEX
+        run: |
+          .build/debug/apex doctor . --json
+          .build/debug/apex verify . --checks all --allow-manifest --allow-build --allow-test
+
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No build artifacts or evidence committed
+        run: |
+          if git ls-files | grep -E '^(\.build/|\.apex/evidence/|\.apex/scratch/)'; then
+            echo "build artifacts or evidence are tracked; they belong in .gitignore"
+            exit 1
+          fi
+
+      # These markers are banned by CONTRIBUTING.md; notes belong in Documentation/.
+      - name: No leftover markers in sources
+        run: |
+          if grep -rnE '(TODO|FIXME|HACK|XXX):' Sources/ Tests/; then
+            echo "leftover marker found; move the note to Documentation/"
+            exit 1
+          fi
+
+      - name: Licence and notice present
+        run: test -s LICENSE && test -s NOTICE
