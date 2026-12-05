@@ -34,7 +34,7 @@ public enum ApexError: Error, CustomStringConvertible, Equatable {
         case .configurationInvalid(let reason):
             return "invalid configuration: \(reason)"
         case .unsupportedSchemaVersion(let found, let supported):
-            return "configuration schemaVersion \(found) is not supported by APEX \(Apex.version) (supports \(supported))"
+            return "schemaVersion \(found) is not supported by APEX \(Apex.version) (supports \(supported))"
         case .executableNotFound(let name):
             return "executable not found on PATH: \(name)"
         case .processFailedToStart(let executable, let reason):

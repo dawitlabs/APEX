@@ -32,6 +32,16 @@ struct CommandLineInput: Sendable {
         return parsed
     }
 
+    /// A seed is an unsigned 64-bit value, so the whole range a generator
+    /// accepts can be written on the command line.
+    func unsignedInteger(_ name: String) throws -> UInt64? {
+        guard let raw = values[name] else { return nil }
+        guard let parsed = UInt64(raw) else {
+            throw ApexError.invalidArgument("--\(name) expects a whole number of zero or more, got '\(raw)'")
+        }
+        return parsed
+    }
+
     /// A tolerance between 0 and 1, read as a fraction of the baseline.
     func fraction(_ name: String) throws -> Double? {
         guard let raw = values[name] else { return nil }

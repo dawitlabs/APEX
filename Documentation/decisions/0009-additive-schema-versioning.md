@@ -28,7 +28,7 @@ the decoder with a documented default:
 - A version 1 file decodes with the new fields at their defaults. Nothing
   fails, and nothing is inferred that the file did not say.
 - A version APEX does not know is **refused by name**, not guessed at:
-  `configuration schemaVersion 7 is not supported by APEX 0.1.0 (supports 2)`.
+  `schemaVersion 7 is not supported by APEX 0.1.0 (supports 2)`.
 - **A file is never rewritten as a side effect of being read.** `apex init
   --force` is the only path that replaces a configuration, and it says so.
 - Historical evidence is never upgraded. A record written at schema 1 stays at

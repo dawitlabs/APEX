@@ -13,6 +13,7 @@ enum Help {
         ("rules", "List the Sentinel rules, or explain one in full"),
         ("baseline", "Accept the findings a project has today, or inspect what was accepted"),
         ("benchmark", "Measure a declared workload, compare runs and enforce performance budgets"),
+        ("experience", "Verify interaction and media traces against declared lifecycle contracts"),
     ]
 
     /// The rule list is generated from the rules this build ships, for the same
@@ -77,6 +78,8 @@ enum Help {
       apex rules explain android.debuggable-manifest
       apex baseline create ./MyRepo --note "accepted at adoption"
       apex diff ./MyPackage --baseline .apex/evidence/run-A.json
+      apex experience contracts ./MyApp
+      apex experience validate ./MyApp --file traces/checkout.json
 
     'path' defaults to the current directory. Run 'apex <command> --help' for
     the options a command accepts.
@@ -462,6 +465,78 @@ enum Help {
       apex benchmark import --file macrobenchmark.json --tool "Jetpack Macrobenchmark"
     """
 
+    static let experience = """
+    apex experience — verify interaction and media traces against declared contracts
+
+    USAGE
+      apex experience contracts     [path]
+      apex experience validate      [path] --file <trace>
+      apex experience inspect       [path] --file <trace>
+      apex experience measure       [path] --file <trace>
+      apex experience accessibility [path]
+      apex experience synthesize    --output <path> [--scenarios N] [--events N] [--seed N]
+
+    APEX records no interaction events. It reads a trace somebody else's
+    instrumentation produced, in the versioned format documented in
+    Documentation/experience/interaction-evidence.md, and evaluates it against
+    the contracts in .apex/experience.json.
+
+    Every invariant is opt-in. A scenario no contract claims is reported as
+    having no contract, never as a pass, and an invariant the events cannot
+    decide is reported as inconclusive. Both fail the command.
+
+    SUBCOMMANDS
+      contracts       Print what this project declares, and what can be evaluated
+      validate        Evaluate the declared contracts against a trace
+      inspect         Report a trace's shape, provenance and derived measurements
+      measure         Derive the interaction metrics as an APEX performance run
+      accessibility   Evaluate the declared colour and touch-target requirements
+      synthesize      Write a reproducible synthetic trace
+
+    OPTIONS
+      --file <path>       The trace to read (validate, inspect, measure)
+      --producer <name>   Override the producer named in the document
+      --redact            Strip owner identifiers before verification
+      --metrics           With 'contracts': print the interaction metric catalogue
+      --invariants        With 'contracts': print every lifecycle invariant
+      --format <format>   terminal (default), json, markdown
+      --output <path>     Write the report to a file; the trace path for synthesize
+      --no-save           With 'measure': do not store the derived run
+      --scenarios <n>     With 'synthesize': how many runs of the scenario
+      --events <n>        With 'synthesize': roughly how many events per run
+      --seed <n>          With 'synthesize': the generator seed (default 1)
+
+    MEASUREMENT AND BUDGETS
+      'apex experience measure' writes an APEX performance run whose source is
+      imported_external, because APEX derived the numbers from events it did not
+      record. There is no separate comparison or gate: the run goes into
+      .apex/performance/runs, and 'apex benchmark compare', 'apex benchmark gate'
+      and 'apex benchmark accept' work on it unchanged. A budget names the
+      scenario id as its benchmark.
+
+    WHAT A TRACE DOES NOT ESTABLISH
+      A trace establishes what it reports. APEX did not record it, cannot tell
+      whether its producer recorded everything that happened, and never treats an
+      emitted event as proof that an actuator fired, a frame was displayed or a
+      sound was heard.
+
+    EXIT CODES
+      0  every declared invariant that the events could decide held
+      1  a violation, a defective trace, or a scenario nothing was established for
+      2  the invocation was wrong, or there is no trace to read
+      3  APEX could not do the work
+
+    EXAMPLES
+      apex experience contracts --invariants
+      apex experience contracts --metrics
+      apex experience validate . --file Fixtures/InteractionTraces/checkout-valid.json
+      apex experience validate . --file traces/checkout.json --format markdown
+      apex experience measure . --file traces/checkout.json
+      apex benchmark gate . --benchmark checkout.tap-to-commit
+      apex experience accessibility . --format json
+      apex experience synthesize --output /tmp/trace.json --events 600 --seed 7
+    """
+
     static func text(for command: String?) -> String? {
         switch command {
         case nil: return root
@@ -475,6 +550,7 @@ enum Help {
         case "rules": return rules
         case "baseline": return baseline
         case "benchmark": return benchmark
+        case "experience": return experience
         default: return nil
         }
     }

@@ -10,7 +10,8 @@ let package = Package(
             name: "ApexKit",
             targets: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark", "ApexReporting",
+                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
+                "ApexExperience", "ApexReporting",
             ]
         ),
     ],
@@ -43,22 +44,38 @@ let package = Package(
         // process itself, because per-child CPU time and peak resident set
         // size exist only in the rusage wait4 fills in.
         .target(name: "ApexBenchmark", dependencies: ["ApexCore", "ApexDiscovery", "ApexPerformance"]),
+        // Interaction and media evidence: the trace format, the lifecycle
+        // verifier, the derived interaction metrics, the accessibility policy
+        // evaluator and its own Sentinel rules. Like ApexSentinel it depends on
+        // neither ApexVerification nor ApexBenchmark, so a trace can be
+        // imported, validated, measured and judged by code that cannot spawn a
+        // process or reach a network
+        // ([ADR 0016](Documentation/decisions/0016-interaction-evidence-module.md)).
+        .target(
+            name: "ApexExperience",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance"]
+        ),
         // Renders and compares evidence. Deliberately cannot execute anything:
         // it does not link either engine, either adapter or the benchmark
         // executor.
-        .target(name: "ApexReporting", dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance"]),
+        .target(
+            name: "ApexReporting",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance", "ApexExperience"]
+        ),
         .executableTarget(
             name: "ApexCLI",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark", "ApexReporting",
+                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
+                "ApexExperience", "ApexReporting",
             ]
         ),
         .testTarget(
             name: "ApexTests",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark", "ApexReporting",
+                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
+                "ApexExperience", "ApexReporting",
             ]
         ),
     ],

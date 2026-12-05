@@ -1,4 +1,7 @@
+import ApexCore
+import ApexExperience
 import ApexKotlin
+import ApexPerformance
 import ApexSentinel
 import ApexSwift
 import ApexVerification
@@ -17,5 +20,22 @@ enum Adapters {
     /// adapters are, and the engine sorts them into a deterministic order.
     static let sentinel = RuleEngine(
         rules: UniversalRules.all + AppleSentinelRules.all + AndroidSentinelRules.all
+            + ExperienceSentinelRules.all
     )
+
+    /// Metric descriptors declared outside `ApexPerformance`, registered once
+    /// before any command runs so that a budget or a benchmark definition can
+    /// resolve one to its unit.
+    ///
+    /// Composed here for the same reason the rules are: the CLI is the only
+    /// place that knows every module in the build. A clash is a programming
+    /// error in this list, so it traps rather than being reported to the user
+    /// as a problem with their project.
+    static func registerMetrics() {
+        do {
+            try MetricCatalogue.register(ExperienceMetricCatalogue.all)
+        } catch {
+            fatalError("the metric catalogues this build composes collide: \(error)")
+        }
+    }
 }

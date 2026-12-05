@@ -20,6 +20,7 @@ struct ApexMain {
         "rules": [],
         "baseline": ["force"],
         "benchmark": ["allow-benchmark-execution", "no-save", "force", "metrics"],
+        "experience": ["no-save", "metrics", "invariants", "redact"],
     ]
 
     private static let commandValues: [String: Set<String>] = [
@@ -36,6 +37,7 @@ struct ApexMain {
             "benchmark", "warmup", "iterations", "timeout", "format", "output",
             "run", "baseline", "current", "file", "tool", "statistic", "tolerance",
         ],
+        "experience": ["format", "output", "file", "producer", "scenarios", "events", "seed"],
     ]
 
     /// Commands whose first positional is a subcommand rather than a path, so
@@ -44,6 +46,7 @@ struct ApexMain {
         "rules": ["list", "explain"],
         "baseline": ["create", "inspect"],
         "benchmark": ["list", "run", "import", "inspect", "compare", "gate", "accept"],
+        "experience": ["contracts", "validate", "inspect", "measure", "accessibility", "synthesize"],
     ]
 
     /// Splits a comma-separated option value, dropping empty entries.
@@ -60,6 +63,10 @@ struct ApexMain {
     }
 
     static func run(arguments: [String]) async -> ApexExitCode {
+        // Before anything parses: a budget or a benchmark definition naming an
+        // interaction metric has to be able to resolve it to a unit.
+        Adapters.registerMetrics()
+
         // The command name is read before full parsing so that each command's
         // own options are known, and an unknown option is still an error.
         let commandName = arguments.first(where: { !$0.hasPrefix("-") })
@@ -258,6 +265,35 @@ struct ApexMain {
                     return try commands.benchmarkAccept(path: path, options: options)
                 default:
                     return try commands.benchmarkList(path: path, options: options)
+                }
+            case "experience":
+                let options = Commands.ExperienceOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    filePath: input.value("file"),
+                    producer: input.value("producer"),
+                    save: !input.boolean("no-save"),
+                    showMetrics: input.boolean("metrics"),
+                    showInvariants: input.boolean("invariants"),
+                    scenarios: try input.integer("scenarios"),
+                    events: try input.integer("events"),
+                    seed: try input.unsignedInteger("seed"),
+                    redact: input.boolean("redact")
+                )
+                switch subcommand {
+                case "validate":
+                    return try commands.experienceValidate(path: path, options: options)
+                case "inspect":
+                    return try commands.experienceInspect(path: path, options: options)
+                case "measure":
+                    return try commands.experienceMeasure(path: path, options: options)
+                case "accessibility":
+                    return try commands.experienceAccessibility(path: path, options: options)
+                case "synthesize":
+                    return try commands.experienceSynthesize(path: path, options: options)
+                default:
+                    return try commands.experienceContracts(path: path, options: options)
                 }
             default:
                 terminal.failure(ApexError.unknownCommand(input.command ?? "").description)
