@@ -50,7 +50,7 @@ mutate() {
         cp "$ROOT/$relative" "$saved"
         MUTATED+=("$relative")
     fi
-    OLD="$old" NEW="$new" python3 - "$ROOT/$relative" <<'PY'
+    if ! OLD="$old" NEW="$new" python3 - "$ROOT/$relative" <<'PY'
 import os, sys
 path = sys.argv[1]
 old, new = os.environ["OLD"], os.environ["NEW"]
@@ -60,10 +60,14 @@ if count != 1:
     sys.exit(f"anchor appears {count} times in {path}, expected exactly once")
 open(path, "w").write(text.replace(old, new))
 PY
+    then
+        MUTATION_FAILED=1
+    fi
 }
 
 PASSED=0
 FAILED=0
+MUTATION_FAILED=0
 SELECTED=("$@")
 
 selected() {
@@ -77,6 +81,14 @@ selected() {
 check() {
     local name="$1" filter="$2" description="$3"
     printf '\n=== %s ===\n%s\n' "$name" "$description"
+    if [ "$MUTATION_FAILED" -ne 0 ]; then
+        printf 'STALE ANCHOR: the mutation did not apply, so nothing was tested.\n'
+        printf '              The source moved; update this check to match it.\n'
+        MUTATION_FAILED=0
+        FAILED=$((FAILED + 1))
+        restore
+        return
+    fi
     local log="$BACKUP/$name.log"
     $RUNNER swift test --filter "$filter" > "$log" 2>&1
     local code=$?
@@ -124,13 +136,9 @@ check() {
 
 if selected rule-stops-executing; then
     mutate Sources/ApexSentinel/RuleEngine.swift \
-        'for evaluation in evaluations where policy.isMandatory(evaluation.ruleID) && evaluation.outcome.isIncomplete {
-            failures.append(.mandatoryRuleIncomplete(ruleID: evaluation.ruleID, outcome: evaluation.outcome))
-        }' \
-        'for evaluation in evaluations where false {
-            failures.append(.mandatoryRuleIncomplete(ruleID: evaluation.ruleID, outcome: evaluation.outcome))
-        }'
-    check rule-stops-executing "GateTests" \
+        'guard !evaluation.outcome.establishesAbsence, evaluation.outcome != .findings else { continue }' \
+        'guard false else { continue }'
+    check rule-stops-executing "GateTests|MandatoryRuleTests" \
         "A mandatory rule stops running and the gate no longer notices."
 fi
 

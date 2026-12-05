@@ -80,6 +80,46 @@ jobs:
             exit 1
           fi
 
+      # APEX's own policy, with the module graph Package.swift declares as the
+      # architecture rule's input. A crossing fails this step rather than
+      # quietly contradicting ADR 0012.
+      - name: Audit APEX with APEX
+        run: |
+          .build/release/apex audit .
+          .build/release/apex rules list
+          .build/release/apex audit . --format sarif --output apex.sarif
+          .build/release/apex audit . --format markdown --output apex-audit.md
+
+      # The gate must fail on a real finding. A gate nobody has seen fail is
+      # not a gate, so this one is made to fail on purpose: a synthetic project
+      # that crosses a declared boundary must exit 1, and the same audit with
+      # --fail-on never must exit 0 while still printing the finding.
+      - name: The audit gate fails on a finding
+        run: |
+          work="$(mktemp -d)"
+          mkdir -p "${work}/Sources/UI" "${work}/Sources/Database" "${work}/.apex"
+          printf 'import Database\n' > "${work}/Sources/UI/Screen.swift"
+          printf 'public struct Row {}\n' > "${work}/Sources/Database/Row.swift"
+          printf '// swift-tools-version:6.1\nimport PackageDescription\nlet package = Package(name: "Gate", targets: [.target(name: "UI"), .target(name: "Database")])\n' > "${work}/Package.swift"
+          # Written with printf, not a heredoc: a heredoc terminator inside an
+          # indented YAML block never matches at column zero.
+          printf '%s' '{"discovery":{"excludedDirectories":[".apex",".build",".git"],"followSymlinks":false,"maximumFileCount":50000,"sourceRoots":[]},"project":{"name":"Gate"},"reporting":{"evidenceDirectory":".apex/evidence","portablePaths":true},"schemaVersion":3,"sentinel":{"architecture":{"detectCycles":true,"forbidden":[{"from":"ui","reason":"a negative control","to":"database"}],"layers":[{"modules":["UI"],"name":"ui","paths":["Sources/UI"]},{"modules":["Database"],"name":"database","paths":["Sources/Database"]}]},"mandatoryRules":["arch.forbidden-import"]},"verification":{"allowBuildExecution":false,"allowManifestExecution":false,"allowTestExecution":false,"checks":["swift.syntax"],"dockerImage":"swift:6.1","maximumParallelProcesses":2,"timeoutSeconds":600}}' > "${work}/.apex/config.json"
+
+          if .build/release/apex audit "${work}"; then
+            echo "apex audit exited 0 with a forbidden import across a declared boundary"
+            exit 1
+          fi
+          .build/release/apex audit "${work}" --fail-on never | grep -q arch.forbidden-import
+
+          # And a mandatory rule that cannot run must fail too, with no
+          # findings at all: this is the regression that otherwise looks
+          # identical to a clean project.
+          rm -r "${work}/Sources/UI" "${work}/Sources/Database"
+          if .build/release/apex audit "${work}"; then
+            echo "apex audit exited 0 with a mandatory rule that established nothing"
+            exit 1
+          fi
+
       # The documentation examples must be reproducible from this binary. The
       # script regenerates them into a temporary directory, normalizes the
       # fields that differ between two identical runs, and diffs the result
@@ -93,7 +133,10 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: apex-evidence-linux
-          path: .apex/evidence/
+          path: |
+            .apex/evidence/
+            apex.sarif
+            apex-audit.md
           if-no-files-found: warn
           retention-days: 14
 

@@ -143,10 +143,16 @@ Name the rules you actually depend on:
 { "sentinel": { "mandatoryRules": ["arch.forbidden-import", "supply.credential-in-url"] } }
 ```
 
-A mandatory rule that reports `skipped`, `inconclusive`, `not_executed` or
-`infrastructure_error` fails the build. Without this, the most dangerous
-regression in any analysis tool — the rule that quietly stopped running — looks
-identical to a clean project.
+A mandatory rule must reach `passed` or `findings`. Every other outcome fails
+the build, `not_applicable` included: declaring a rule mandatory asserts that
+this project is one the rule applies to, so a rule that found nothing to
+inspect has not met that assertion. Without this, the most dangerous regression
+in any analysis tool — the rule that quietly stopped running, or whose sources
+moved out from under it — looks identical to a clean project.
+
+Mark a rule mandatory only where you mean that. `supply.gradle-wrapper-checksum`
+is mandatory in a Gradle repository and nonsense in a Swift-only one, and the
+gate will tell you so rather than passing.
 
 Two more habits worth having:
 

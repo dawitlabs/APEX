@@ -383,9 +383,13 @@ public struct RuleEngine: Sendable {
             failures.append(.baselineIncompatible(reason: reason))
         }
 
-        // An incomplete mandatory rule fails the gate. This is the rule that
-        // stops a silently disabled or unreadable analysis from passing.
-        for evaluation in evaluations where policy.isMandatory(evaluation.ruleID) && evaluation.outcome.isIncomplete {
+        // A mandatory rule must either establish absence or report findings.
+        // Anything else fails the gate, `not_applicable` included: declaring a
+        // rule mandatory asserts that this project is one the rule applies to,
+        // and a rule that found nothing to inspect has not met that assertion.
+        // It is also indistinguishable, in a report, from a clean project.
+        for evaluation in evaluations where policy.isMandatory(evaluation.ruleID) {
+            guard !evaluation.outcome.establishesAbsence, evaluation.outcome != .findings else { continue }
             failures.append(.mandatoryRuleIncomplete(ruleID: evaluation.ruleID, outcome: evaluation.outcome))
         }
 

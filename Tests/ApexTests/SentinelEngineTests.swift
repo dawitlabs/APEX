@@ -824,3 +824,75 @@ struct FileReaderTests {
         #expect(failure(reader, "bad.txt") == .notValidUTF8)
     }
 }
+
+@Suite("Mandatory rules")
+struct MandatoryRuleTests {
+    /// Declaring a rule mandatory asserts that this project is one the rule
+    /// applies to. A `not_applicable` outcome has not met that assertion, and
+    /// in a report it is indistinguishable from a clean project.
+    @Test("A mandatory rule that found nothing to inspect fails the gate")
+    func mandatoryNotApplicableFails() throws {
+        let directory = try TemporaryDirectory()
+        try writeSwiftPackage(directory)
+        var policy = SentinelPolicy.default
+        // An Android rule in a Swift-only project: nothing to inspect.
+        policy.mandatoryRules = ["android.debuggable-manifest"]
+        let report = try audit(directory, policy: policy)
+        #expect(report.outcome("android.debuggable-manifest") == .notApplicable)
+        #expect(report.findings.isEmpty)
+        #expect(report.passed == false)
+        #expect(report.gateFailures.contains { $0.contains("android.debuggable-manifest") })
+    }
+
+    @Test("A mandatory rule that passes satisfies the gate")
+    func mandatoryPassedSatisfies() throws {
+        let directory = try TemporaryDirectory()
+        try writeSwiftPackage(directory, sources: [
+            "Sources/UI/Screen.swift": "struct Screen {}\n",
+            "Sources/Database/Row.swift": "struct Row {}\n",
+        ])
+        var policy = twoLayerPolicy()
+        policy.mandatoryRules = ["arch.forbidden-import"]
+        let report = try audit(directory, policy: policy)
+        #expect(report.outcome("arch.forbidden-import") == .passed)
+        #expect(report.passed)
+    }
+
+    /// A mandatory rule that reports findings has done its job; the findings
+    /// themselves are what fails the gate, at the configured threshold.
+    @Test("A mandatory rule reporting findings is not also an incompleteness failure")
+    func mandatoryFindingsIsNotIncomplete() throws {
+        let directory = try TemporaryDirectory()
+        try writeSwiftPackage(directory, sources: [
+            "Sources/UI/Screen.swift": "import Database\n",
+            "Sources/Database/Row.swift": "struct Row {}\n",
+        ])
+        var policy = twoLayerPolicy()
+        policy.mandatoryRules = ["arch.forbidden-import"]
+        policy.failOn = "never"
+        let report = try audit(directory, policy: policy)
+        #expect(report.findings.count == 1)
+        #expect(report.gateFailures.isEmpty)
+        #expect(report.passed)
+    }
+
+    /// The whole point: a mandatory rule whose sources disappeared must not
+    /// look like a project that has no boundary violations.
+    @Test("A mandatory rule left with no sources fails rather than reporting clean")
+    func mandatoryLosesItsSources() throws {
+        let directory = try TemporaryDirectory()
+        try writeSwiftPackage(directory, sources: [
+            "Sources/UI/Screen.swift": "import Database\n",
+            "Sources/Database/Row.swift": "struct Row {}\n",
+        ])
+        var policy = twoLayerPolicy()
+        policy.mandatoryRules = ["arch.forbidden-import"]
+        #expect(try audit(directory, policy: policy).passed == false)
+
+        try FileManager.default.removeItem(at: directory.url.appendingPathComponent("Sources/UI"))
+        try FileManager.default.removeItem(at: directory.url.appendingPathComponent("Sources/Database"))
+        let after = try audit(directory, policy: policy)
+        #expect(after.findings.isEmpty)
+        #expect(after.passed == false, "no findings because nothing was inspected is not a pass")
+    }
+}

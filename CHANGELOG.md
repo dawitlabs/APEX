@@ -32,8 +32,9 @@ no way to obtain one
 - **Eight rule outcomes**, of which only `passed` establishes that a defect is
   absent. `skipped`, `inconclusive`, `not_executed`, `unsupported`,
   `not_applicable` and `infrastructure_error` are each reported as themselves,
-  and a rule named in `sentinel.mandatoryRules` that is incomplete fails the
-  gate.
+  and a rule named in `sentinel.mandatoryRules` must reach `passed` or
+  `findings` or the gate fails — `not_applicable` included, since declaring a
+  rule mandatory asserts it applies to this project.
 - **Severity separated from evidence quality.** A finding says how much it
   would matter and, independently, how it was established: `structured`,
   `lexical`, `derived` or `declared`. Nothing is `proven`, and there are no
@@ -87,6 +88,11 @@ no way to obtain one
   loopback set nor an operator's `allowedInsecureHosts` entry, and
   `supply.insecure-repository` reported loopback hosts while its own limitation
   text said it does not.
+- A **mandatory** rule reporting `not_applicable` satisfied the gate, because
+  `not_applicable` is not an incomplete outcome. A project whose declared
+  layers were deleted therefore audited at exit 0 with no findings, which is
+  indistinguishable from a clean project. A mandatory rule now has to pass or
+  report findings. Found by running the new CI step rather than by reading it.
 - In a directory holding both `Package.swift` and `build.gradle.kts`, the
   swiftpm and gradle components are rooted at the same path and both claimed
   the same build script, so one plaintext endpoint was reported twice with two

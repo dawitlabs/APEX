@@ -90,7 +90,10 @@ public enum GateFailure: Equatable, Sendable, CustomStringConvertible {
         case .findingsAtOrAboveThreshold(let count, let threshold):
             return "\(count) new finding\(count == 1 ? "" : "s") at or above the '\(threshold.rawValue)' threshold"
         case .mandatoryRuleIncomplete(let ruleID, let outcome):
-            return "mandatory rule '\(ruleID)' is '\(outcome.rawValue)', so it established nothing"
+            let why = outcome == .notApplicable
+                ? "it found nothing in this project to inspect, and policy declares it mandatory here"
+                : "it established nothing"
+            return "mandatory rule '\(ruleID)' is '\(outcome.rawValue)': \(why)"
         case .baselineRequiredButMissing(let path):
             return "a baseline is required by policy and none exists at \(path)"
         case .baselineIncompatible(let reason):

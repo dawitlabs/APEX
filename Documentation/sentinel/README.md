@@ -104,10 +104,12 @@ defect is absent.
 | `inconclusive` | no | its input existed and could not be read or parsed |
 | `infrastructure_error` | no | APEX itself failed |
 
-`apex audit` prints the incomplete ones under their own heading, and a rule
-listed in `sentinel.mandatoryRules` that is incomplete fails the gate. That is
-the mechanism that stops a silently disabled analysis from looking like a clean
-project.
+`apex audit` prints the incomplete ones under their own heading. A rule listed
+in `sentinel.mandatoryRules` must reach `passed` or `findings`; every other
+outcome fails the gate, `not_applicable` included, because declaring a rule
+mandatory asserts that the rule applies to this project. That is the mechanism
+that stops a silently disabled analysis, or one whose input disappeared, from
+looking like a clean project.
 
 ## The exit contract
 
