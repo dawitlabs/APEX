@@ -34,6 +34,7 @@ struct ExampleTests {
         ("a non-zero recorded duration", #""durationSeconds" : [0-9]+\.[0-9]"#),
         ("a captured-log byte size", #""(standardOutputBytes|standardErrorBytes|byteCount)" : [1-9]"#),
         ("a git revision", #"\b[0-9a-f]{40}\b"#),
+        ("a branch and abbreviated revision", #"git: +\S+ @ [0-9a-f]{7,}"#),
         ("SwiftPM build progress", #"(?m)^\[[0-9]+/[0-9]+\]"#),
     ]
 

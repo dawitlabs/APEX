@@ -88,6 +88,7 @@ normalize() {
         -e 's|logs/[0-9A-Fa-f]{8}([^0-9A-Fa-f]\|$)|logs/<run-id>\1|g' \
         -e 's/-[0-9A-F]{8}\b/-<run-id>/g' \
         -e 's/\b[0-9a-f]{40}\b/<revision>/g' \
+        -e 's|^(  git:   ).* @ .*$|\1<branch> @ <revision>|' \
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/<timestamp>/g' \
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+/<timestamp>/g' \
         -e 's/"durationSeconds" : [0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/"durationSeconds" : 0/g' \

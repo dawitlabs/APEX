@@ -9,7 +9,7 @@ $ /workspace/.build/debug/apex inspect /workspace --limit 4
 APEX 0.1.0 — inventory of APEX
   root:  /workspace
   kinds: android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
-  git:   round-02-universal-foundation @ 43a7479d8db2
+  git:   <branch> @ <revision>
 
 Observed
   manifests:            22

@@ -158,7 +158,7 @@ Limitations:
 Artifacts:
 
 - stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (1226 bytes)
-- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (1249 bytes)
+- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (1248 bytes)
 
 ### `apple.sdk` — Apple SDK verification availability
 
