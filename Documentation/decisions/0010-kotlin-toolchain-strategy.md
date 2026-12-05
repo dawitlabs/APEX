@@ -67,32 +67,62 @@ missing and the exact command the operator would run; the operator runs it.
 
 ### Container identity
 
+> **Corrected 2026-12-05 (Round 02.1).** The paragraph this replaces claimed
+> that the local image id standing in for the registry digest proved this
+> host's image store could not supply a real digest, and that the registry's
+> `6.1` was therefore a newer build. Both claims were wrong, and the reasoning
+> behind them was wrong in a way worth recording: two digests being equal was
+> read as proof of bad metadata, and two digests being different was read as
+> proof of a different image. What the original wording got right is the rule
+> it was protecting, which still stands: never invent a registry digest.
+
 `apex doctor` probes the configured image and compares it against
-`verification.dockerImageDigest` when one is set. Two facts, both verified
-here, decide how that is done:
+`verification.dockerImageDigest` when one is set. Five identities have to be
+kept apart, and the decisive fact is a media type, not an equality:
 
-- `docker image inspect swift:6.1 --format '{{.Id}}'` returns
-  `sha256:5dae70886ecaff388f6f97d5a9448a1104171784626009d0a7b80a923cd1a91f`.
-- `RepoDigests` on this host returns
-  `swift@sha256:5dae70886ecaff…`, **byte-identical to the local image id**. A
-  registry manifest digest is never equal to an image config id, so this value
-  is the id in the digest's place: this host's image store cannot supply a
-  registry digest for the image actually in use.
-- `docker manifest inspect swift:6.1` reports the registry's current
-  linux/amd64 manifest as
-  `sha256:e38e277944fab5b019177455679ffc4fdb2b19dd7eecf37698e5b6c5e58a1710`,
-  built 2026-12-02 from Swift 6.1.3 on Ubuntu 24.04. Its config digest is
-  `sha256:4e3bd2570d55…`, which does not match the local image's id, so **the
-  registry's `6.1` is a newer build than the one this round was verified
-  against.**
+| Identity | Value here |
+| --- | --- |
+| Mutable tag | `swift:6.1` |
+| Multi-platform index digest | `sha256:5dae70886ecaff388f6f97d5a9448a1104171784626009d0a7b80a923cd1a91f` |
+| Platform manifest digest (linux/amd64) | `sha256:e38e277944fab5b019177455679ffc4fdb2b19dd7eecf37698e5b6c5e58a1710` |
+| Platform manifest digest (linux/arm64/v8) | `sha256:f57f1931cda0e3d1b38196857af019a2c58bad2f5edf6a936266838f54a6e304` |
+| Local image configuration id | not reported separately by this host's store |
 
-Therefore `scripts/swift-docker.sh` still pins the tag `swift:6.1` and **no
-digest is pinned in this repository's own configuration**. Pinning
-`sha256:e38e2779…` would claim this round's verification ran on an image it did
-not run on. The digest is recorded here instead, and
-`verification.dockerImageDigest` exists for a project that can establish a
-digest for the image it genuinely uses. That is the brief's rule applied
-literally: do not invent a registry digest from a local image id.
+Measured on the development host on 2026-12-05:
+
+- `docker info` reports `Driver: overlayfs` with
+  `driver-type io.containerd.snapshotter.v1`: this host uses the **containerd
+  image store**. There, `.Id` is the digest of the manifest or index that was
+  pulled, not an image config digest. `.RepoDigests` being byte-identical to
+  `.Id` is therefore the expected result, not a defect.
+- `docker image inspect swift:6.1 --format '{{json .Descriptor}}'` returns
+  `{"mediaType":"application/vnd.oci.image.index.v1+json","digest":"sha256:5dae7088…","size":2625}`.
+  The media type is what settles it: this id is an OCI image **index** digest.
+- `docker manifest inspect swift@sha256:5dae7088…` **resolves against the
+  registry** and returns that index, listing
+  `sha256:e38e2779…` for linux/amd64 and `sha256:f57f1931…` for
+  linux/arm64/v8. So `5dae7088…` is a genuine, pullable registry digest, and
+  `e38e2779…` is its amd64 child — a different level of the same image, not a
+  newer build. The original ADR compared an index digest against a
+  platform manifest digest and read the difference as a rebuild.
+
+Therefore `verification.dockerImageDigest` in this repository's own
+`.apex/config.json` is now pinned to `sha256:5dae7088…`: the index digest of
+the image this round's verification actually ran in, confirmed against the
+registry. `scripts/swift-docker.sh` still names the tag, so the override
+`APEX_SWIFT_IMAGE` keeps working; `apex doctor` is what reports a drift,
+marking the image `incompatible` when the local one is not the pinned one.
+
+`EnvironmentProbe.imageIdentityNotes` implements exactly this rule and is unit
+tested against all five shapes, including the classic image store, where `.Id`
+is a config digest, no descriptor explains the equality, and the probe says the
+value **cannot be established** as pullable rather than calling it invalid.
+
+What remains unreproducible: the registry tag `swift:6.1` is mutable, so a
+machine that pulls it later may get a different index. The pin above turns that
+into a reported mismatch instead of a silent substitution. It does not let that
+machine obtain this exact image if Docker Hub stops serving the digest, and
+APEX still pulls nothing by itself.
 
 ### What was refused
 

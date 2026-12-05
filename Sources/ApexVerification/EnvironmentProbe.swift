@@ -168,7 +168,7 @@ public struct EnvironmentProbe: Sendable {
         do {
             let result = try await runner.run(ProcessInvocation(
                 executable: docker,
-                arguments: ["image", "inspect", image, "--format", "{{.Id}}\t{{json .RepoDigests}}"],
+                arguments: ["image", "inspect", image, "--format", "{{.Id}}\t{{json .RepoDigests}}\t{{json .Descriptor}}"],
                 workingDirectory: workingDirectory,
                 timeout: timeout
             ))
@@ -181,21 +181,17 @@ public struct EnvironmentProbe: Sendable {
             }
             let fields = result.standardOutput.text
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-                .split(separator: "\t", maxSplits: 1)
+                .split(separator: "\t", maxSplits: 2)
                 .map(String.init)
             let imageID = fields.first ?? ""
             let repoDigests = Self.repoDigests(fields.count > 1 ? fields[1] : "")
 
-            var notes: [String] = []
-            if repoDigests.isEmpty {
-                notes.append("This image carries no registry digest locally, so only its local id can be compared. A local id is not a registry digest.")
-            } else if repoDigests.allSatisfy({ $0.hasSuffix(imageID.replacingOccurrences(of: "sha256:", with: "")) }) {
-                // A registry manifest digest is never equal to an image config
-                // id. Where docker reports one as the other, the local store
-                // has no registry digest to give and pinning this value would
-                // pin a local artifact under a registry's name.
-                notes.append("docker reports this image's registry digest as its own local id, so it is not a registry manifest digest and must not be pinned as one. Obtain the real digest with 'docker manifest inspect \(image)'.")
-            }
+            var notes = Self.imageIdentityNotes(
+                image: image,
+                imageID: imageID,
+                repoDigests: repoDigests,
+                descriptorJSON: fields.count > 2 ? fields[2] : ""
+            )
 
             if let expected = expectedDigest {
                 let identities = [imageID] + repoDigests
@@ -205,8 +201,9 @@ public struct EnvironmentProbe: Sendable {
                         detail: "\(image) reports \(identities.map { String($0.prefix(19)) }.joined(separator: ", ")), not the configured \(expected.prefix(19))",
                         exitCode: result.exitCode,
                         notes: notes + [
-                            "verification.dockerImageDigest names the image this project was verified against; the local image is a different one.",
+                            "verification.dockerImageDigest names the image this project was verified against, and no identity this host reports matches it.",
                             "The configured value is compared against both the local image id and its registry digests.",
+                            "Differing digests do not by themselves prove a different image: an index digest and the per-platform manifest digests it lists are different values for one image. Pin the identity this host reports, or resolve the two with 'docker manifest inspect \(image)'.",
                         ]
                     )
                 }
@@ -225,6 +222,57 @@ public struct EnvironmentProbe: Sendable {
                 notes: ["could not query docker: \(error)"]
             )
         }
+    }
+
+    /// Media types that make a digest content-addressable in a registry. A
+    /// value carrying one of these is a manifest or index digest, which is what
+    /// `docker pull image@sha256:...` accepts.
+    static let registryManifestMediaTypes: Set<String> = [
+        "application/vnd.oci.image.index.v1+json",
+        "application/vnd.docker.distribution.manifest.list.v2+json",
+        "application/vnd.oci.image.manifest.v1+json",
+        "application/vnd.docker.distribution.manifest.v2+json",
+    ]
+
+    /// What this host can and cannot establish about the image's identity.
+    ///
+    /// The local id and a registry digest being equal is not by itself evidence
+    /// of bad metadata. Under the containerd image store `.Id` *is* the digest
+    /// of the manifest or index that was pulled, so the two are expected to
+    /// match and the value is pullable. Under the classic store `.Id` is the
+    /// image config digest, which a registry digest never equals. `.Descriptor`
+    /// is what tells the two apart, so it is read rather than guessed at.
+    public static func imageIdentityNotes(
+        image: String,
+        imageID: String,
+        repoDigests: [String],
+        descriptorJSON: String
+    ) -> [String] {
+        let descriptor = (try? JSONSerialization.jsonObject(with: Data(descriptorJSON.utf8))) as? [String: Any]
+        let mediaType = descriptor?["mediaType"] as? String
+        let descriptorDigest = descriptor?["digest"] as? String
+        let idIsManifestDigest = descriptorDigest == imageID
+            && mediaType.map(registryManifestMediaTypes.contains) == true
+
+        if idIsManifestDigest {
+            let kind = mediaType?.contains("index") == true || mediaType?.contains("manifest.list") == true
+                ? "the multi-platform index"
+                : "the platform-specific manifest"
+            return [
+                "This image's local id is the digest of \(kind) docker pulled (\(mediaType ?? "unknown media type")), so it is a registry digest and can be pinned as one.",
+                "Confirm it against the registry with 'docker manifest inspect \(image)@\(imageID)'. An index digest covers every platform; the per-platform manifest digests it lists are different values for the same image.",
+            ]
+        }
+        if repoDigests.isEmpty {
+            return ["This image carries no registry digest locally, so only its local id can be compared. A local id is not a registry digest."]
+        }
+        if repoDigests.allSatisfy({ $0.hasSuffix(imageID.replacingOccurrences(of: "sha256:", with: "")) }) {
+            return [
+                "docker reports this image's registry digest as its own local id, and no descriptor media type confirms the id is a manifest digest, so it cannot be established that this value is pullable.",
+                "Check it before pinning it: 'docker manifest inspect \(image)@\(imageID)' succeeds for a real manifest or index digest and fails for an image config id.",
+            ]
+        }
+        return []
     }
 
     /// `{{json .RepoDigests}}` renders a JSON array of `repo@sha256:...`.

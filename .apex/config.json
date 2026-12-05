@@ -36,6 +36,7 @@
       "apple.sdk"
     ],
     "dockerImage": "swift:6.1",
+    "dockerImageDigest": "sha256:5dae70886ecaff388f6f97d5a9448a1104171784626009d0a7b80a923cd1a91f",
     "maximumParallelProcesses": 2,
     "timeoutSeconds": 600
   }

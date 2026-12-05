@@ -316,24 +316,80 @@ struct DockerImageProbeTests {
         #expect(image.state != .available)
     }
 
-    /// The trap this probe exists to avoid: a local image id presented as a
-    /// registry digest. Pinning it would name a local artifact as a registry
-    /// one.
-    @Test("A registry digest equal to the local image id is called out, not trusted")
-    func localIDMasqueradingAsADigest() async throws {
-        let directory = try TemporaryDirectory()
-        var configuration = ApexConfiguration.makeDefault(projectName: "Fixture")
-        configuration.verification.dockerImage = "swift:6.1"
-        let id = "sha256:5dae70886ecaff388f6f97d5a9448a1104171784626009d0a7b80a923cd1a91f"
-        let runner = FakeProcessRunner(
-            exitCode: 0,
-            standardOutput: "\(id)\t[\"swift@\(id)\"]\n"
+    /// The five identities the brief separates, and the one rule that decides
+    /// between them: the descriptor's media type, not whether two values match.
+    ///
+    /// `id` here is the real value this repository's `swift:6.1` reports, and
+    /// `amd64` is the platform manifest the registry lists inside that index.
+    private static let id = "sha256:5dae70886ecaff388f6f97d5a9448a1104171784626009d0a7b80a923cd1a91f"
+    private static let amd64 = "sha256:e38e277944fab5b019177455679ffc4fdb2b19dd7eecf37698e5b6c5e58a1710"
+
+    /// The defect this replaces: the probe inferred bad metadata from the local
+    /// id and the registry digest being equal. Under the containerd image store
+    /// they are equal because `.Id` is the digest of the pulled index, and
+    /// `docker manifest inspect swift@sha256:5dae7088…` resolves it.
+    @Test("An id that is the pulled index's digest is reported as a pinnable registry digest")
+    func indexDigestIsAPinnableDigest() {
+        let notes = EnvironmentProbe.imageIdentityNotes(
+            image: "swift:6.1",
+            imageID: Self.id,
+            repoDigests: ["swift@\(Self.id)"],
+            descriptorJSON: """
+            {"mediaType":"application/vnd.oci.image.index.v1+json","digest":"\(Self.id)","size":2625}
+            """
         )
-        let report = await EnvironmentProbe(runner: runner).run(
-            configuration: configuration,
-            workingDirectory: directory.url.path
+        #expect(notes.contains { $0.contains("can be pinned as one") })
+        #expect(notes.contains { $0.contains("multi-platform index") })
+        #expect(notes.contains { $0.contains("must not be pinned") } == false)
+    }
+
+    @Test("A platform-specific manifest digest is named as such, not as an index")
+    func platformManifestDigestIsDistinguished() {
+        let notes = EnvironmentProbe.imageIdentityNotes(
+            image: "swift:6.1",
+            imageID: Self.amd64,
+            repoDigests: ["swift@\(Self.amd64)"],
+            descriptorJSON: """
+            {"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"\(Self.amd64)","size":1729}
+            """
         )
-        guard let image = report.capability("docker.image"), image.state != .missing else { return }
-        #expect(image.notes.contains { $0.contains("must not be pinned as one") })
+        #expect(notes.contains { $0.contains("platform-specific manifest") })
+        #expect(notes.contains { $0.contains("multi-platform index") } == false)
+    }
+
+    /// The classic image store, where `.Id` is the image config digest. There
+    /// the equality genuinely is unexplained, so the probe says it cannot be
+    /// established rather than either trusting or condemning the value.
+    @Test("With no descriptor to explain it, an id-shaped digest is called unestablished, not invalid")
+    func withoutADescriptorTheClaimIsWithheld() {
+        let notes = EnvironmentProbe.imageIdentityNotes(
+            image: "swift:6.1",
+            imageID: Self.id,
+            repoDigests: ["swift@\(Self.id)"],
+            descriptorJSON: ""
+        )
+        #expect(notes.contains { $0.contains("cannot be established that this value is pullable") })
+        #expect(notes.contains { $0.contains("docker manifest inspect swift:6.1@\(Self.id)") })
+    }
+
+    @Test("A descriptor whose digest is not the image id does not vouch for the id")
+    func mismatchedDescriptorDoesNotVouch() {
+        let notes = EnvironmentProbe.imageIdentityNotes(
+            image: "swift:6.1",
+            imageID: Self.id,
+            repoDigests: ["swift@\(Self.id)"],
+            descriptorJSON: """
+            {"mediaType":"application/vnd.oci.image.index.v1+json","digest":"\(Self.amd64)","size":2625}
+            """
+        )
+        #expect(notes.contains { $0.contains("can be pinned as one") } == false)
+    }
+
+    @Test("An image with no registry digest at all says only its local id is comparable")
+    func noRegistryDigest() {
+        let notes = EnvironmentProbe.imageIdentityNotes(
+            image: "swift:6.1", imageID: Self.id, repoDigests: [], descriptorJSON: ""
+        )
+        #expect(notes.contains { $0.contains("no registry digest locally") })
     }
 }
