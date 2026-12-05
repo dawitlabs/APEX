@@ -5,7 +5,10 @@ import Foundation
 /// The schema version is checked before any other field is decoded so that a
 /// newer configuration fails with an explicit message instead of a Codable error.
 public struct ApexConfiguration: Codable, Equatable, Sendable {
-    public static let currentSchemaVersion = 1
+    public static let currentSchemaVersion = 2
+    /// Version 1 is read unchanged. Every field added in version 2 is optional,
+    /// so an APEX 0.1 configuration stays valid and is never rewritten.
+    public static let supportedSchemaVersions = [1, 2]
     public static let defaultRelativePath = ".apex/config.json"
 
     public var schemaVersion: Int
@@ -53,17 +56,100 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
         public var followSymlinks: Bool
         /// Hard ceiling on files inspected, so a mistargeted root cannot walk a whole disk.
         public var maximumFileCount: Int
+        /// File names ending with one of these are not classified as sources.
+        /// Added in schema 2; absent means no file-level exclusion.
+        public var excludedSourceSuffixes: [String]?
 
         public init(
             sourceRoots: [String] = [],
             excludedDirectories: [String] = DiscoveryOptions.defaultExcludedDirectories,
             followSymlinks: Bool = false,
-            maximumFileCount: Int = 50_000
+            maximumFileCount: Int = 50_000,
+            excludedSourceSuffixes: [String]? = nil
         ) {
             self.sourceRoots = sourceRoots
             self.excludedDirectories = excludedDirectories
             self.followSymlinks = followSymlinks
             self.maximumFileCount = maximumFileCount
+            self.excludedSourceSuffixes = excludedSourceSuffixes
+        }
+    }
+
+    /// Per-component verification policy, selected by the component id that
+    /// `apex inspect` prints. A component with no entry uses the top-level policy.
+    public struct ComponentPolicy: Codable, Equatable, Sendable {
+        public var id: String
+        public var checks: [String]?
+        public var allowBuildExecution: Bool?
+        public var allowTestExecution: Bool?
+        public var allowManifestExecution: Bool?
+
+        public init(
+            id: String,
+            checks: [String]? = nil,
+            allowBuildExecution: Bool? = nil,
+            allowTestExecution: Bool? = nil,
+            allowManifestExecution: Bool? = nil
+        ) {
+            self.id = id
+            self.checks = checks
+            self.allowBuildExecution = allowBuildExecution
+            self.allowTestExecution = allowTestExecution
+            self.allowManifestExecution = allowManifestExecution
+        }
+    }
+
+    /// Swift-adapter settings. Type checking needs a compilation context, so the
+    /// source groups it may check are stated here rather than guessed.
+    public struct SwiftPolicy: Codable, Equatable, Sendable {
+        /// Each group is type-checked as one compiler invocation, with every
+        /// file in the group on the command line. Paths are relative to the
+        /// project root.
+        public var typecheckSourceGroups: [[String]]?
+        /// When no group is configured, type-check the files APEX judges
+        /// self-contained. Defaults to true.
+        public var typecheckSelfContainedSources: Bool?
+
+        public init(typecheckSourceGroups: [[String]]? = nil, typecheckSelfContainedSources: Bool? = nil) {
+            self.typecheckSourceGroups = typecheckSourceGroups
+            self.typecheckSelfContainedSources = typecheckSelfContainedSources
+        }
+    }
+
+    /// Kotlin-adapter settings. Nothing here is inferred from the project: a
+    /// Gradle task is run only when it is named.
+    public struct KotlinPolicy: Codable, Equatable, Sendable {
+        /// Gradle tasks authorized for `kotlin.gradle.compile`. No default:
+        /// `compileKotlin` does not exist in every Gradle build.
+        public var gradleCompileTasks: [String]?
+        /// Gradle tasks authorized for `kotlin.gradle.test`.
+        public var gradleTestTasks: [String]?
+        /// Use the project's own `gradlew`. Defaults to false: a wrapper script
+        /// and its JAR are project-controlled executable content.
+        public var allowProjectWrapper: Bool?
+        /// Pass `--offline` to Gradle. Defaults to true.
+        public var offline: Bool?
+        /// Directories, relative to the component, holding JUnit XML results.
+        /// Defaults to `build/test-results`.
+        public var testResultDirectories: [String]?
+        /// Files, relative to the project root, holding self-contained Kotlin
+        /// sources for `kotlin.compile`.
+        public var standaloneSources: [String]?
+
+        public init(
+            gradleCompileTasks: [String]? = nil,
+            gradleTestTasks: [String]? = nil,
+            allowProjectWrapper: Bool? = nil,
+            offline: Bool? = nil,
+            testResultDirectories: [String]? = nil,
+            standaloneSources: [String]? = nil
+        ) {
+            self.gradleCompileTasks = gradleCompileTasks
+            self.gradleTestTasks = gradleTestTasks
+            self.allowProjectWrapper = allowProjectWrapper
+            self.offline = offline
+            self.testResultDirectories = testResultDirectories
+            self.standaloneSources = standaloneSources
         }
     }
 
@@ -78,6 +164,17 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
         public var maximumParallelProcesses: Int
         /// Container image used by the documented Docker workflow, probed by `apex doctor`.
         public var dockerImage: String?
+        /// Registry digest the configured image is expected to have. When set,
+        /// `apex doctor` reports a mismatch as `incompatible`.
+        public var dockerImageDigest: String?
+        /// Ecosystems to verify. Absent means every ecosystem APEX detects.
+        public var ecosystems: [String]?
+        /// Components to verify, and their per-component overrides.
+        public var components: [ComponentPolicy]?
+        /// Capability ids `apex doctor --require` must find available.
+        public var requiredCapabilities: [String]?
+        public var swift: SwiftPolicy?
+        public var kotlin: KotlinPolicy?
 
         public init(
             allowBuildExecution: Bool = false,
@@ -86,7 +183,13 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
             checks: [String] = ["swift.syntax"],
             timeoutSeconds: Int = 600,
             maximumParallelProcesses: Int = 2,
-            dockerImage: String? = nil
+            dockerImage: String? = nil,
+            dockerImageDigest: String? = nil,
+            ecosystems: [String]? = nil,
+            components: [ComponentPolicy]? = nil,
+            requiredCapabilities: [String]? = nil,
+            swift: SwiftPolicy? = nil,
+            kotlin: KotlinPolicy? = nil
         ) {
             self.allowBuildExecution = allowBuildExecution
             self.allowTestExecution = allowTestExecution
@@ -95,6 +198,17 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
             self.timeoutSeconds = timeoutSeconds
             self.maximumParallelProcesses = maximumParallelProcesses
             self.dockerImage = dockerImage
+            self.dockerImageDigest = dockerImageDigest
+            self.ecosystems = ecosystems
+            self.components = components
+            self.requiredCapabilities = requiredCapabilities
+            self.swift = swift
+            self.kotlin = kotlin
+        }
+
+        public func policy(forComponent id: String?) -> ComponentPolicy? {
+            guard let id else { return nil }
+            return components?.first { $0.id == id }
         }
     }
 
@@ -114,7 +228,7 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
     }
 
     public func validated() throws -> ApexConfiguration {
-        guard schemaVersion == Self.currentSchemaVersion else {
+        guard Self.supportedSchemaVersions.contains(schemaVersion) else {
             throw ApexError.unsupportedSchemaVersion(found: schemaVersion, supported: Self.currentSchemaVersion)
         }
         guard !project.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -141,7 +255,33 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
               !reporting.evidenceDirectory.split(separator: "/").contains("..") else {
             throw ApexError.configurationInvalid(reason: "reporting.evidenceDirectory must be inside the project root")
         }
+        for raw in verification.ecosystems ?? [] {
+            _ = try Ecosystem.parse(raw)
+        }
+        for group in verification.swift?.typecheckSourceGroups ?? [] {
+            guard !group.isEmpty else {
+                throw ApexError.configurationInvalid(reason: "verification.swift.typecheckSourceGroups must not contain an empty group")
+            }
+            for path in group {
+                try Self.requireInsideRoot(path, field: "verification.swift.typecheckSourceGroups")
+            }
+        }
+        for path in verification.kotlin?.standaloneSources ?? [] {
+            try Self.requireInsideRoot(path, field: "verification.kotlin.standaloneSources")
+        }
+        for path in verification.kotlin?.testResultDirectories ?? [] {
+            try Self.requireInsideRoot(path, field: "verification.kotlin.testResultDirectories")
+        }
         return self
+    }
+
+    static func requireInsideRoot(_ path: String, field: String) throws {
+        guard !path.hasPrefix("/") else {
+            throw ApexError.configurationInvalid(reason: "\(field): '\(path)' must be relative to the project root")
+        }
+        guard !path.split(separator: "/").contains("..") else {
+            throw ApexError.configurationInvalid(reason: "\(field): '\(path)' must not escape the project root")
+        }
     }
 
     public static func decode(from data: Data) throws -> ApexConfiguration {
@@ -152,7 +292,7 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
         } catch {
             throw ApexError.configurationInvalid(reason: "not valid APEX JSON (expected an object with schemaVersion): \(error.localizedDescription)")
         }
-        guard probe.schemaVersion == currentSchemaVersion else {
+        guard supportedSchemaVersions.contains(probe.schemaVersion) else {
             throw ApexError.unsupportedSchemaVersion(found: probe.schemaVersion, supported: currentSchemaVersion)
         }
         do {

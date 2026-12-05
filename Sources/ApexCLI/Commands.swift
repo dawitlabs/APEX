@@ -40,6 +40,7 @@ struct Commands {
         } else {
             terminal.write("Wrote \(relative(configurationPath, location))")
             terminal.write("  project:       \(configuration.project.name)")
+            terminal.write("  schema:        \(configuration.schemaVersion)")
             terminal.write("  checks:        \(configuration.verification.checks.joined(separator: ", "))")
             terminal.write("  build allowed: \(configuration.verification.allowBuildExecution)")
             terminal.write("  tests allowed: \(configuration.verification.allowTestExecution)")
@@ -52,15 +53,27 @@ struct Commands {
 
     // MARK: doctor
 
-    func doctor(path: String) async throws -> ApexExitCode {
+    struct DoctorOptions {
+        var require: [String]?
+    }
+
+    func doctor(path: String, options: DoctorOptions) async throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         let configuration = try? location.loadConfiguration()
+        let inventory = try? ProjectScanner(location: location, configuration: configuration ?? nil).scan()
         let probe = EnvironmentProbe(redactor: Redactor(projectRoot: location.root.path))
-        let report = await probe.run(configuration: configuration, workingDirectory: location.root.path)
+        let report = await probe.run(
+            configuration: configuration ?? nil,
+            workingDirectory: location.root.path,
+            inventory: inventory
+        )
+
+        let required = options.require ?? (configuration ?? nil)?.verification.requiredCapabilities ?? []
+        let unmet = report.unmetRequirements(required)
 
         if json {
             terminal.writeData(try ApexJSON.string(report))
-            return .success
+            return unmet.isEmpty ? .success : .infrastructureError
         }
 
         terminal.write("APEX \(Apex.version) — environment")
@@ -82,19 +95,40 @@ struct Commands {
         terminal.write("")
         terminal.write("Apple-platform verification available: \(report.appleVerificationAvailable ? "yes" : "no")")
         for note in report.notes { terminal.write("  \(note)") }
+
+        if !required.isEmpty {
+            terminal.write("")
+            terminal.write("Required capabilities (\(required.count))")
+            for id in required {
+                let state = report.capability(id)?.state.rawValue ?? "not probed"
+                let verdict = report.capability(id)?.state == .available ? "ok" : "MISSING"
+                terminal.write("  \(id.padded(to: width))  \(state.padded(to: 22))\(verdict)")
+            }
+        }
         if !verbose {
             terminal.write("")
             terminal.note("Run with --verbose for resolved paths and per-capability notes.")
+        }
+        if !unmet.isEmpty {
+            terminal.failure("\(unmet.count) required capability\(unmet.count == 1 ? " is" : "s are") not available: \(unmet.map(\.id).joined(separator: ", "))")
+            return .infrastructureError
         }
         return .success
     }
 
     // MARK: inspect
 
-    func inspect(path: String, limit: Int?) throws -> ApexExitCode {
+    struct InspectOptions {
+        var limit: Int?
+        var ecosystem: Ecosystem?
+        var component: String?
+    }
+
+    func inspect(path: String, options: InspectOptions) throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         let configuration = try location.loadConfiguration()
-        let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
+        let full = try ProjectScanner(location: location, configuration: configuration).scan()
+        let inventory = try Self.filter(full, ecosystem: options.ecosystem, component: options.component)
 
         if json {
             terminal.writeData(try ApexJSON.string(inventory))
@@ -107,23 +141,54 @@ struct Commands {
         if let git = inventory.git {
             terminal.write("  git:   \(git.branch ?? "detached") @ \(git.headRevision?.prefix(12) ?? "unknown")")
         }
+        if let ecosystem = options.ecosystem {
+            terminal.write("  filter: ecosystem = \(ecosystem.rawValue)")
+        }
+        if let component = options.component {
+            terminal.write("  filter: component = \(component)")
+        }
         terminal.write("")
         terminal.write("Observed")
         terminal.write("  manifests:            \(inventory.manifests.count)")
         terminal.write("  lockfiles:            \(inventory.lockfiles.count)")
+        terminal.write("  gradle wrappers:      \(inventory.gradleWrappers.count)")
+        terminal.write("")
+        terminal.write("Components (\(inventory.components.count))")
+        if inventory.components.isEmpty {
+            terminal.write("  none detected: no manifest declares a component root here")
+        }
+        for component in inventory.components {
+            terminal.write("  \(component.id)")
+            terminal.write("    classification: \(component.classification.rawValue)")
+            terminal.write("    ecosystem:      \(component.ecosystem?.rawValue ?? "none (no APEX adapter)")")
+            terminal.write("    build systems:  \(component.buildSystems.map(\.rawValue).joined(separator: ", "))")
+            terminal.write("    languages:      \(component.languages.isEmpty ? "none" : component.languages.map(\.rawValue).joined(separator: ", "))")
+            terminal.write("    platforms:      \(component.targetPlatforms.map(\.rawValue).joined(separator: ", "))")
+            terminal.write("    sources:        \(component.sourceCounts.production) production, \(component.sourceCounts.test) test, \(component.sourceCounts.unclassified) unclassified")
+            if verbose {
+                for evidence in component.evidence {
+                    terminal.write("    \(evidence.basis.rawValue): \(evidence.detail)\(evidence.path.map { " (\($0))" } ?? "")")
+                }
+            }
+        }
         terminal.write("")
         terminal.write("Inferred classification")
         terminal.write("  production sources:   \(inventory.productionSources.count)")
         terminal.write("  test sources (files): \(inventory.testSources.count)")
         terminal.write("  unclassified sources: \(inventory.unclassifiedSources.count)")
+        let byLanguage = inventory.sourceCountsByLanguage
+        if !byLanguage.isEmpty {
+            terminal.write("  by language:          \(byLanguage.keys.sorted().map { "\($0): \(byLanguage[$0] ?? 0)" }.joined(separator: ", "))")
+        }
         terminal.write("")
 
-        let show = limit ?? (verbose ? Int.max : 10)
+        let show = options.limit ?? (verbose ? Int.max : 10)
         emit("Manifests", inventory.manifests.map(\.path), limit: show)
         emit("Lockfiles", inventory.lockfiles.map(\.path), limit: show)
-        emit("Production sources", inventory.productionSources.map(\.path), limit: show)
-        emit("Test sources", inventory.testSources.map(\.path), limit: show)
-        emit("Unclassified sources", inventory.unclassifiedSources.map(\.path), limit: show)
+        emit("Gradle wrappers", inventory.gradleWrappers.map { "\($0.propertiesPath) → \($0.distributionURL ?? "no distributionUrl")" }, limit: show)
+        emit("Production sources", inventory.productionSources.map { "\($0.path) [\($0.language.rawValue)]" }, limit: show)
+        emit("Test sources", inventory.testSources.map { "\($0.path) [\($0.language.rawValue)]" }, limit: show)
+        emit("Unclassified sources", inventory.unclassifiedSources.map { "\($0.path) [\($0.language.rawValue)]" }, limit: show)
         emit("Excluded directories", inventory.excludedDirectories, limit: show)
         emit("Symlinks not followed", inventory.symlinksNotFollowed, limit: show)
         emit("Unreadable paths", inventory.unreadablePaths, limit: show)
@@ -135,6 +200,36 @@ struct Commands {
             terminal.failure("the inventory is incomplete: discovery.maximumFileCount was reached")
         }
         return .success
+    }
+
+    /// Narrows an inventory to one ecosystem or one component. Sources follow
+    /// their component, so a filtered inventory never double-counts and never
+    /// shows a file under a component it does not belong to.
+    static func filter(_ inventory: ProjectInventory, ecosystem: Ecosystem?, component componentID: String?) throws -> ProjectInventory {
+        guard ecosystem != nil || componentID != nil else { return inventory }
+        var components = inventory.components
+        if let ecosystem {
+            components = components.filter { $0.ecosystem == ecosystem }
+        }
+        if let componentID {
+            guard inventory.component(id: componentID) != nil else {
+                throw ApexError.invalidArgument(
+                    inventory.components.isEmpty
+                        ? "no component '\(componentID)': this project has no detected components"
+                        : "no component '\(componentID)'. Detected: \(inventory.components.map(\.id).joined(separator: ", "))"
+                )
+            }
+            components = components.filter { $0.id == componentID }
+        }
+        let ids = Set(components.map(\.id))
+        var filtered = inventory
+        filtered.components = components
+        filtered.detectedKinds = Array(Set(components.map(\.classification))).sorted { $0.rawValue < $1.rawValue }
+        filtered.productionSources = inventory.productionSources.filter { $0.componentID.map(ids.contains) ?? false }
+        filtered.testSources = inventory.testSources.filter { $0.componentID.map(ids.contains) ?? false }
+        filtered.unclassifiedSources = inventory.unclassifiedSources.filter { $0.componentID.map(ids.contains) ?? false }
+        filtered.notes = inventory.notes + ["This inventory was filtered; files belonging to other components are not shown or counted."]
+        return filtered
     }
 
     private func emit(_ title: String, _ paths: [String], limit: Int) {
@@ -154,6 +249,9 @@ struct Commands {
         var allowManifest: Bool
         var timeout: Int?
         var save: Bool
+        var ecosystem: Ecosystem?
+        var component: String?
+        var allComponents: Bool
     }
 
     func verify(path: String, options: VerifyOptions) async throws -> ApexExitCode {
@@ -168,37 +266,47 @@ struct Commands {
 
         let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
         let environment = await EnvironmentProbe(redactor: Redactor(projectRoot: location.root.path))
-            .run(configuration: configuration, workingDirectory: location.root.path)
+            .run(configuration: configuration, workingDirectory: location.root.path, inventory: inventory)
 
         let runID = UUID().uuidString
+        let runStartedAt = Date()
         let scratch = location.apexDirectory.appendingPathComponent("scratch", isDirectory: true)
         let captureDirectory = location.evidenceDirectory(for: configuration)
             .appendingPathComponent("logs/\(runID.prefix(8))", isDirectory: true)
 
+        let selection = Self.selection(options: options, configuration: configuration)
+        let engine = VerificationEngine(registry: Adapters.registry)
         let request = VerificationEngine.Request(
             location: location,
             configuration: configuration,
             inventory: inventory,
             requestedChecks: options.checks,
-            allowBuild: options.allowBuild,
-            allowTest: options.allowTest,
-            allowManifest: options.allowManifest,
+            selection: selection,
+            authorization: ExecutionAuthorization(
+                manifest: options.allowManifest,
+                build: options.allowBuild,
+                test: options.allowTest
+            ),
             timeout: TimeInterval(options.timeout ?? configuration.verification.timeoutSeconds),
             scratchDirectory: scratch,
             captureDirectory: options.save ? captureDirectory : nil,
-            environment: environment
+            environment: environment,
+            runStartedAt: runStartedAt
         )
 
         // Validate the selection before anything runs, so a typo costs nothing.
-        let selected = try VerificationEngine.resolveCheckIDs(
+        let selected = try engine.resolveCheckIDs(
             requested: options.checks,
             configured: configuration.verification.checks
         )
+        let scopes = try VerificationEngine.resolveComponents(selection: selection, inventory: inventory)
         if !json {
+            let scopeText = scopes.compactMap { $0?.id }.joined(separator: ", ")
             terminal.write("Running \(selected.count) check\(selected.count == 1 ? "" : "s"): \(selected.joined(separator: ", "))")
+            terminal.write("Scope: \(scopeText.isEmpty ? "the project root (no component detected)" : scopeText)")
         }
 
-        let checks = try await VerificationEngine().run(request)
+        let checks = try await engine.run(request)
         let redactor = Redactor(projectRoot: location.root.path, enabled: configuration.reporting.portablePaths)
         let bundle = EvidenceBundle(
             runID: runID,
@@ -228,6 +336,18 @@ struct Commands {
         return bundle.exitCode
     }
 
+    static func selection(options: VerifyOptions, configuration: ApexConfiguration) -> ComponentSelection {
+        if let component = options.component { return .component(component) }
+        if let ecosystem = options.ecosystem { return .ecosystem(ecosystem) }
+        if options.allComponents { return .allComponents }
+        if let configured = configuration.verification.ecosystems, configured.count == 1,
+           let ecosystem = try? Ecosystem.parse(configured[0]) {
+            return .ecosystem(ecosystem)
+        }
+        if configuration.verification.components?.isEmpty == false { return .allComponents }
+        return .automatic
+    }
+
     // MARK: report
 
     struct ReportOptions {
@@ -240,7 +360,7 @@ struct Commands {
     func report(path: String, options: ReportOptions) throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         let configuration = try? location.loadConfiguration()
-        let store = EvidenceStore(directory: location.evidenceDirectory(for: configuration))
+        let store = EvidenceStore(directory: location.evidenceDirectory(for: configuration ?? nil))
 
         if options.list {
             let files = store.runFiles()
@@ -277,6 +397,35 @@ struct Commands {
             terminal.writeData(rendered)
         }
         return record.evidence.exitCode
+    }
+
+    // MARK: diff
+
+    struct DiffOptions {
+        var baseline: String
+        var current: String?
+    }
+
+    func diff(path: String, options: DiffOptions) throws -> ApexExitCode {
+        let location = try ProjectLocation(path: path)
+        let configuration = try? location.loadConfiguration()
+        let store = EvidenceStore(directory: location.evidenceDirectory(for: configuration ?? nil))
+
+        let baseline = try store.load(at: URL(fileURLWithPath: options.baseline))
+        let current: RunRecord
+        if let currentPath = options.current {
+            current = try store.load(at: URL(fileURLWithPath: currentPath))
+        } else {
+            current = try store.loadLatest().record
+        }
+
+        let comparison = EvidenceDiff.compare(baseline: baseline, current: current)
+        if json {
+            terminal.writeData(try EvidenceDiff.json(comparison))
+        } else {
+            terminal.writeData(EvidenceDiff.terminal(comparison, color: terminal.colorEnabled))
+        }
+        return comparison.exitCode
     }
 
     // MARK: helpers

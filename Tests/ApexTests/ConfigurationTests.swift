@@ -22,7 +22,7 @@ struct ConfigurationTests {
     @Test("An unsupported schema version fails with its own error, not a decoding error")
     func unsupportedSchemaVersion() throws {
         let json = #"{"schemaVersion": 99, "project": {"name": "X"}}"#
-        #expect(throws: ApexError.unsupportedSchemaVersion(found: 99, supported: 1)) {
+        #expect(throws: ApexError.unsupportedSchemaVersion(found: 99, supported: 2)) {
             try ApexConfiguration.decode(from: Data(json.utf8))
         }
     }

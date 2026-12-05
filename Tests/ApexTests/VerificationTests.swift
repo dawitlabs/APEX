@@ -1,60 +1,67 @@
 import ApexCore
 import ApexDiscovery
+import ApexSwift
 import ApexVerification
 import Foundation
 import Testing
 
 @Suite("Check selection")
 struct CheckSelectionTests {
-    @Test("'all' expands to every implemented check")
+    private let engine = VerificationEngine(registry: testRegistry)
+
+    @Test("'all' expands to every check the shipped adapters declare")
     func allKeyword() throws {
-        let resolved = try VerificationEngine.resolveCheckIDs(requested: ["all"], configured: [])
-        #expect(resolved == VerificationEngine.availableCheckIDs)
+        let resolved = try engine.resolveCheckIDs(requested: ["all"], configured: [])
+        #expect(resolved == engine.availableCheckIDs)
+        #expect(resolved.contains("swift.syntax"))
+        #expect(resolved.contains("kotlin.gradle.test"))
     }
 
     @Test("An unknown check id is refused before anything runs")
     func unknownCheck() {
         #expect(throws: ApexError.self) {
-            try VerificationEngine.resolveCheckIDs(requested: ["swift.syntex"], configured: [])
+            try engine.resolveCheckIDs(requested: ["swift.syntex"], configured: [])
         }
     }
 
     @Test("Without a request, the configured checks are used")
     func fallsBackToConfiguration() throws {
-        let resolved = try VerificationEngine.resolveCheckIDs(requested: nil, configured: ["swift.syntax"])
+        let resolved = try engine.resolveCheckIDs(requested: nil, configured: ["swift.syntax"])
         #expect(resolved == ["swift.syntax"])
     }
 
     @Test("Duplicates are collapsed, so a check is not run twice")
     func collapsesDuplicates() throws {
-        let resolved = try VerificationEngine.resolveCheckIDs(
+        let resolved = try engine.resolveCheckIDs(
             requested: ["swift.syntax", "swift.syntax"],
             configured: []
         )
         #expect(resolved == ["swift.syntax"])
     }
+
+    @Test("Every declared check id is unique across adapters")
+    func uniqueCheckIDs() {
+        let ids = testRegistry.checkIDs
+        #expect(Set(ids).count == ids.count)
+    }
+
+    @Test("Every check that executes project code declares it")
+    func executionIsDeclared() {
+        for descriptor in testRegistry.descriptors {
+            let looksExecuting = ["swiftpm.build", "swiftpm.test", "swiftpm.manifest",
+                                  "kotlin.gradle.compile", "kotlin.gradle.test"].contains(descriptor.id)
+            #expect(descriptor.executesProjectCode == looksExecuting, "\(descriptor.id)")
+        }
+    }
 }
 
 @Suite("Zero-test and inconclusive classification")
 struct ZeroTestClassificationTests {
-    private func context(_ directory: TemporaryDirectory) throws -> SwiftPMChecks.Context {
-        let location = try directory.location()
+    private func runTest(_ runner: FakeProcessRunner, _ directory: TemporaryDirectory) async throws -> CheckEvidence {
         try directory.write("// swift-tools-version:6.1", to: "Package.swift")
         try directory.write("import XCTest", to: "Tests/LibTests/ATests.swift")
-        let inventory = try ProjectScanner(location: location, configuration: nil).scan()
-        return SwiftPMChecks.Context(
-            location: location,
-            inventory: inventory,
-            configuration: ApexConfiguration.makeDefault(projectName: "Fixture"),
-            sourceRevision: nil,
-            scratchDirectory: directory.url.appendingPathComponent("scratch"),
-            timeout: 30
-        )
-    }
-
-    private func runTest(_ runner: FakeProcessRunner, _ directory: TemporaryDirectory) async throws -> CheckEvidence {
-        try await SwiftPMChecks(runner: runner, redactor: Redactor(projectRoot: directory.url.path, homeDirectory: nil))
-            .runTest(context: try context(directory), authorized: true)
+        let context = try makeContext(directory, runner: runner, authorization: ExecutionAuthorization(test: true))
+        return await SwiftPMChecks().runTest(context: context)
     }
 
     @Test("A test command exiting 0 with zero executed tests is inconclusive, never passed")
@@ -152,17 +159,9 @@ struct ZeroTestClassificationTests {
 
 @Suite("Execution authorization")
 struct AuthorizationTests {
-    private func context(_ directory: TemporaryDirectory) throws -> SwiftPMChecks.Context {
+    private func context(_ directory: TemporaryDirectory) throws -> CheckContext {
         try directory.write("// swift-tools-version:6.1", to: "Package.swift")
-        let location = try directory.location()
-        return SwiftPMChecks.Context(
-            location: location,
-            inventory: try ProjectScanner(location: location, configuration: nil).scan(),
-            configuration: ApexConfiguration.makeDefault(projectName: "Fixture"),
-            sourceRevision: nil,
-            scratchDirectory: directory.url.appendingPathComponent("scratch"),
-            timeout: 30
-        )
+        return try makeContext(directory, runner: refusingRunner)
     }
 
     /// A runner that fails the test if it is ever asked to run anything.
@@ -176,8 +175,7 @@ struct AuthorizationTests {
     @Test("An unauthorized build is 'not executed' and runs no process")
     func buildNeedsAuthorization() async throws {
         let directory = try TemporaryDirectory()
-        let checks = SwiftPMChecks(runner: refusingRunner, redactor: Redactor(projectRoot: directory.url.path, homeDirectory: nil))
-        let evidence = await checks.runBuild(context: try context(directory), authorized: false)
+        let evidence = await SwiftPMChecks().runBuild(context: try context(directory))
         #expect(evidence.outcome == .notExecuted)
         #expect(evidence.commands.isEmpty)
         #expect(evidence.limitations.contains { $0.contains("--allow-build") })
@@ -186,8 +184,7 @@ struct AuthorizationTests {
     @Test("An unauthorized test run is 'not executed' and runs no process")
     func testNeedsAuthorization() async throws {
         let directory = try TemporaryDirectory()
-        let checks = SwiftPMChecks(runner: refusingRunner, redactor: Redactor(projectRoot: directory.url.path, homeDirectory: nil))
-        let evidence = await checks.runTest(context: try context(directory), authorized: false)
+        let evidence = await SwiftPMChecks().runTest(context: try context(directory))
         #expect(evidence.outcome == .notExecuted)
         #expect(evidence.commands.isEmpty)
         #expect(evidence.testCounts?.executed == nil, "no tests ran, so the count is unknown and not zero")
@@ -196,8 +193,7 @@ struct AuthorizationTests {
     @Test("An unauthorized manifest evaluation is 'not executed' and runs no process")
     func manifestNeedsAuthorization() async throws {
         let directory = try TemporaryDirectory()
-        let checks = SwiftPMChecks(runner: refusingRunner, redactor: Redactor(projectRoot: directory.url.path, homeDirectory: nil))
-        let evidence = await checks.runManifest(context: try context(directory), authorized: false)
+        let evidence = await SwiftPMChecks().runManifest(context: try context(directory))
         #expect(evidence.outcome == .notExecuted)
         #expect(evidence.commands.isEmpty)
     }
@@ -206,18 +202,44 @@ struct AuthorizationTests {
     func skipsWhenNotAPackage() async throws {
         let directory = try TemporaryDirectory()
         try directory.write("let x = 1", to: "loose.swift")
-        let location = try directory.location()
-        let context = SwiftPMChecks.Context(
-            location: location,
-            inventory: try ProjectScanner(location: location, configuration: nil).scan(),
-            configuration: ApexConfiguration.makeDefault(projectName: "Fixture"),
-            sourceRevision: nil,
-            scratchDirectory: directory.url.appendingPathComponent("scratch"),
-            timeout: 30
+        let context = try makeContext(
+            directory,
+            runner: refusingRunner,
+            authorization: ExecutionAuthorization(manifest: true, build: true, test: true)
         )
-        let checks = SwiftPMChecks(runner: refusingRunner, redactor: Redactor(projectRoot: directory.url.path, homeDirectory: nil))
-        #expect(await checks.runBuild(context: context, authorized: true).outcome == .skipped)
-        #expect(await checks.runTest(context: context, authorized: true).outcome == .skipped)
+        #expect(await SwiftPMChecks().runBuild(context: context).outcome == .skipped)
+        #expect(await SwiftPMChecks().runTest(context: context).outcome == .skipped)
+    }
+
+    /// Authorization is granted per operation. Authorizing a build must not let
+    /// a test run, and the refusing runner proves no process was started.
+    @Test("Authorizing one operation does not authorize another")
+    func authorizationDoesNotLeak() async throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("// swift-tools-version:6.1", to: "Package.swift")
+        let buildOnly = try makeContext(
+            directory,
+            runner: refusingRunner,
+            authorization: ExecutionAuthorization(build: true)
+        )
+        #expect(await SwiftPMChecks().runTest(context: buildOnly).outcome == .notExecuted)
+        #expect(await SwiftPMChecks().runManifest(context: buildOnly).outcome == .notExecuted)
+    }
+
+    @Test("A per-component policy can authorize without a command-line flag")
+    func componentPolicyAuthorizes() async throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("// swift-tools-version:6.1", to: "Package.swift")
+        var configuration = ApexConfiguration.makeDefault(projectName: "Fixture")
+        configuration.verification.components = [
+            ApexConfiguration.ComponentPolicy(id: "swiftpm:.", allowManifestExecution: true)
+        ]
+        let location = try directory.location()
+        let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
+        let component = try #require(inventory.component(id: "swiftpm:."))
+        let context = try makeContext(directory, configuration: configuration, component: component, runner: refusingRunner)
+        #expect(context.authorization(for: SwiftPMChecks.manifestDescriptor))
+        #expect(context.authorization(for: SwiftPMChecks.testDescriptor) == false)
     }
 }
 
@@ -228,8 +250,9 @@ struct AppleSDKTests {
         let directory = try TemporaryDirectory()
         let location = try directory.location()
         let environment = await EnvironmentProbe().run(workingDirectory: location.root.path)
-        let evidence = AppleSDKCheck(redactor: Redactor(projectRoot: location.root.path, homeDirectory: nil))
-            .run(location: location, environment: environment, sourceRevision: nil)
+        let context = try makeContext(directory, environment: environment)
+        let evidence = AppleSDKCheck().run(context: context)
+        _ = location
 
         if EnvironmentProbe.platformSupportsAppleSDK {
             #expect(evidence.outcome == .unsupported || evidence.outcome == .skipped)

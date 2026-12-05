@@ -187,6 +187,11 @@ public struct CheckEvidence: Codable, Sendable, Equatable {
     public var startedAt: Date
     public var durationSeconds: Double
     public var workingDirectory: String
+    /// The component this check covered. `nil` means the whole project root,
+    /// which is how every APEX 0.1 record was written.
+    public var componentID: String?
+    /// The adapter that ran the check, for comparing like with like.
+    public var ecosystem: String?
     public var sourceRevision: String?
     public var toolchain: ToolchainIdentity?
     public var commands: [CommandRecord]
@@ -205,6 +210,8 @@ public struct CheckEvidence: Codable, Sendable, Equatable {
         startedAt: Date,
         durationSeconds: Double,
         workingDirectory: String,
+        componentID: String? = nil,
+        ecosystem: String? = nil,
         sourceRevision: String? = nil,
         toolchain: ToolchainIdentity? = nil,
         commands: [CommandRecord] = [],
@@ -222,6 +229,8 @@ public struct CheckEvidence: Codable, Sendable, Equatable {
         self.startedAt = startedAt
         self.durationSeconds = durationSeconds
         self.workingDirectory = workingDirectory
+        self.componentID = componentID
+        self.ecosystem = ecosystem
         self.sourceRevision = sourceRevision
         self.toolchain = toolchain
         self.commands = commands
@@ -245,6 +254,11 @@ public struct InventorySummary: Codable, Sendable, Equatable {
     public var manifestCount: Int
     public var excludedDirectoryCount: Int
     public var truncated: Bool
+    /// Source counts keyed by `SourceLanguage.rawValue`. `nil` in records
+    /// written by APEX 0.1, which counted Swift sources only.
+    public var sourceCountsByLanguage: [String: Int]?
+    /// `nil` in records written before components were detected.
+    public var components: [ComponentSummary]?
 
     public init(
         detectedKinds: [String],
@@ -253,7 +267,9 @@ public struct InventorySummary: Codable, Sendable, Equatable {
         unclassifiedSourceCount: Int,
         manifestCount: Int,
         excludedDirectoryCount: Int,
-        truncated: Bool
+        truncated: Bool,
+        sourceCountsByLanguage: [String: Int]? = nil,
+        components: [ComponentSummary]? = nil
     ) {
         self.detectedKinds = detectedKinds
         self.productionSourceCount = productionSourceCount
@@ -262,6 +278,8 @@ public struct InventorySummary: Codable, Sendable, Equatable {
         self.manifestCount = manifestCount
         self.excludedDirectoryCount = excludedDirectoryCount
         self.truncated = truncated
+        self.sourceCountsByLanguage = sourceCountsByLanguage
+        self.components = components
     }
 }
 
@@ -286,7 +304,10 @@ public enum OverallStatus: String, Codable, Sendable {
 
 /// Everything one `apex verify` run established, as persisted to disk.
 public struct EvidenceBundle: Codable, Sendable, Equatable {
-    public static let currentSchemaVersion = 1
+    public static let currentSchemaVersion = 2
+    /// Version 1 is read unchanged: every field added since is optional, so an
+    /// APEX 0.1 bundle decodes without a rewrite.
+    public static let supportedSchemaVersions = [1, 2]
 
     public var schemaVersion: Int
     public var apexVersion: String
@@ -351,7 +372,7 @@ public struct EvidenceBundle: Codable, Sendable, Equatable {
         guard let probe = try? ApexJSON.decoder().decode(SchemaProbe.self, from: data) else {
             throw ApexError.configurationInvalid(reason: "evidence file is not valid APEX JSON")
         }
-        guard probe.schemaVersion == currentSchemaVersion else {
+        guard supportedSchemaVersions.contains(probe.schemaVersion) else {
             throw ApexError.unsupportedSchemaVersion(found: probe.schemaVersion, supported: currentSchemaVersion)
         }
         return try ApexJSON.decoder().decode(EvidenceBundle.self, from: data)

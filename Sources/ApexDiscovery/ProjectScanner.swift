@@ -7,6 +7,10 @@ import Foundation
 /// controls, and never leaves the project root. Symbolic links are not followed
 /// by default; when they are, a link escaping the root is still refused and a
 /// device/inode set stops traversal loops.
+///
+/// One walk covers every language. Each source file is assigned to exactly one
+/// component, so a repository holding both an Xcode project and a Podfile in the
+/// same directory cannot count its sources twice.
 public struct ProjectScanner: Sendable {
     public let location: ProjectLocation
     public let options: ApexConfiguration.DiscoveryOptions
@@ -39,21 +43,33 @@ public struct ProjectScanner: Sendable {
             walker.walk(root)
         }
 
-        var kinds: Set<ProjectKind> = []
-        for manifest in walker.manifests {
-            let name = URL(fileURLWithPath: manifest.path).lastPathComponent
-            if name.hasPrefix("Package") && name.hasSuffix(".swift") { kinds.insert(.swiftPackage) }
-            if name == "Podfile" { kinds.insert(.cocoaPods) }
-            if name == "Cartfile" { kinds.insert(.carthage) }
+        let detector = ComponentDetector(root: location.root, walker: walker)
+        var components = detector.detect()
+        let assignment = detector.assignSources(walker.sources, to: components)
+        for index in components.indices {
+            components[index].sourceCounts = assignment.counts[components[index].id] ?? SourceCounts()
+            components[index].languages = (assignment.languages[components[index].id] ?? []).sorted { $0.rawValue < $1.rawValue }
         }
-        if !walker.xcodeProjects.isEmpty { kinds.insert(.xcodeProject) }
-        if !walker.xcodeWorkspaces.isEmpty { kinds.insert(.xcodeWorkspace) }
+
+        var kinds = Set(components.map(\.classification))
         if kinds.isEmpty { kinds.insert(.unknown) }
 
         var notes = walker.notes
         notes.append("Source classification is inferred from directory layout and file names; it is not read from any build system.")
         if kinds.contains(.swiftPackage) {
             notes.append("Declared package targets require executing Package.swift and are reported by the 'swiftpm.manifest' verification check, not by inspect.")
+        }
+        if components.contains(where: { $0.classification == .kotlinMultiplatformModule }) {
+            notes.append("Kotlin Multiplatform source-set directories are a convention. They are not proof of registered Gradle targets, which would require evaluating the build script.")
+        }
+        if components.contains(where: { $0.buildSystems.contains(.gradle) }) {
+            notes.append("Gradle plugin declarations were read from build scripts as text. A plugin applied from a convention plugin or a condition is invisible to inspection, so an absent marker is not proof of absence.")
+        }
+        if !walker.wrappers.isEmpty {
+            notes.append("Gradle Wrapper metadata was read as a file. APEX does not run gradlew to ask its version: a wrapper script and its JAR are project-controlled executable content.")
+        }
+        if components.contains(where: { $0.ecosystem == nil }) {
+            notes.append("Some components have no APEX adapter, so they are inventoried but cannot be verified.")
         }
         if walker.truncated {
             notes.append("Walk stopped at discovery.maximumFileCount (\(options.maximumFileCount)); the inventory is incomplete.")
@@ -63,15 +79,17 @@ public struct ProjectScanner: Sendable {
             projectName: projectName,
             projectRoot: location.root.path,
             detectedKinds: kinds.sorted { $0.rawValue < $1.rawValue },
-            manifests: (walker.manifests + walker.xcodeProjects + walker.xcodeWorkspaces).sorted { $0.path < $1.path },
+            manifests: walker.manifests.sorted { $0.path < $1.path },
             lockfiles: walker.lockfiles.sorted { $0.path < $1.path },
-            productionSources: walker.productionSources.sorted { $0.path < $1.path },
-            testSources: walker.testSources.sorted { $0.path < $1.path },
-            unclassifiedSources: walker.unclassifiedSources.sorted { $0.path < $1.path },
+            productionSources: assignment.production.sorted { $0.path < $1.path },
+            testSources: assignment.test.sorted { $0.path < $1.path },
+            unclassifiedSources: assignment.unclassified.sorted { $0.path < $1.path },
             excludedDirectories: walker.excluded.sorted(),
             unreadablePaths: walker.unreadable.sorted(),
             symlinksNotFollowed: walker.symlinks.sorted(),
             git: Self.readGitMetadata(root: location.root),
+            components: components.sorted { $0.id < $1.id },
+            gradleWrappers: detector.wrapperRecords().sorted { $0.propertiesPath < $1.propertiesPath },
             truncated: walker.truncated,
             notes: notes
         )
@@ -123,18 +141,37 @@ public struct ProjectScanner: Sendable {
     }
 }
 
+/// A source file as found, before it is assigned to a component.
+struct FoundSource {
+    var relativePath: String
+    var name: String
+    var language: SourceLanguage
+}
+
+/// A manifest as found, keyed by the build system it proves is in use.
+struct FoundManifest {
+    var relativePath: String
+    var directory: String
+    var name: String
+    var buildSystem: BuildSystem
+    var absoluteURL: URL
+}
+
 /// Mutable traversal state, kept separate from the scanner's configuration.
-private struct Walker {
+struct Walker {
     let root: URL
     let options: ApexConfiguration.DiscoveryOptions
 
     var manifests: [DiscoveredFile] = []
     var lockfiles: [DiscoveredFile] = []
+    var foundManifests: [FoundManifest] = []
+    var sources: [FoundSource] = []
     var xcodeProjects: [DiscoveredFile] = []
     var xcodeWorkspaces: [DiscoveredFile] = []
-    var productionSources: [SourceFile] = []
-    var testSources: [SourceFile] = []
-    var unclassifiedSources: [SourceFile] = []
+    /// Absolute URLs of `gradle-wrapper.properties` files.
+    var wrappers: [URL] = []
+    var wrapperScripts: Set<String> = []
+    var wrapperJARs: [String: Int] = [:]
     var excluded: Set<String> = []
     var unreadable: Set<String> = []
     var symlinks: Set<String> = []
@@ -155,6 +192,11 @@ private struct Walker {
         if path == rootPath { return "." }
         if path.hasPrefix(rootPath + "/") { return String(path.dropFirst(rootPath.count + 1)) }
         return path
+    }
+
+    static func parentDirectory(of relativePath: String) -> String {
+        guard let slash = relativePath.lastIndex(of: "/") else { return "." }
+        return String(relativePath[relativePath.startIndex..<slash])
     }
 
     private func isExcluded(_ url: URL) -> Bool {
@@ -249,12 +291,37 @@ private struct Walker {
         let relative = Self.relativePath(of: url, root: root)
         let name = url.lastPathComponent
 
-        let isVersionedManifest = name.hasPrefix("Package@swift-") && name.hasSuffix(".swift")
-        if ProjectScannerNames.manifests.contains(name) || isVersionedManifest {
+        if name == EcosystemSignatures.wrapperProperties {
+            wrappers.append(url)
             manifests.append(DiscoveredFile(path: relative, byteCount: byteCount))
             return
         }
-        if ProjectScannerNames.lockfiles.contains(name) {
+        if name == EcosystemSignatures.wrapperJAR {
+            wrapperJARs[relative] = byteCount
+            return
+        }
+        if EcosystemSignatures.wrapperScripts.contains(name) {
+            wrapperScripts.insert(relative)
+            return
+        }
+
+        let isVersionedManifest = name.hasPrefix("Package@swift-") && name.hasSuffix(".swift")
+        if let buildSystem = EcosystemSignatures.manifestBuildSystems[name] {
+            manifests.append(DiscoveredFile(path: relative, byteCount: byteCount))
+            foundManifests.append(FoundManifest(
+                relativePath: relative,
+                directory: Self.parentDirectory(of: relative),
+                name: name,
+                buildSystem: buildSystem,
+                absoluteURL: url
+            ))
+            return
+        }
+        if isVersionedManifest {
+            manifests.append(DiscoveredFile(path: relative, byteCount: byteCount))
+            return
+        }
+        if EcosystemSignatures.lockfiles.contains(name) {
             lockfiles.append(DiscoveredFile(path: relative, byteCount: byteCount))
             return
         }
@@ -262,40 +329,14 @@ private struct Walker {
             manifests.append(DiscoveredFile(path: relative, byteCount: byteCount))
             return
         }
-        guard name.hasSuffix(".swift") else { return }
+        guard let language = EcosystemSignatures.language(forFileNamed: name) else { return }
+        if let suffixes = options.excludedSourceSuffixes, suffixes.contains(where: { name.hasSuffix($0) }) {
+            return
+        }
         if !FileManager.default.isReadableFile(atPath: url.path) {
             unreadable.insert(relative)
             return
         }
-        classify(relative: relative, name: name)
+        sources.append(FoundSource(relativePath: relative, name: name, language: language))
     }
-
-    private mutating func classify(relative: String, name: String) {
-        let components = relative.split(separator: "/").map(String.init).dropLast()
-        if let directory = components.first(where: { ProjectScannerNames.testDirectories.contains($0) }) {
-            testSources.append(SourceFile(path: relative, basis: .inferred, reason: "under a '\(directory)' directory"))
-            return
-        }
-        if name.hasSuffix("Tests.swift") || name.hasSuffix("Test.swift") || name.hasSuffix("Spec.swift") {
-            testSources.append(SourceFile(path: relative, basis: .inferred, reason: "file name suffix suggests a test source"))
-            return
-        }
-        if let directory = components.first(where: { ProjectScannerNames.productionDirectories.contains($0) }) {
-            productionSources.append(SourceFile(path: relative, basis: .inferred, reason: "under a '\(directory)' directory"))
-            return
-        }
-        if components.isEmpty {
-            productionSources.append(SourceFile(path: relative, basis: .inferred, reason: "Swift file at the project root"))
-            return
-        }
-        unclassifiedSources.append(SourceFile(path: relative, basis: .inferred, reason: "no recognized source or test directory in its path"))
-    }
-}
-
-/// Name tables shared between the scanner and its private walker.
-enum ProjectScannerNames {
-    static let manifests: Set<String> = ["Package.swift", "Podfile", "Cartfile", "Project.swift"]
-    static let lockfiles: Set<String> = ["Package.resolved", "Podfile.lock", "Cartfile.resolved"]
-    static let testDirectories: Set<String> = ["Tests", "tests", "test", "UITests", "XCTests"]
-    static let productionDirectories: Set<String> = ["Sources", "Source", "src", "App", "lib"]
 }

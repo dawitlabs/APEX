@@ -1,94 +1,9 @@
 import ApexCore
+import ApexDiscovery
 import Foundation
 #if canImport(Glibc)
 import Glibc
 #endif
-
-/// Whether a capability can actually be used here. The presence of a binary is
-/// never reported as a working capability: APEX runs its version command and
-/// records the exit status.
-public enum CapabilityState: String, Codable, Sendable {
-    /// Found, and its version command exited 0.
-    case available
-    /// Found, but the version command failed or produced nothing usable.
-    case presentButFailing = "present_but_failing"
-    /// Not found on PATH.
-    case missing
-    /// Cannot exist on this operating system, such as xcodebuild on Linux.
-    case unsupportedOnPlatform = "unsupported_on_platform"
-    /// Deliberately not probed, such as a container image no configuration names.
-    case notChecked = "not_checked"
-}
-
-public struct Capability: Codable, Sendable, Equatable {
-    public var id: String
-    public var name: String
-    public var state: CapabilityState
-    public var detail: String?
-    public var path: String?
-    public var exitCode: Int32?
-    public var notes: [String]
-
-    public init(
-        id: String,
-        name: String,
-        state: CapabilityState,
-        detail: String? = nil,
-        path: String? = nil,
-        exitCode: Int32? = nil,
-        notes: [String] = []
-    ) {
-        self.id = id
-        self.name = name
-        self.state = state
-        self.detail = detail
-        self.path = path
-        self.exitCode = exitCode
-        self.notes = notes
-    }
-
-    public var summary: CapabilitySummary {
-        CapabilitySummary(id: id, state: state.rawValue, detail: detail)
-    }
-}
-
-public struct EnvironmentReport: Codable, Sendable, Equatable {
-    public static let currentSchemaVersion = 1
-
-    public var schemaVersion: Int
-    public var generatedAt: Date
-    public var operatingSystem: String
-    public var operatingSystemVersion: String
-    public var architecture: String
-    public var capabilities: [Capability]
-    /// True only where an Apple SDK and xcodebuild are both usable.
-    public var appleVerificationAvailable: Bool
-    public var notes: [String]
-
-    public init(
-        schemaVersion: Int = EnvironmentReport.currentSchemaVersion,
-        generatedAt: Date,
-        operatingSystem: String,
-        operatingSystemVersion: String,
-        architecture: String,
-        capabilities: [Capability],
-        appleVerificationAvailable: Bool,
-        notes: [String]
-    ) {
-        self.schemaVersion = schemaVersion
-        self.generatedAt = generatedAt
-        self.operatingSystem = operatingSystem
-        self.operatingSystemVersion = operatingSystemVersion
-        self.architecture = architecture
-        self.capabilities = capabilities
-        self.appleVerificationAvailable = appleVerificationAvailable
-        self.notes = notes
-    }
-
-    public func capability(_ id: String) -> Capability? {
-        capabilities.first { $0.id == id }
-    }
-}
 
 /// Detects what verification this machine can actually perform.
 public struct EnvironmentProbe: Sendable {
@@ -132,7 +47,21 @@ public struct EnvironmentProbe: Sendable {
         #endif
     }
 
-    public func run(configuration: ApexConfiguration? = nil, workingDirectory: String = FileManager.default.currentDirectoryPath) async -> EnvironmentReport {
+    /// Probes the host.
+    ///
+    /// Capability probing is shared rather than delegated to each adapter: it
+    /// inspects the machine, not the project, and running one tool's version
+    /// command is the same operation whichever ecosystem needs it. Adapters
+    /// declare which capabilities their checks require, in
+    /// `CheckDescriptor.requiredCapabilities`.
+    ///
+    /// - Parameter inventory: when given, project-local facts are probed too:
+    ///   a Gradle Wrapper's configuration is read, never executed.
+    public func run(
+        configuration: ApexConfiguration? = nil,
+        workingDirectory: String = FileManager.default.currentDirectoryPath,
+        inventory: ProjectInventory? = nil
+    ) async -> EnvironmentReport {
         var capabilities: [Capability] = []
 
         capabilities.append(await probe(
@@ -157,7 +86,11 @@ public struct EnvironmentProbe: Sendable {
         ))
 
         if let image = configuration?.verification.dockerImage {
-            capabilities.append(await probeDockerImage(image, workingDirectory: workingDirectory))
+            capabilities.append(await probeDockerImage(
+                image,
+                expectedDigest: configuration?.verification.dockerImageDigest,
+                workingDirectory: workingDirectory
+            ))
         } else {
             capabilities.append(Capability(
                 id: "docker.image", name: "Configured Swift container image", state: .notChecked,
@@ -166,6 +99,9 @@ public struct EnvironmentProbe: Sendable {
         }
 
         capabilities.append(contentsOf: await probeApplePlatform(workingDirectory: workingDirectory))
+        capabilities.append(contentsOf: await probeJVM(workingDirectory: workingDirectory))
+        capabilities.append(contentsOf: await probeAndroid(workingDirectory: workingDirectory))
+        capabilities.append(contentsOf: probeProjectGradle(inventory: inventory))
 
         let sdk = capabilities.first { $0.id == "apple.sdk" }
         let xcodebuild = capabilities.first { $0.id == "xcodebuild" }
@@ -176,6 +112,7 @@ public struct EnvironmentProbe: Sendable {
             notes.append("This host is \(Self.currentOperatingSystem). Apple SDK, xcodebuild and physical-device verification are unavailable here; that is a host limitation, not a project defect.")
         }
         notes.append("A capability marked 'available' means its version command exited 0. It does not prove the tool will succeed on this project.")
+        notes.append("A capability marked 'configured' was read from disk and deliberately not executed. A project's Gradle Wrapper is in that category: running it to ask its version would execute project-controlled code.")
 
         return EnvironmentReport(
             generatedAt: Date(),
@@ -188,7 +125,7 @@ public struct EnvironmentProbe: Sendable {
         )
     }
 
-    private func probe(id: String, name: String, executable: String, arguments: [String], workingDirectory: String) async -> Capability {
+    public func probe(id: String, name: String, executable: String, arguments: [String], workingDirectory: String) async -> Capability {
         guard let resolved = SystemProcessRunner.resolve(executable: executable) else {
             return Capability(id: id, name: name, state: .missing, notes: ["not found on PATH"])
         }
@@ -221,7 +158,7 @@ public struct EnvironmentProbe: Sendable {
         }
     }
 
-    private func probeDockerImage(_ image: String, workingDirectory: String) async -> Capability {
+    private func probeDockerImage(_ image: String, expectedDigest: String?, workingDirectory: String) async -> Capability {
         guard let docker = SystemProcessRunner.resolve(executable: "docker") else {
             return Capability(
                 id: "docker.image", name: "Configured Swift container image \(image)", state: .missing,
@@ -243,9 +180,25 @@ public struct EnvironmentProbe: Sendable {
                 )
             }
             let digest = result.standardOutput.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let expected = expectedDigest {
+                guard digest.contains(expected) else {
+                    return Capability(
+                        id: "docker.image", name: "Configured Swift container image \(image)", state: .incompatible,
+                        detail: "\(image) reports \(digest.prefix(19)), not the configured \(expected.prefix(19))",
+                        exitCode: result.exitCode,
+                        notes: [
+                            "verification.dockerImageDigest names the image this project was verified against; the local image is a different one.",
+                            "A local image id is not a registry digest. Pin the digest from 'docker image inspect --format {{index .RepoDigests 0}}'.",
+                        ]
+                    )
+                }
+            }
             return Capability(
                 id: "docker.image", name: "Configured Swift container image \(image)", state: .available,
-                detail: "\(image) (\(digest.prefix(19)))", exitCode: result.exitCode
+                detail: "\(image) (\(digest.prefix(19)))", exitCode: result.exitCode,
+                notes: expectedDigest == nil
+                    ? ["No verification.dockerImageDigest is configured, so the image's identity is not pinned."]
+                    : []
             )
         } catch {
             return Capability(
@@ -289,5 +242,183 @@ public struct EnvironmentProbe: Sendable {
             arguments: ["--version"], workingDirectory: workingDirectory
         ))
         return capabilities
+    }
+}
+
+// MARK: - JVM, Kotlin, Gradle and Android
+
+extension EnvironmentProbe {
+    /// The JVM side of the toolchain. `kotlinc` is probed, never installed:
+    /// APEX fetches no distribution and no compiler.
+    func probeJVM(workingDirectory: String) async -> [Capability] {
+        var capabilities: [Capability] = []
+        capabilities.append(await probe(
+            id: "java", name: "Java runtime", executable: "java",
+            arguments: ["-version"], workingDirectory: workingDirectory
+        ))
+        capabilities.append(await probe(
+            id: "javac", name: "Java compiler", executable: "javac",
+            arguments: ["-version"], workingDirectory: workingDirectory
+        ))
+
+        var jdk = Capability(
+            id: "jdk", name: "JDK installation", state: .missing,
+            notes: ["neither JAVA_HOME nor a javac on PATH identified a JDK"]
+        )
+        let environment = ProcessInfo.processInfo.environment
+        if let home = environment["JAVA_HOME"], !home.isEmpty {
+            let compiler = URL(fileURLWithPath: home, isDirectory: true)
+                .appendingPathComponent("bin/javac").path
+            if FileManager.default.isExecutableFile(atPath: compiler) {
+                jdk = Capability(
+                    id: "jdk", name: "JDK installation", state: .configured,
+                    detail: "JAVA_HOME names a JDK", path: redactor.portablePath(home),
+                    notes: ["Read from JAVA_HOME; the compiler itself is reported as 'javac'."]
+                )
+            } else {
+                jdk = Capability(
+                    id: "jdk", name: "JDK installation", state: .incompatible,
+                    detail: "JAVA_HOME has no bin/javac", path: redactor.portablePath(home),
+                    notes: ["JAVA_HOME points at a runtime without a compiler, or at a directory that is not a JDK."]
+                )
+            }
+        } else if let compiler = SystemProcessRunner.resolve(executable: "javac") {
+            let home = URL(fileURLWithPath: compiler).deletingLastPathComponent().deletingLastPathComponent().path
+            jdk = Capability(
+                id: "jdk", name: "JDK installation", state: .configured,
+                detail: "derived from javac on PATH", path: redactor.portablePath(home),
+                notes: ["JAVA_HOME is not set; Gradle may still resolve a toolchain of its own."]
+            )
+        }
+        capabilities.append(jdk)
+
+        capabilities.append(await probe(
+            id: "kotlinc", name: "Kotlin compiler", executable: "kotlinc",
+            arguments: ["-version"], workingDirectory: workingDirectory
+        ))
+        capabilities.append(await probe(
+            id: "gradle", name: "Gradle (host installation)", executable: "gradle",
+            arguments: ["--version"], workingDirectory: workingDirectory
+        ))
+
+        if SystemProcessRunner.resolve(executable: "kotlinc-native") != nil {
+            capabilities.append(await probe(
+                id: "kotlin.native", name: "Kotlin/Native compiler", executable: "kotlinc-native",
+                arguments: ["-version"], workingDirectory: workingDirectory
+            ))
+        } else {
+            capabilities.append(Capability(
+                id: "kotlin.native", name: "Kotlin/Native compiler", state: .missing,
+                notes: ["kotlinc-native is not on PATH. APEX implements no Kotlin/Native verification, so this is reported for completeness only."]
+            ))
+        }
+        return capabilities
+    }
+
+    /// The Android SDK, read from the filesystem. Nothing is downloaded and no
+    /// SDK component is installed.
+    func probeAndroid(workingDirectory: String) async -> [Capability] {
+        let environment = ProcessInfo.processInfo.environment
+        let candidates = [environment["ANDROID_HOME"], environment["ANDROID_SDK_ROOT"]].compactMap { $0 }.filter { !$0.isEmpty }
+        guard let root = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) else {
+            let note = candidates.isEmpty
+                ? "Neither ANDROID_HOME nor ANDROID_SDK_ROOT is set."
+                : "ANDROID_HOME or ANDROID_SDK_ROOT is set but the directory does not exist."
+            return [
+                Capability(id: "android.sdk", name: "Android SDK", state: .missing, notes: [note]),
+                Capability(id: "android.cmdline-tools", name: "Android SDK command-line tools", state: .missing, notes: [note]),
+                Capability(id: "android.platforms", name: "Installed Android platforms", state: .missing, notes: [note]),
+                Capability(id: "android.build-tools", name: "Installed Android build tools", state: .missing, notes: [note]),
+            ]
+        }
+
+        let sdk = URL(fileURLWithPath: root, isDirectory: true)
+        func entries(_ relativePath: String) -> [String] {
+            let directory = sdk.appendingPathComponent(relativePath, isDirectory: true)
+            let contents = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+            return contents.filter { !$0.hasPrefix(".") }.sorted()
+        }
+
+        var capabilities: [Capability] = [Capability(
+            id: "android.sdk", name: "Android SDK", state: .configured,
+            detail: "SDK root exists", path: redactor.portablePath(root),
+            notes: ["Read from the filesystem. APEX installs no SDK component and runs no SDK manager."]
+        )]
+
+        let tools = entries("cmdline-tools")
+        capabilities.append(Capability(
+            id: "android.cmdline-tools", name: "Android SDK command-line tools",
+            state: tools.isEmpty ? .missing : .configured,
+            detail: tools.isEmpty ? nil : tools.joined(separator: ", "),
+            notes: tools.isEmpty ? ["No cmdline-tools directory under the SDK root."] : []
+        ))
+
+        let platforms = entries("platforms")
+        capabilities.append(Capability(
+            id: "android.platforms", name: "Installed Android platforms",
+            state: platforms.isEmpty ? .missing : .configured,
+            detail: platforms.isEmpty ? nil : platforms.joined(separator: ", "),
+            notes: platforms.isEmpty
+                ? ["The SDK root has no installed platform, so no Android compilation can succeed against it."]
+                : []
+        ))
+
+        let buildTools = entries("build-tools")
+        capabilities.append(Capability(
+            id: "android.build-tools", name: "Installed Android build tools",
+            state: buildTools.isEmpty ? .missing : .configured,
+            detail: buildTools.isEmpty ? nil : buildTools.joined(separator: ", "),
+            notes: buildTools.isEmpty ? ["The SDK root has no installed build-tools release."] : []
+        ))
+        return capabilities
+    }
+
+    /// The inspected project's own Gradle Wrapper, read as a file.
+    ///
+    /// `gradlew` is not run. A wrapper script and its JAR are project-controlled
+    /// executable content, and asking the wrapper its version would both execute
+    /// that content and, on a cold cache, download a distribution.
+    func probeProjectGradle(inventory: ProjectInventory?) -> [Capability] {
+        guard let inventory else {
+            return [Capability(
+                id: "gradle.wrapper", name: "Project Gradle Wrapper", state: .notChecked,
+                notes: ["No project inventory was supplied, so no wrapper was looked for."]
+            )]
+        }
+        guard !inventory.gradleWrappers.isEmpty else {
+            let usesGradle = inventory.components.contains { $0.buildSystems.contains(.gradle) }
+            return [Capability(
+                id: "gradle.wrapper", name: "Project Gradle Wrapper",
+                state: usesGradle ? .missing : .notApplicable,
+                notes: usesGradle
+                    ? ["A Gradle build was detected but no gradle/wrapper/gradle-wrapper.properties was found."]
+                    : ["No Gradle build was detected in this project."]
+            )]
+        }
+
+        return inventory.gradleWrappers.enumerated().map { index, wrapper in
+            let id = inventory.gradleWrappers.count == 1 ? "gradle.wrapper" : "gradle.wrapper.\(index)"
+            var notes = ["Read from \(wrapper.propertiesPath). APEX does not run gradlew."]
+            var state = CapabilityState.configured
+            if let url = wrapper.distributionURL {
+                if !url.hasPrefix("https://") {
+                    state = .incompatible
+                    notes.append("The distribution URL is not https. A wrapper distribution fetched over a plaintext channel is untrustworthy.")
+                }
+                if wrapper.distributionChecksum == nil {
+                    notes.append("No distributionSha256Sum is configured, so Gradle will not verify the distribution it downloads.")
+                }
+            } else {
+                state = .missing
+                notes.append("The properties file declares no distributionUrl.")
+            }
+            if wrapper.jarPath == nil {
+                notes.append("No gradle-wrapper.jar is present, so the wrapper could not run even if it were authorized.")
+            }
+            return Capability(
+                id: id, name: "Project Gradle Wrapper", state: state,
+                detail: wrapper.distributionURL, path: wrapper.propertiesPath, notes: notes
+            )
+        }
     }
 }

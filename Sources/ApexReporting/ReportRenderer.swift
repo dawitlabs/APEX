@@ -1,6 +1,5 @@
 import ApexCore
 import ApexDiscovery
-import ApexVerification
 import Foundation
 
 public enum ReportFormat: String, Sendable, CaseIterable {
@@ -19,30 +18,60 @@ public enum ReportFormat: String, Sendable, CaseIterable {
 }
 
 /// Derives the actions a reader can take from the outcomes actually recorded.
-/// Nothing here is invented: every line is traceable to a check's outcome.
+///
+/// Nothing here is invented: every line is traceable to a check's outcome. The
+/// check ids are plain strings on purpose, so reporting does not link the
+/// adapters it describes and therefore cannot execute anything.
 public enum Recommendations {
+    static let remediations: [String: [CheckOutcome: String]] = [
+        "swift.syntax": [
+            .failed: "Fix the parse errors listed above; no later check can be trusted while sources do not parse.",
+        ],
+        "swift.typecheck": [
+            .failed: "Fix the type errors listed above.",
+            .skipped: "Nothing could be type-checked in an isolated context. Configure verification.swift.typecheckSourceGroups to state groups that compile together.",
+        ],
+        "swiftpm.manifest": [
+            .notExecuted: "Run 'apex verify --checks swiftpm.manifest --allow-manifest' to read the package's declared targets.",
+        ],
+        "swiftpm.build": [
+            .notExecuted: "Run 'apex verify --checks swiftpm.build --allow-build' to find out whether the package compiles.",
+            .failed: "Fix the compiler errors listed above, or confirm the failing targets are not meant to build on this platform.",
+        ],
+        "swiftpm.test": [
+            .notExecuted: "Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.",
+            .inconclusive: "The test run produced no usable verdict. Read the diagnostics above before treating this suite as green.",
+            .failed: "Fix the failing tests listed above.",
+        ],
+        "apple.sdk": [
+            .unsupported: "Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.",
+        ],
+        "kotlin.gradle.wrapper": [
+            .failed: "Fix the Gradle Wrapper configuration listed above: pin an https distribution and a distributionSha256Sum.",
+        ],
+        "kotlin.compile": [
+            .unsupported: "No Kotlin toolchain is available here. Install kotlinc, or run APEX where one exists, to compile Kotlin sources.",
+            .failed: "Fix the Kotlin compilation errors listed above.",
+        ],
+        "kotlin.gradle.compile": [
+            .notExecuted: "Name the build's real compile task in verification.kotlin.gradleCompileTasks, then run 'apex verify --checks kotlin.gradle.compile --allow-build'.",
+            .unsupported: "No Gradle is available here. Install Gradle, or authorize the project's wrapper, to run Gradle tasks.",
+            .inconclusive: "Gradle did no work for the requested task. Check whether it was up to date, cached or source-free before treating this as a compilation.",
+            .failed: "Fix the Gradle build errors listed above.",
+        ],
+        "kotlin.gradle.test": [
+            .notExecuted: "Name the build's real test task in verification.kotlin.gradleTestTasks, then run 'apex verify --checks kotlin.gradle.test --allow-test'.",
+            .unsupported: "No Gradle is available here, so no Kotlin test evidence exists.",
+            .inconclusive: "No fresh JUnit XML proves tests ran. Read the task outcomes above before treating this suite as green.",
+            .failed: "Fix the failing Kotlin tests listed above.",
+        ],
+    ]
+
     public static func derive(from record: RunRecord) -> [String] {
         var lines: [String] = []
         for check in record.evidence.checks {
-            switch (check.checkID, check.outcome) {
-            case (SwiftPMChecks.testCheckID, .notExecuted):
-                lines.append("Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.")
-            case (SwiftPMChecks.buildCheckID, .notExecuted):
-                lines.append("Run 'apex verify --checks swiftpm.build --allow-build' to find out whether the package compiles.")
-            case (SwiftPMChecks.manifestCheckID, .notExecuted):
-                lines.append("Run 'apex verify --checks swiftpm.manifest --allow-manifest' to read the package's declared targets.")
-            case (SwiftPMChecks.testCheckID, .inconclusive):
-                lines.append("The test run produced no usable verdict. Read the diagnostics above before treating this suite as green.")
-            case (SwiftSyntaxCheck.checkID, .failed):
-                lines.append("Fix the parse errors listed above; no later check can be trusted while sources do not parse.")
-            case (SwiftPMChecks.buildCheckID, .failed):
-                lines.append("Fix the compiler errors listed above, or confirm the failing targets are not meant to build on this platform.")
-            case (SwiftPMChecks.testCheckID, .failed):
-                lines.append("Fix the failing tests listed above.")
-            case (AppleSDKCheck.checkID, .unsupported):
-                lines.append("Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.")
-            default:
-                continue
+            if let line = remediations[check.checkID]?[check.outcome] {
+                lines.append(line)
             }
         }
         if record.evidence.checks.isEmpty {
@@ -130,6 +159,13 @@ public struct ReportRenderer: Sendable {
         if let inventory = record.inventory {
             lines.append(colored("Project inventory", "1"))
             lines.append("  kinds:              \(inventory.detectedKinds.map(\.rawValue).joined(separator: ", "))")
+            if !inventory.components.isEmpty {
+                lines.append("  components:         \(inventory.components.count)")
+                for component in inventory.components {
+                    let ecosystem = component.ecosystem?.rawValue ?? "no adapter"
+                    lines.append("    \(component.id.padded(to: 34)) \(component.classification.rawValue) (\(ecosystem), \(component.sourceCounts.total) sources)")
+                }
+            }
             lines.append("  production sources: \(inventory.productionSources.count)")
             lines.append("  test sources:       \(inventory.testSources.count)  (files, not tests)")
             lines.append("  unclassified:       \(inventory.unclassifiedSources.count)")
@@ -151,7 +187,8 @@ public struct ReportRenderer: Sendable {
             lines.append("  none recorded")
         }
         for check in evidence.checks {
-            lines.append("  \(styled(check.outcome))  \(check.checkID) — \(check.title)")
+            let scope = check.componentID.map { " [\($0)]" } ?? ""
+            lines.append("  \(styled(check.outcome))  \(check.checkID)\(scope) — \(check.title)")
             lines.append("      \(check.summary)")
             if let files = check.files {
                 lines.append("      files: \(files.discovered) discovered, \(files.attempted) attempted, \(files.passed) passed, \(files.failed) failed, \(files.skipped) skipped")
@@ -236,6 +273,8 @@ public struct ReportRenderer: Sendable {
             lines.append("| Item | Count |")
             lines.append("| --- | --- |")
             lines.append("| Detected kinds | \(inventory.detectedKinds.map(\.rawValue).joined(separator: ", ")) |")
+            lines.append("| Components | \(inventory.components.isEmpty ? "none" : inventory.components.map(\.id).joined(separator: ", ")) |")
+            lines.append("| Sources by language | \(inventory.sourceCountsByLanguage.keys.sorted().map { "\($0): \(inventory.sourceCountsByLanguage[$0] ?? 0)" }.joined(separator: ", ")) |")
             lines.append("| Production sources | \(inventory.productionSources.count) |")
             lines.append("| Test sources (files) | \(inventory.testSources.count) |")
             lines.append("| Unclassified sources | \(inventory.unclassifiedSources.count) |")
@@ -263,13 +302,13 @@ public struct ReportRenderer: Sendable {
 
         lines.append("## Checks")
         lines.append("")
-        lines.append("| Check | Outcome | Summary |")
-        lines.append("| --- | --- | --- |")
+        lines.append("| Check | Component | Outcome | Summary |")
+        lines.append("| --- | --- | --- | --- |")
         if evidence.checks.isEmpty {
-            lines.append("| — | — | no checks recorded |")
+            lines.append("| — | — | — | no checks recorded |")
         }
         for check in evidence.checks {
-            lines.append("| `\(check.checkID)` | **\(Self.label(for: check.outcome))** | \(check.summary) |")
+            lines.append("| `\(check.checkID)` | `\(check.componentID ?? "project root")` | **\(Self.label(for: check.outcome))** | \(check.summary) |")
         }
         lines.append("")
 
@@ -277,6 +316,7 @@ public struct ReportRenderer: Sendable {
             lines.append("### `\(check.checkID)` — \(check.title)")
             lines.append("")
             lines.append("- Outcome: **\(Self.label(for: check.outcome))**")
+            lines.append("- Component: `\(check.componentID ?? "project root")`")
             lines.append("- Summary: \(check.summary)")
             lines.append("- Duration: \(String(format: "%.2f", check.durationSeconds))s")
             if let toolchain = check.toolchain {

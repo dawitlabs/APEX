@@ -64,7 +64,7 @@ struct ReportTests {
         let json = try renderer.render(record(outcomes: [.failed]), as: .json)
         #expect(json.contains("\u{001B}[") == false, "colour must never reach machine output")
         let parsed = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
-        #expect(parsed?["schemaVersion"] as? Int == 1)
+        #expect(parsed?["schemaVersion"] as? Int == 2)
     }
 
     @Test("JSON output is byte-identical across renders of the same evidence")
@@ -229,7 +229,7 @@ struct EvidenceStoreTests {
             to: evidenceDirectory.appendingPathComponent("run-20260101T000000Z-aaaaaaaa.json"),
             atomically: true, encoding: .utf8
         )
-        #expect(throws: ApexError.unsupportedSchemaVersion(found: 7, supported: 1)) {
+        #expect(throws: ApexError.unsupportedSchemaVersion(found: 7, supported: 2)) {
             try EvidenceStore(directory: evidenceDirectory).loadLatest()
         }
     }

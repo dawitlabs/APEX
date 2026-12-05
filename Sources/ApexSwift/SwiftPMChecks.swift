@@ -1,5 +1,6 @@
 import ApexCore
 import ApexDiscovery
+import ApexVerification
 import Foundation
 
 /// Verification operations that execute code the inspected project controls:
@@ -14,59 +15,55 @@ public struct SwiftPMChecks: Sendable {
     public static let testCheckID = "swiftpm.test"
     public static let checkVersion = 1
 
-    private let runner: ProcessRunning
-    private let redactor: Redactor
+    public static let manifestDescriptor = CheckDescriptor(
+        id: manifestCheckID,
+        title: "Swift package manifest evaluation",
+        ecosystem: .swift,
+        executesProjectCode: true,
+        requiredCapabilities: [RequiredCapability(id: "swiftpm", reason: "'swift package dump-package' evaluates the manifest")],
+        synopsis: "Evaluate Package.swift to read declared targets. Executes project code: needs --allow-manifest."
+    )
 
-    public init(runner: ProcessRunning, redactor: Redactor) {
-        self.runner = runner
-        self.redactor = redactor
-    }
+    public static let buildDescriptor = CheckDescriptor(
+        id: buildCheckID,
+        title: "Swift package build",
+        ecosystem: .swift,
+        executesProjectCode: true,
+        requiredCapabilities: [RequiredCapability(id: "swift", reason: "'swift build' drives the build")],
+        synopsis: "Run 'swift build'. Executes project code: needs --allow-build."
+    )
 
-    public struct Context: Sendable {
-        public var location: ProjectLocation
-        public var inventory: ProjectInventory
-        public var configuration: ApexConfiguration
-        public var sourceRevision: String?
-        public var scratchDirectory: URL
-        public var captureDirectory: URL?
-        public var timeout: TimeInterval
+    public static let testDescriptor = CheckDescriptor(
+        id: testCheckID,
+        title: "Swift package tests",
+        ecosystem: .swift,
+        executesProjectCode: true,
+        requiredCapabilities: [RequiredCapability(id: "swift", reason: "'swift test' runs the suite")],
+        synopsis: "Run 'swift test' and read the executed test counts. Executes project code: needs --allow-test."
+    )
 
-        public init(
-            location: ProjectLocation,
-            inventory: ProjectInventory,
-            configuration: ApexConfiguration,
-            sourceRevision: String?,
-            scratchDirectory: URL,
-            captureDirectory: URL? = nil,
-            timeout: TimeInterval
-        ) {
-            self.location = location
-            self.inventory = inventory
-            self.configuration = configuration
-            self.sourceRevision = sourceRevision
-            self.scratchDirectory = scratchDirectory
-            self.captureDirectory = captureDirectory
-            self.timeout = timeout
+    public init() {}
+
+    /// True when the scope under verification actually holds a Swift package.
+    static func isSwiftPackage(_ context: CheckContext) -> Bool {
+        if let component = context.component {
+            return component.classification == .swiftPackage
         }
+        return context.inventory.detectedKinds.contains(.swiftPackage)
     }
 
     // MARK: Manifest
 
-    public func runManifest(context: Context, authorized: Bool) async -> CheckEvidence {
-        let builder = Builder(
-            checkID: Self.manifestCheckID,
-            title: "Swift package manifest evaluation",
-            context: context,
-            redactor: redactor
-        )
-        guard context.inventory.detectedKinds.contains(.swiftPackage) else {
+    public func runManifest(context: CheckContext) async -> CheckEvidence {
+        let builder = EvidenceBuilder(descriptor: Self.manifestDescriptor, checkVersion: Self.checkVersion, context: context)
+        guard Self.isSwiftPackage(context) else {
             return builder.finish(outcome: .skipped, summary: "No Package.swift was discovered, so there is no manifest to evaluate.")
         }
-        guard authorized else {
-            return builder.finish(
-                outcome: .notExecuted,
+        guard context.authorization(for: Self.manifestDescriptor) else {
+            return builder.notAuthorized(
                 summary: "Evaluating Package.swift runs project-controlled code and was not authorized.",
-                limitations: ["Pass --allow-manifest, or set verification.allowManifestExecution, to evaluate the manifest."]
+                flag: "--allow-manifest",
+                setting: "verification.allowManifestExecution"
             )
         }
         guard let swift = SystemProcessRunner.resolve(executable: "swift") else {
@@ -75,17 +72,17 @@ public struct SwiftPMChecks: Sendable {
 
         let result: ProcessResult
         do {
-            result = try await invoke(swift, ["package", "dump-package"], context: context)
+            result = try await context.run(swift, ["package", "dump-package"])
         } catch {
             return builder.finish(outcome: .infrastructureError, summary: "Could not run 'swift package dump-package': \(error)")
         }
-        let command = CommandRecord(result: result, redactor: redactor)
+        let command = CommandRecord(result: result, redactor: context.redactor)
         guard result.toolSucceeded else {
             return builder.finish(
                 outcome: .failed,
                 summary: "'swift package dump-package' exited \(result.exitCode); the manifest could not be evaluated.",
                 commands: [command],
-                diagnostics: DiagnosticParser.parse(result.combinedOutput, redactor: redactor)
+                diagnostics: DiagnosticParser.parse(result.combinedOutput, redactor: context.redactor)
             )
         }
         guard let targets = Self.parseDumpedPackage(result.standardOutput.text) else {
@@ -150,21 +147,16 @@ public struct SwiftPMChecks: Sendable {
 
     // MARK: Build
 
-    public func runBuild(context: Context, authorized: Bool) async -> CheckEvidence {
-        let builder = Builder(
-            checkID: Self.buildCheckID,
-            title: "Swift package build",
-            context: context,
-            redactor: redactor
-        )
-        guard context.inventory.detectedKinds.contains(.swiftPackage) else {
+    public func runBuild(context: CheckContext) async -> CheckEvidence {
+        let builder = EvidenceBuilder(descriptor: Self.buildDescriptor, checkVersion: Self.checkVersion, context: context)
+        guard Self.isSwiftPackage(context) else {
             return builder.finish(outcome: .skipped, summary: "No Package.swift was discovered, so there is nothing for SwiftPM to build.")
         }
-        guard authorized else {
-            return builder.finish(
-                outcome: .notExecuted,
+        guard context.authorization(for: Self.buildDescriptor) else {
+            return builder.notAuthorized(
                 summary: "Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.",
-                limitations: ["Pass --allow-build, or set verification.allowBuildExecution, to run the build."]
+                flag: "--allow-build",
+                setting: "verification.allowBuildExecution"
             )
         }
         guard let swift = SystemProcessRunner.resolve(executable: "swift") else {
@@ -173,13 +165,13 @@ public struct SwiftPMChecks: Sendable {
 
         let result: ProcessResult
         do {
-            result = try await invoke(swift, Self.buildArguments(context: context), context: context, retainCapture: true)
+            result = try await context.run(swift, Self.buildArguments(context: context), retainCapture: true)
         } catch {
             return builder.finish(outcome: .infrastructureError, summary: "Could not run 'swift build': \(error)")
         }
-        let command = CommandRecord(result: result, redactor: redactor)
-        let diagnostics = DiagnosticParser.parse(result.combinedOutput, redactor: redactor)
-        let artifacts = Self.artifacts(from: result, redactor: redactor)
+        let command = CommandRecord(result: result, redactor: context.redactor)
+        let diagnostics = DiagnosticParser.parse(result.combinedOutput, redactor: context.redactor)
+        let artifacts = Self.artifacts(from: result, redactor: context.redactor)
 
         if result.timedOut {
             return builder.finish(
@@ -209,7 +201,7 @@ public struct SwiftPMChecks: Sendable {
         )
     }
 
-    static func buildArguments(context: Context) -> [String] {
+    static func buildArguments(context: CheckContext) -> [String] {
         [
             "build",
             "--scratch-path", context.scratchDirectory.appendingPathComponent("swiftpm", isDirectory: true).path,
@@ -219,19 +211,14 @@ public struct SwiftPMChecks: Sendable {
 
     // MARK: Test
 
-    public func runTest(context: Context, authorized: Bool) async -> CheckEvidence {
-        let builder = Builder(
-            checkID: Self.testCheckID,
-            title: "Swift package tests",
-            context: context,
-            redactor: redactor
-        )
-        let testFileCount = context.inventory.testSources.count
+    public func runTest(context: CheckContext) async -> CheckEvidence {
+        let builder = EvidenceBuilder(descriptor: Self.testDescriptor, checkVersion: Self.checkVersion, context: context)
+        let testFileCount = Self.testFileCount(context)
 
-        guard context.inventory.detectedKinds.contains(.swiftPackage) else {
+        guard Self.isSwiftPackage(context) else {
             return builder.finish(outcome: .skipped, summary: "No Package.swift was discovered, so SwiftPM cannot run tests.")
         }
-        guard authorized else {
+        guard context.authorization(for: Self.testDescriptor) else {
             return builder.finish(
                 outcome: .notExecuted,
                 summary: "Running tests executes project-controlled code and was not authorized.",
@@ -246,19 +233,19 @@ public struct SwiftPMChecks: Sendable {
 
         let result: ProcessResult
         do {
-            result = try await invoke(swift, Self.testArguments(context: context), context: context, retainCapture: true)
+            result = try await context.run(swift, Self.testArguments(context: context), retainCapture: true)
         } catch {
             return builder.finish(outcome: .infrastructureError, summary: "Could not run 'swift test': \(error)")
         }
 
-        let command = CommandRecord(result: result, redactor: redactor)
-        let artifacts = Self.artifacts(from: result, redactor: redactor)
+        let command = CommandRecord(result: result, redactor: context.redactor)
+        let artifacts = Self.artifacts(from: result, redactor: context.redactor)
         let parse = TestOutputParser.parse(result.combinedOutput)
         var counts = parse.counts
         counts.testFilesDiscovered = testFileCount
         var limitations = parse.limitations
         limitations.append("Test counts are read from the runner's text output; the parser understands the XCTest and Swift Testing formats shipped with the toolchain in use.")
-        let diagnostics = parse.failures.map(redactor.redact)
+        let diagnostics = parse.failures.map(context.redactor.redact)
 
         if result.timedOut {
             limitations.append("The suite was interrupted by APEX's timeout, so any counts above are partial.")
@@ -317,7 +304,12 @@ public struct SwiftPMChecks: Sendable {
         )
     }
 
-    static func testArguments(context: Context) -> [String] {
+    static func testFileCount(_ context: CheckContext) -> Int {
+        guard let componentID = context.component?.id else { return context.inventory.testSources.count }
+        return context.inventory.testSources.filter { $0.componentID == componentID }.count
+    }
+
+    static func testArguments(context: CheckContext) -> [String] {
         [
             "test",
             "--scratch-path", context.scratchDirectory.appendingPathComponent("swiftpm", isDirectory: true).path,
@@ -335,16 +327,6 @@ public struct SwiftPMChecks: Sendable {
 
     // MARK: Shared
 
-    private func invoke(_ executable: String, _ arguments: [String], context: Context, retainCapture: Bool = false) async throws -> ProcessResult {
-        try await runner.run(ProcessInvocation(
-            executable: executable,
-            arguments: arguments,
-            workingDirectory: context.location.root.path,
-            timeout: context.timeout,
-            retainCaptureDirectory: retainCapture ? context.captureDirectory : nil
-        ))
-    }
-
     static func artifacts(from result: ProcessResult, redactor: Redactor) -> [ArtifactReference] {
         [
             result.standardOutput.fileURL.map {
@@ -354,43 +336,5 @@ public struct SwiftPMChecks: Sendable {
                 ArtifactReference(kind: "stderr", path: redactor.portablePath($0.path), byteCount: result.standardError.totalBytes)
             },
         ].compactMap { $0 }
-    }
-
-    /// Assembles evidence so every exit path records the same shared fields.
-    private struct Builder {
-        let checkID: String
-        let title: String
-        let context: Context
-        let redactor: Redactor
-        let started = Date()
-
-        func finish(
-            outcome: CheckOutcome,
-            summary: String,
-            commands: [CommandRecord] = [],
-            testCounts: TestCounts? = nil,
-            diagnostics: [Diagnostic] = [],
-            limitations: [String] = [],
-            artifacts: [ArtifactReference] = []
-        ) -> CheckEvidence {
-            CheckEvidence(
-                checkID: checkID,
-                checkVersion: SwiftPMChecks.checkVersion,
-                title: title,
-                outcome: outcome,
-                summary: summary,
-                startedAt: started,
-                durationSeconds: Date().timeIntervalSince(started),
-                workingDirectory: redactor.portablePath(context.location.root.path),
-                sourceRevision: context.sourceRevision,
-                toolchain: nil,
-                commands: commands,
-                files: nil,
-                testCounts: testCounts,
-                diagnostics: diagnostics,
-                limitations: limitations,
-                artifacts: artifacts
-            )
-        }
     }
 }

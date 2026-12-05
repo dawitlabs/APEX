@@ -1,5 +1,6 @@
 import ApexCore
 import ApexDiscovery
+import ApexSwift
 import ApexVerification
 import Foundation
 import Testing
@@ -9,21 +10,13 @@ import Testing
 /// They are skipped, never quietly passed, where no toolchain is present.
 @Suite("Real toolchain verification", .serialized, .enabled(if: swiftToolchainAvailable))
 struct RealToolchainTests {
-    private func syntaxCheck(on directory: URL, projectName: String = "Fixture") async throws -> CheckEvidence {
-        let location = try ProjectLocation(path: directory.path)
-        let configuration = ApexConfiguration.makeDefault(projectName: projectName)
-        let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
-        return await SwiftSyntaxCheck(
-            runner: SystemProcessRunner(),
-            redactor: Redactor(projectRoot: location.root.path, homeDirectory: nil)
-        ).run(
-            location: location,
-            inventory: inventory,
-            configuration: configuration,
-            sourceRevision: nil,
-            scratchDirectory: directory.appendingPathComponent(".apex/scratch"),
+    private func syntaxCheck(_ directory: TemporaryDirectory, projectName: String = "Fixture") async throws -> CheckEvidence {
+        let context = try makeContext(
+            directory,
+            configuration: ApexConfiguration.makeDefault(projectName: projectName),
             timeout: 120
         )
+        return await SwiftSyntaxCheck().run(context: context)
     }
 
     @Test("Valid Swift sources parse, and the toolchain that parsed them is recorded")
@@ -32,7 +25,7 @@ struct RealToolchainTests {
         try directory.write("struct A { let x: Int }\n", to: "Sources/Lib/A.swift")
         try directory.write("func f() -> Int { 1 }\n", to: "Sources/Lib/B.swift")
 
-        let evidence = try await syntaxCheck(on: directory.url)
+        let evidence = try await syntaxCheck(directory)
         #expect(evidence.outcome == .passed)
         #expect(evidence.files?.discovered == 2)
         #expect(evidence.files?.passed == 2)
@@ -51,7 +44,7 @@ struct RealToolchainTests {
         try directory.write("struct Fine { let x: Int }\n", to: "Sources/Lib/Fine.swift")
         try directory.write(invalid, to: "Sources/Lib/Invalid.swift")
 
-        let evidence = try await syntaxCheck(on: directory.url)
+        let evidence = try await syntaxCheck(directory)
         #expect(evidence.outcome == .failed)
         #expect(evidence.files?.failed == 1)
         #expect(evidence.files?.passed == 1)
@@ -72,7 +65,7 @@ struct RealToolchainTests {
         )
         try directory.write(appleSource, to: "Sources/Lib/Apple.swift")
 
-        let evidence = try await syntaxCheck(on: directory.url)
+        let evidence = try await syntaxCheck(directory)
         #expect(evidence.outcome == .passed)
         #expect(evidence.limitations.contains { $0.contains("does not type-check") })
         #expect(evidence.limitations.contains { $0.contains("Apple SDK") })
@@ -95,7 +88,7 @@ struct RealToolchainTests {
     func noSourcesIsSkipped() async throws {
         let directory = try TemporaryDirectory()
         try directory.write("# nothing to see", to: "README.md")
-        let evidence = try await syntaxCheck(on: directory.url)
+        let evidence = try await syntaxCheck(directory)
         #expect(evidence.outcome == .skipped)
         #expect(evidence.outcome != .passed)
     }
@@ -104,7 +97,7 @@ struct RealToolchainTests {
     func discoversParseArguments() async throws {
         let directory = try TemporaryDirectory()
         try directory.write("let x = 1\n", to: "Sources/Lib/A.swift")
-        let evidence = try await syntaxCheck(on: directory.url)
+        let evidence = try await syntaxCheck(directory)
         let command = try #require(evidence.commands.first)
         #expect(SwiftSyntaxCheck.candidateArgumentSets.contains { command.arguments.starts(with: $0) })
     }
@@ -114,7 +107,7 @@ struct RealToolchainTests {
         let directory = try TemporaryDirectory()
         try directory.write("struct A {}\n", to: "Sources/Lib/A.swift")
         try directory.write("struct ATests {}\n", to: "Tests/LibTests/ATests.swift")
-        let evidence = try await syntaxCheck(on: directory.url)
+        let evidence = try await syntaxCheck(directory)
         #expect(evidence.files?.discovered == 2)
     }
 }
@@ -125,32 +118,24 @@ struct RealToolchainTests {
 struct RealSwiftPMTests {
     private func run(
         fixture: String,
-        _ body: (SwiftPMChecks, SwiftPMChecks.Context) async -> CheckEvidence
+        _ body: (SwiftPMChecks, CheckContext) async -> CheckEvidence
     ) async throws -> CheckEvidence {
         let directory = try TemporaryDirectory()
         let package = try Repository.copyFixture(fixture, into: directory)
-        let location = try ProjectLocation(path: package.path)
-        let configuration = ApexConfiguration.makeDefault(projectName: fixture)
-        let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
-        let context = SwiftPMChecks.Context(
-            location: location,
-            inventory: inventory,
-            configuration: configuration,
-            sourceRevision: nil,
-            scratchDirectory: directory.url.appendingPathComponent("scratch", isDirectory: true),
+        let context = try makeContext(
+            directory,
+            root: package,
+            configuration: ApexConfiguration.makeDefault(projectName: fixture),
+            authorization: ExecutionAuthorization(manifest: true, build: true, test: true),
             timeout: 600
         )
-        let checks = SwiftPMChecks(
-            runner: SystemProcessRunner(),
-            redactor: Redactor(projectRoot: location.root.path, homeDirectory: nil)
-        )
-        return await body(checks, context)
+        return await body(SwiftPMChecks(), context)
     }
 
     @Test("The sample package builds")
     func samplePackageBuilds() async throws {
         let evidence = try await run(fixture: "SamplePackage") { checks, context in
-            await checks.runBuild(context: context, authorized: true)
+            await checks.runBuild(context: context)
         }
         #expect(evidence.outcome == .passed)
         #expect(evidence.commands.first?.exitCode == 0)
@@ -160,7 +145,7 @@ struct RealSwiftPMTests {
     @Test("The sample package's manifest evaluation reports its declared targets")
     func manifestEvaluation() async throws {
         let evidence = try await run(fixture: "SamplePackage") { checks, context in
-            await checks.runManifest(context: context, authorized: true)
+            await checks.runManifest(context: context)
         }
         #expect(evidence.outcome == .passed)
         #expect(evidence.summary.contains("SamplePackage"))
@@ -170,7 +155,7 @@ struct RealSwiftPMTests {
     @Test("The sample package's tests pass, counting XCTest and Swift Testing once each")
     func samplePackageTestsPass() async throws {
         let evidence = try await run(fixture: "SamplePackage") { checks, context in
-            await checks.runTest(context: context, authorized: true)
+            await checks.runTest(context: context)
         }
         #expect(evidence.outcome == .passed)
         #expect(evidence.testCounts?.executed == 4, "2 XCTest cases plus 2 Swift Testing cases")
@@ -181,7 +166,7 @@ struct RealSwiftPMTests {
     @Test("A genuinely failing test suite is reported as failed, with the failures located")
     func failingPackageIsReportedFailed() async throws {
         let evidence = try await run(fixture: "FailingTestsPackage") { checks, context in
-            await checks.runTest(context: context, authorized: true)
+            await checks.runTest(context: context)
         }
         #expect(evidence.outcome == .failed)
         #expect(evidence.testCounts?.executed == 4)
@@ -194,7 +179,7 @@ struct RealSwiftPMTests {
     @Test("A real package whose test command exits 0 with zero tests is never a pass")
     func zeroTestsPackageIsNotAPass() async throws {
         let evidence = try await run(fixture: "ZeroTestsPackage") { checks, context in
-            await checks.runTest(context: context, authorized: true)
+            await checks.runTest(context: context)
         }
         #expect(evidence.commands.first?.exitCode == 0, "swift test really does succeed on this package")
         #expect(evidence.outcome == .inconclusive)

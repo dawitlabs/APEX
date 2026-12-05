@@ -122,7 +122,7 @@ struct EvidenceTests {
     @Test("An evidence file with an unsupported schema version is refused")
     func unsupportedSchema() {
         let json = #"{"schemaVersion": 42}"#
-        #expect(throws: ApexError.unsupportedSchemaVersion(found: 42, supported: 1)) {
+        #expect(throws: ApexError.unsupportedSchemaVersion(found: 42, supported: 2)) {
             try EvidenceBundle.decode(from: Data(json.utf8))
         }
     }

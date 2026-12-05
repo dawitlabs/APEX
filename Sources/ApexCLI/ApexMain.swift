@@ -11,17 +11,26 @@ struct ApexMain {
         "init": ["force"],
         "doctor": [],
         "inspect": [],
-        "verify": ["allow-build", "allow-test", "allow-manifest", "no-save"],
+        "verify": ["allow-build", "allow-test", "allow-manifest", "no-save", "all-components"],
         "report": ["list"],
+        "diff": [],
     ]
 
     private static let commandValues: [String: Set<String>] = [
         "init": ["name"],
-        "doctor": [],
-        "inspect": ["limit"],
-        "verify": ["checks", "timeout"],
+        "doctor": ["require"],
+        "inspect": ["limit", "ecosystem", "component"],
+        "verify": ["checks", "timeout", "ecosystem", "component"],
         "report": ["format", "output", "run"],
+        "diff": ["baseline", "current"],
     ]
+
+    /// Splits a comma-separated option value, dropping empty entries.
+    private static func list(_ value: String?) -> [String]? {
+        guard let value else { return nil }
+        let items = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return items.isEmpty ? nil : items
+    }
 
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
@@ -92,19 +101,26 @@ struct ApexMain {
                     force: input.boolean("force")
                 )
             case "doctor":
-                return try await commands.doctor(path: path)
+                return try await commands.doctor(path: path, options: .init(
+                    require: list(input.value("require"))
+                ))
             case "inspect":
-                return try commands.inspect(path: path, limit: try input.integer("limit"))
+                return try commands.inspect(path: path, options: .init(
+                    limit: try input.integer("limit"),
+                    ecosystem: try input.value("ecosystem").map { try Ecosystem.parse($0) },
+                    component: input.value("component")
+                ))
             case "verify":
                 return try await commands.verify(path: path, options: .init(
-                    checks: input.value("checks").map { value in
-                        value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                    },
+                    checks: list(input.value("checks")),
                     allowBuild: input.boolean("allow-build"),
                     allowTest: input.boolean("allow-test"),
                     allowManifest: input.boolean("allow-manifest"),
                     timeout: try input.integer("timeout"),
-                    save: !input.boolean("no-save")
+                    save: !input.boolean("no-save"),
+                    ecosystem: try input.value("ecosystem").map { try Ecosystem.parse($0) },
+                    component: input.value("component"),
+                    allComponents: input.boolean("all-components")
                 ))
             case "report":
                 let format = try input.value("format").map { try ReportFormat.parse($0) }
@@ -114,6 +130,17 @@ struct ApexMain {
                     output: input.value("output"),
                     run: input.value("run"),
                     list: input.boolean("list")
+                ))
+            case "diff":
+                guard let baseline = input.value("baseline") else {
+                    terminal.failure("apex diff requires --baseline <path to a run record>")
+                    terminal.writeError("")
+                    terminal.writeError(Help.diff)
+                    return .usageError
+                }
+                return try commands.diff(path: path, options: .init(
+                    baseline: baseline,
+                    current: input.value("current")
                 ))
             default:
                 terminal.failure(ApexError.unknownCommand(input.command ?? "").description)

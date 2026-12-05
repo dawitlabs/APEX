@@ -1,5 +1,6 @@
 import ApexCore
 import ApexDiscovery
+import ApexVerification
 import Foundation
 
 /// Parses every discovered Swift file with the installed compiler frontend.
@@ -11,6 +12,15 @@ public struct SwiftSyntaxCheck: Sendable {
     public static let checkID = "swift.syntax"
     public static let checkVersion = 1
 
+    public static let descriptor = CheckDescriptor(
+        id: checkID,
+        title: "Swift syntax parse",
+        ecosystem: .swift,
+        executesProjectCode: false,
+        requiredCapabilities: [RequiredCapability(id: "swiftc", reason: "the compiler frontend performs the parse")],
+        synopsis: "Parse every discovered Swift file with the compiler frontend. Reads sources; executes nothing."
+    )
+
     /// Argument sets tried against the installed toolchain, best first.
     /// Nothing is assumed: the winner is the first one that parses a probe file.
     public static let candidateArgumentSets: [[String]] = [
@@ -18,25 +28,10 @@ public struct SwiftSyntaxCheck: Sendable {
         ["-parse"],
     ]
 
-    private let runner: ProcessRunning
-    private let redactor: Redactor
+    public init() {}
 
-    public init(runner: ProcessRunning, redactor: Redactor) {
-        self.runner = runner
-        self.redactor = redactor
-    }
-
-    public func run(
-        location: ProjectLocation,
-        inventory: ProjectInventory,
-        configuration: ApexConfiguration,
-        sourceRevision: String?,
-        scratchDirectory: URL,
-        timeout: TimeInterval
-    ) async -> CheckEvidence {
-        let started = Date()
-        let title = "Swift syntax parse"
-        let workingDirectory = redactor.portablePath(location.root.path)
+    public func run(context: CheckContext) async -> CheckEvidence {
+        let builder = EvidenceBuilder(descriptor: Self.descriptor, checkVersion: Self.checkVersion, context: context)
         let limitations = [
             "Syntax parsing only. It does not type-check, resolve modules, link, or prove the project compiles.",
             "A source importing an Apple framework parses here; proving it compiles needs an Apple SDK.",
@@ -51,16 +46,9 @@ public struct SwiftSyntaxCheck: Sendable {
             diagnostics: [Diagnostic] = [],
             extraLimitations: [String] = []
         ) -> CheckEvidence {
-            CheckEvidence(
-                checkID: Self.checkID,
-                checkVersion: Self.checkVersion,
-                title: title,
+            builder.finish(
                 outcome: outcome,
                 summary: summary,
-                startedAt: started,
-                durationSeconds: Date().timeIntervalSince(started),
-                workingDirectory: workingDirectory,
-                sourceRevision: sourceRevision,
                 toolchain: toolchain,
                 commands: commands,
                 files: files,
@@ -77,23 +65,27 @@ public struct SwiftSyntaxCheck: Sendable {
             )
         }
 
-        let toolchain = await identifyToolchain(compilerPath: compilerPath, workingDirectory: location.root.path, timeout: timeout)
-        let paths = inventory.absoluteSourcePaths(root: location.root, includeTests: true)
+        let toolchain = await SwiftToolchain.identify(
+            compilerPath: compilerPath,
+            context: context
+        )
+        let paths = context.inventory.absoluteSourcePaths(
+            root: context.location.root,
+            includeTests: true,
+            language: .swift,
+            componentID: context.component?.id
+        )
 
         guard !paths.isEmpty else {
             return evidence(
                 outcome: .skipped,
-                summary: "No Swift sources were discovered, so there was nothing to parse.",
+                summary: "No Swift sources were discovered\(context.component.map { " under \($0.id)" } ?? ""), so there was nothing to parse.",
                 toolchain: toolchain,
                 files: FileTally()
             )
         }
 
-        guard let arguments = await discoverParseArguments(
-            compilerPath: compilerPath,
-            scratchDirectory: scratchDirectory,
-            timeout: timeout
-        ) else {
+        guard let arguments = await discoverParseArguments(compilerPath: compilerPath, context: context) else {
             return evidence(
                 outcome: .unsupported,
                 summary: "The installed compiler accepted none of the known syntax-parse invocations.",
@@ -103,9 +95,13 @@ public struct SwiftSyntaxCheck: Sendable {
             )
         }
 
-        let parallelism = max(1, min(configuration.verification.maximumParallelProcesses, paths.count))
+        let parallelism = max(1, min(context.configuration.verification.maximumParallelProcesses, paths.count))
         var outcomes: [FileOutcome] = []
         outcomes.reserveCapacity(paths.count)
+        let runner = context.runner
+        let redactor = context.redactor
+        let workingDirectory = context.location.root.path
+        let timeout = context.timeout
 
         await withTaskGroup(of: FileOutcome.self) { group in
             var next = 0
@@ -113,12 +109,12 @@ public struct SwiftSyntaxCheck: Sendable {
                 guard next < paths.count else { return }
                 let path = paths[next]
                 next += 1
-                group.addTask { [runner, redactor] in
+                group.addTask {
                     await Self.parse(
                         path: path,
                         compilerPath: compilerPath,
                         arguments: arguments,
-                        workingDirectory: location.root.path,
+                        workingDirectory: workingDirectory,
                         timeout: timeout,
                         runner: runner,
                         redactor: redactor
@@ -220,43 +216,37 @@ public struct SwiftSyntaxCheck: Sendable {
         }
     }
 
-    private func identifyToolchain(compilerPath: String, workingDirectory: String, timeout: TimeInterval) async -> ToolchainIdentity {
-        var identity = ToolchainIdentity(tool: "swiftc", path: redactor.portablePath(compilerPath))
-        guard let result = try? await runner.run(ProcessInvocation(
-            executable: compilerPath,
-            arguments: ["--version"],
-            workingDirectory: workingDirectory,
-            timeout: timeout
-        )) else { return identity }
-        for line in result.combinedOutput.split(separator: "\n") {
-            let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.lowercased().contains("swift version") { identity.versionDescription = text }
-            if text.hasPrefix("Target: ") { identity.targetTriple = String(text.dropFirst("Target: ".count)) }
-        }
-        return identity
-    }
-
     /// Writes a trivial source and finds which invocation the installed compiler
     /// actually accepts, instead of assuming a flag exists.
-    private func discoverParseArguments(compilerPath: String, scratchDirectory: URL, timeout: TimeInterval) async -> [String]? {
-        let probeDirectory = scratchDirectory.appendingPathComponent("syntax-probe", isDirectory: true)
-        guard (try? FileManager.default.createDirectory(at: probeDirectory, withIntermediateDirectories: true)) != nil else {
-            return nil
-        }
+    private func discoverParseArguments(compilerPath: String, context: CheckContext) async -> [String]? {
+        guard let probeDirectory = try? context.makeScratch("syntax-probe") else { return nil }
         let probe = probeDirectory.appendingPathComponent("ApexParseProbe.swift")
         guard (try? "enum ApexParseProbe { static let ok = true }\n".write(to: probe, atomically: true, encoding: .utf8)) != nil else {
             return nil
         }
         defer { try? FileManager.default.removeItem(at: probeDirectory) }
         for candidate in Self.candidateArgumentSets {
-            guard let result = try? await runner.run(ProcessInvocation(
-                executable: compilerPath,
-                arguments: candidate + [probe.path],
-                workingDirectory: probeDirectory.path,
-                timeout: timeout
-            )) else { continue }
+            guard let result = try? await context.run(compilerPath, candidate + [probe.path], workingDirectory: probeDirectory) else {
+                continue
+            }
             if result.toolSucceeded { return candidate }
         }
         return nil
+    }
+}
+
+/// Identifies the Swift toolchain actually in use, shared by the Swift checks.
+public enum SwiftToolchain {
+    public static func identify(compilerPath: String, context: CheckContext) async -> ToolchainIdentity {
+        var identity = ToolchainIdentity(tool: "swiftc", path: context.redactor.portablePath(compilerPath))
+        guard let result = try? await context.run(compilerPath, ["--version"], workingDirectory: context.location.root) else {
+            return identity
+        }
+        for line in result.combinedOutput.split(separator: "\n") {
+            let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.lowercased().contains("swift version") { identity.versionDescription = text }
+            if text.hasPrefix("Target: ") { identity.targetTriple = String(text.dropFirst("Target: ".count)) }
+        }
+        return identity
     }
 }

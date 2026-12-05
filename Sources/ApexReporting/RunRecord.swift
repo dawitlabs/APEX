@@ -1,6 +1,5 @@
 import ApexCore
 import ApexDiscovery
-import ApexVerification
 import Foundation
 
 /// The persisted form of one APEX run: the evidence, plus the inventory and
@@ -9,7 +8,10 @@ import Foundation
 /// `apex report` reads this file and renders it. It never re-runs verification,
 /// so a report can only ever describe work that actually happened.
 public struct RunRecord: Codable, Sendable, Equatable {
-    public static let currentSchemaVersion = 1
+    public static let currentSchemaVersion = 2
+    /// Version 1 is read unchanged, so evidence APEX 0.1 wrote stays readable
+    /// and comparable. Historical records are never rewritten.
+    public static let supportedSchemaVersions = [1, 2]
 
     public var schemaVersion: Int
     public var evidence: EvidenceBundle
@@ -33,7 +35,7 @@ public struct RunRecord: Codable, Sendable, Equatable {
         guard let probe = try? ApexJSON.decoder().decode(SchemaProbe.self, from: data) else {
             throw ApexError.configurationInvalid(reason: "evidence file is not valid APEX JSON")
         }
-        guard probe.schemaVersion == currentSchemaVersion else {
+        guard supportedSchemaVersions.contains(probe.schemaVersion) else {
             throw ApexError.unsupportedSchemaVersion(found: probe.schemaVersion, supported: currentSchemaVersion)
         }
         return try ApexJSON.decoder().decode(RunRecord.self, from: data)

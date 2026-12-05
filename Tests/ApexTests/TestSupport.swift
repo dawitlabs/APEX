@@ -1,4 +1,8 @@
 import ApexCore
+import ApexDiscovery
+import ApexKotlin
+import ApexSwift
+import ApexVerification
 import Foundation
 import Testing
 
@@ -114,4 +118,59 @@ var swiftToolchainAvailable: Bool {
 
 func requireExecutable(_ name: String) throws -> String {
     try #require(SystemProcessRunner.resolve(executable: name), "\(name) is required by this test")
+}
+
+/// The adapter set the tests verify against, matching what the CLI composes.
+let testRegistry = AdapterRegistry(adapters: [SwiftAdapter(), KotlinAdapter()])
+
+/// A minimal environment report, for checks that read capabilities but are not
+/// themselves probing the host.
+func emptyEnvironment(
+    operatingSystem: String = EnvironmentProbe.currentOperatingSystem,
+    capabilities: [Capability] = []
+) -> EnvironmentReport {
+    EnvironmentReport(
+        generatedAt: Date(),
+        operatingSystem: operatingSystem,
+        operatingSystemVersion: "test",
+        architecture: EnvironmentProbe.currentArchitecture,
+        capabilities: capabilities,
+        appleVerificationAvailable: false,
+        notes: []
+    )
+}
+
+/// Builds a check context for a directory, so a test states only what it cares
+/// about. The scratch directory is inside the temporary directory, never the
+/// inspected project.
+func makeContext(
+    _ directory: TemporaryDirectory,
+    root: URL? = nil,
+    configuration: ApexConfiguration? = nil,
+    component: ProjectComponent? = nil,
+    runner: ProcessRunning = SystemProcessRunner(),
+    authorization: ExecutionAuthorization = .none,
+    timeout: TimeInterval = 30,
+    environment: EnvironmentReport? = nil,
+    runStartedAt: Date = Date(),
+    captureDirectory: URL? = nil
+) throws -> CheckContext {
+    let location = try ProjectLocation(path: (root ?? directory.url).path)
+    let effective = configuration ?? ApexConfiguration.makeDefault(projectName: location.displayName)
+    let inventory = try ProjectScanner(location: location, configuration: effective).scan()
+    return CheckContext(
+        location: location,
+        configuration: effective,
+        inventory: inventory,
+        component: component,
+        sourceRevision: nil,
+        scratchDirectory: directory.url.appendingPathComponent("apex-scratch", isDirectory: true),
+        captureDirectory: captureDirectory,
+        timeout: timeout,
+        authorization: authorization,
+        environment: environment ?? emptyEnvironment(),
+        runner: runner,
+        redactor: Redactor(projectRoot: location.root.path, homeDirectory: nil),
+        runStartedAt: runStartedAt
+    )
 }
