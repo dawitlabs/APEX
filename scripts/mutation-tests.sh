@@ -268,6 +268,79 @@ if selected lost-coverage-called-improvement; then
         "A benchmark the baseline measured and this run did not is silently dropped, so fewer benchmarks reads as a clean comparison."
 fi
 
+# --- interaction and media evidence -----------------------------------------
+#
+# Every bypass below makes APEX report that an application behaved correctly
+# when the trace says it did not, or lets an account identifier out of the
+# machine.
+
+if selected cancelled-interaction-commits; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        'let late = commits.filter { $0.timestampNanoseconds > firstCancel.timestampNanoseconds }' \
+        'let late: [InteractionEvent] = []'
+    check cancelled-interaction-commits "LifecycleInvariantTests|ExperienceSentinelRuleTests" \
+        "A cancelled interaction commits and the verifier reports the scenario as verified."
+fi
+
+if selected superseded-generation-overwrites; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        '&& (start.generation ?? Int.min) > generation' \
+        '&& (start.generation ?? Int.min) < generation'
+    check superseded-generation-overwrites "LifecycleInvariantTests" \
+        "A superseded generation completes over a newer one and latest-intent ownership no longer notices."
+fi
+
+if selected duplicate-terminal-accepted; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        'if completions.count > 1 {' \
+        'if completions.count > 1, false {'
+    check duplicate-terminal-accepted "LifecycleInvariantTests" \
+        "An operation completes twice and the duplicate is accepted, so a duplicated commit goes unreported."
+fi
+
+if selected exclusive-overlap-ignored; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        'case .resourceAcquired:
+                        if let existing = holder {' \
+        'case .resourceAcquired:
+                        if let existing = holder, false {'
+    check exclusive-overlap-ignored "LifecycleInvariantTests" \
+        "Two holders of a resource declared exclusive overlap and the verifier reports no conflict."
+fi
+
+if selected incomplete-trace-marked-successful; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        'let blockingDefects = defects.filter { $0.code != .producerDeclaredGap }' \
+        'let blockingDefects: [TraceDefect] = []'
+    check incomplete-trace-marked-successful "LifecycleInvariantTests|ExperienceCLITests" \
+        "A structurally defective trace is verified anyway, so a document that contradicts itself passes."
+fi
+
+if selected missing-metric-treated-as-zero; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        'guard let observation, observation.provenance.carriesValue, observation.value != nil else {' \
+        'guard let observation, observation.provenance.carriesValue || true, observation.value != nil || true else {'
+    check missing-metric-treated-as-zero "EvidenceSufficiencyTests|ExperienceMeasurementExportTests" \
+        "A required measurement the events never yielded is accepted as present, so a budget on it can be satisfied by nothing."
+fi
+
+if selected buffering-double-counted; then
+    mutate Sources/ApexExperience/ScenarioMeasurement.swift \
+        'ClockInterval.merged(intervals).reduce(Int64(0)) { $0 + $1.nanoseconds }' \
+        'intervals.reduce(Int64(0)) { $0 + $1.nanoseconds }'
+    check buffering-double-counted "PlaybackVerificationTests" \
+        "Overlapping buffering intervals are summed instead of merged, so rebuffering can exceed the session it happened in."
+fi
+
+if selected owner-identifier-leaks; then
+    mutate Sources/ApexExperience/ExperienceRedaction.swift \
+        'let digest = FindingFingerprint.hash("apex.experience.owner\u{0}\(scope.rawValue)\u{0}\(identifier)")
+        return "\(scope.rawValue):\(String(digest.prefix(tokenLength)))"' \
+        'return "\(scope.rawValue):\(identifier)"'
+    check owner-identifier-leaks "ExperienceRedactionTests|ExperienceCLITests" \
+        "An account identifier is printed verbatim in a portable report instead of as a token."
+fi
+
 printf '\n'
 if [ "$FAILED" -gt 0 ]; then
     printf '%d of %d bypasses were NOT caught.\n' "$FAILED" "$((PASSED + FAILED))"

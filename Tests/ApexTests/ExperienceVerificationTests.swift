@@ -616,6 +616,34 @@ struct PlaybackVerificationTests {
         #expect(ratio?.value == 0.1)
     }
 
+    @Test("A pause overlapping a rebuffer is counted once, so the ratio is not inflated")
+    func pauseOverlappingRebufferIsCountedOnce() {
+        var recorder = ExperienceFixtures.recorder()
+        recorder.record(.playbackRequested, at: 0, operationID: "p", generation: 1)
+        recorder.record(.playbackBufferingStarted, at: 0, operationID: "p")
+        recorder.record(.playbackBufferingEnded, at: 1_000_000_000, operationID: "p")
+        recorder.record(.playbackReady, at: 1_000_000_000, operationID: "p", generation: 1)
+        recorder.record(.playbackStarted, at: 1_000_000_000, operationID: "p", generation: 1)
+        // Rebuffering from 3s to 5s, and paused from 4s to 6s: two seconds
+        // each, overlapping by one. Three seconds of the session were not
+        // playing, not four.
+        recorder.record(.playbackBufferingStarted, at: 3_000_000_000, operationID: "p")
+        recorder.record(.playbackPaused, at: 4_000_000_000, operationID: "p")
+        recorder.record(.playbackBufferingEnded, at: 5_000_000_000, operationID: "p")
+        recorder.record(.playbackResumed, at: 6_000_000_000, operationID: "p")
+        recorder.record(.playbackCompleted, at: 11_000_000_000, operationID: "p")
+        let trace = ExperienceFixtures.trace(&recorder)
+        let observations = ScenarioMeasurement.derive(scenario: trace.scenarios[0], contract: nil)
+        let rebuffer = observations
+            .first { $0.metricID == ExperienceMetricCatalogue.mediaRebufferingDuration.id }
+        let ratio = observations.first { $0.metricID == ExperienceMetricCatalogue.mediaRebufferingRatio.id }
+        #expect(rebuffer?.value == 2.0)
+        // A ten-second session, three seconds of it not playing: seven playing
+        // plus two rebuffering is a nine-second denominator. Summing the
+        // overlap instead would give eight, and a ratio of 0.25.
+        #expect(abs((ratio?.value ?? 0) - 2.0 / 9.0) < 1e-12)
+    }
+
     @Test("A session with no completion yields no ratio, never a ratio over a truncated denominator")
     func ratioNeedsItsDenominator() {
         var recorder = ExperienceFixtures.recorder()
