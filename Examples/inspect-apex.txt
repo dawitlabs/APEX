@@ -1,0 +1,44 @@
+$ apex inspect --limit 4
+APEX 0.1.0 — inventory of APEX
+  root:  /workspace
+  kinds: swift_package
+  git:   main @ aae93dbea6b0
+
+Observed
+  manifests:            4
+  lockfiles:            0
+
+Inferred classification
+  production sources:   28
+  test sources (files): 15
+  unclassified sources: 0
+
+Manifests (4)
+  Fixtures/FailingTestsPackage/Package.swift
+  Fixtures/SamplePackage/Package.swift
+  Fixtures/ZeroTestsPackage/Package.swift
+  Package.swift
+
+Production sources (28)
+  Fixtures/FailingTestsPackage/Sources/FailingTestsPackage/Defective.swift
+  Fixtures/SamplePackage/Sources/SamplePackage/Arithmetic.swift
+  Fixtures/ZeroTestsPackage/Sources/ZeroTestsPackage/Empty.swift
+  Sources/ApexCLI/ApexMain.swift
+  … 24 more
+
+Test sources (15)
+  Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift
+  Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift
+  Fixtures/SamplePackage/Tests/SamplePackageTests/SwiftTestingCases.swift
+  Fixtures/SamplePackage/Tests/SamplePackageTests/XCTestCases.swift
+  … 11 more
+
+Excluded directories (4)
+  .apex
+  .build
+  .git
+  Fixtures/SyntaxFixtures
+
+Notes
+  - Source classification is inferred from directory layout and file names; it is not read from any build system.
+  - Declared package targets require executing Package.swift and are reported by the 'swiftpm.manifest' verification check, not by inspect.

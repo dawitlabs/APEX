@@ -1,0 +1,22 @@
+$ apex doctor
+APEX 0.1.0 — environment
+  os:           Linux
+  version:      Ubuntu 24.04.5 LTS
+  architecture: x86_64
+
+Capabilities
+  apple.sdk     unsupported_on_platform
+  cocoapods     unsupported_on_platform
+  docker        missing               
+  docker.image  missing               
+  git           available             git version 2.43.0
+  swift         available             Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  swiftc        available             Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  swiftpm       available             Swift Package Manager - Swift 6.1.3
+  xcode         unsupported_on_platform
+  xcodebuild    unsupported_on_platform
+
+Apple-platform verification available: no
+  This host is Linux. Apple SDK, xcodebuild and physical-device verification are unavailable here; that is a host limitation, not a project defect.
+  A capability marked 'available' means its version command exited 0. It does not prove the tool will succeed on this project.
+

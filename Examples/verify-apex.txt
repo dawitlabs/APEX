@@ -1,0 +1,57 @@
+$ apex verify --checks all --allow-manifest
+Running 5 checks: swift.syntax, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk
+
+APEX 0.1.0 — verification report
+Project:  APEX (<project>)
+Host:     Linux x86_64
+Run:      C73931CE-94FF-43C1-911F-A83F2BD33BAA at 2026-12-05T08:52:18Z
+Revision: aae93dbea6b083626a08b6ba6ada0a33510f3541
+Status:   PASSED
+
+Project inventory
+  kinds:              swift_package
+  production sources: 28
+  test sources:       15  (files, not tests)
+  unclassified:       0
+  manifests:          4
+
+Environment capabilities
+  unsupported_on_platform  apple.sdk
+  unsupported_on_platform  cocoapods
+  missing                  docker
+  missing                  docker.image
+  available                git — git version 2.43.0
+  available                swift — Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  available                swiftc — Swift version 6.1.3 (swift-6.1.3-RELEASE)
+  available                swiftpm — Swift Package Manager - Swift 6.1.3
+  unsupported_on_platform  xcode
+  unsupported_on_platform  xcodebuild
+
+Checks
+  PASS  swift.syntax — Swift syntax parse
+      All 43 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 43 discovered, 43 attempted, 43 passed, 0 failed, 0 skipped
+
+  PASS  swiftpm.manifest — Swift package manifest evaluation
+      Manifest declares 5 targets (ApexCLI, ApexCore, ApexDiscovery, ApexReporting, ApexVerification) and 1 test target (ApexTests).
+
+  NOT RUN  swiftpm.build — Swift package build
+      Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
+
+  NOT RUN  swiftpm.test — Swift package tests
+      Running tests executes project-controlled code and was not authorized.
+      tests: unknown executed, unknown failed
+             15 test source files discovered (files, not tests)
+
+  UNSUPPORTED  apple.sdk — Apple SDK verification availability
+      Apple SDK verification is not available on Linux; it requires macOS with Xcode.
+
+Recommendations
+  - Run 'apex verify --checks swiftpm.build --allow-build' to find out whether the package compiles.
+  - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
+  - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
+
+10 recorded limitations are hidden; run with --verbose or read the JSON report.
+
+$ echo $?
+0
