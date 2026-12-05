@@ -21,6 +21,12 @@ public struct KotlinAdapter: EcosystemAdapter {
         ]
     }
 
+    /// Reading the wrapper's configuration touches only files, and compiling
+    /// the sources whose imports resolve from the standard library runs the
+    /// compiler, not the project. The Gradle tasks are deliberately absent:
+    /// they execute project-controlled build logic and have no default task.
+    public let defaultCheckIDs = [GradleWrapperCheck.checkID, KotlinCompileCheck.checkID]
+
     public init() {}
 
     /// Claims Kotlin-ecosystem components only. A project root with no detected

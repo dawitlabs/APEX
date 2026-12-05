@@ -116,6 +116,11 @@ public protocol EcosystemAdapter: Sendable {
     var ecosystem: Ecosystem { get }
     var checks: [CheckDescriptor] { get }
 
+    /// The checks `apex init` records for a project where this adapter's
+    /// ecosystem was discovered. None of them may execute project code:
+    /// detecting an ecosystem is not consent to run its build.
+    var defaultCheckIDs: [String] { get }
+
     /// True when this adapter can verify the component. A `nil` component means
     /// the project root, with nothing detected.
     func claims(_ component: ProjectComponent?) -> Bool
@@ -219,5 +224,26 @@ public struct AdapterRegistry: Sendable {
 
     public func adapters(ecosystem: Ecosystem) -> [any EcosystemAdapter] {
         adapters.filter { $0.ecosystem == ecosystem }
+    }
+
+    /// The default checks for a project, taken from the ecosystems discovery
+    /// actually observed rather than from a fixed list.
+    ///
+    /// A component whose ecosystem no adapter claims contributes nothing, and a
+    /// project where nothing was discovered yields an empty list: naming a
+    /// check for an ecosystem that is not present would be a classification
+    /// APEX has no evidence for.
+    public func defaultChecks(for inventory: ProjectInventory) -> [String] {
+        let onComponents = Set(inventory.components.compactMap(\.ecosystem))
+        // An ecosystem and a source language share one spelling in the shared
+        // vocabulary, so a language with no adapter maps to no ecosystem.
+        let sources = inventory.productionSources + inventory.testSources + inventory.unclassifiedSources
+        let inSources = Set(sources.compactMap { Ecosystem(rawValue: $0.language.rawValue) })
+        return adapters.filter { adapter in
+            if onComponents.contains(adapter.ecosystem) { return true }
+            // No manifest means no component. An adapter that verifies a bare
+            // project root still applies where its own sources are present.
+            return adapter.claims(nil) && inSources.contains(adapter.ecosystem)
+        }.flatMap(\.defaultCheckIDs)
     }
 }

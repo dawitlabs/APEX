@@ -29,22 +29,35 @@ struct Commands {
             }
         }
 
-        let configuration = try ApexConfiguration.makeDefault(
-            projectName: name ?? location.displayName
-        ).validated()
+        var configuration = ApexConfiguration.makeDefault(projectName: name ?? location.displayName)
+        // Read-only discovery: it walks the filesystem and parses nothing it
+        // would have to execute. Detecting an ecosystem authorizes no
+        // execution, so every default check leaves the project's code unrun.
+        let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
+        configuration.verification.checks = Adapters.registry.defaultChecks(for: inventory)
+        configuration = try configuration.validated()
         try FileManager.default.createDirectory(at: location.apexDirectory, withIntermediateDirectories: true)
         try configuration.encoded().write(to: configurationPath, options: .atomic)
 
         if json {
             terminal.writeData(try ApexJSON.string(configuration))
         } else {
+            let ecosystems = Set(inventory.components.compactMap(\.ecosystem)).map(\.rawValue).sorted()
             terminal.write("Wrote \(relative(configurationPath, location))")
             terminal.write("  project:       \(configuration.project.name)")
             terminal.write("  schema:        \(configuration.schemaVersion)")
-            terminal.write("  checks:        \(configuration.verification.checks.joined(separator: ", "))")
+            terminal.write("  components:    \(inventory.components.count)")
+            terminal.write("  ecosystems:    \(ecosystems.isEmpty ? "none detected" : ecosystems.joined(separator: ", "))")
+            terminal.write("  checks:        \(configuration.verification.checks.isEmpty ? "none" : configuration.verification.checks.joined(separator: ", "))")
             terminal.write("  build allowed: \(configuration.verification.allowBuildExecution)")
             terminal.write("  tests allowed: \(configuration.verification.allowTestExecution)")
             terminal.write("")
+            if configuration.verification.checks.isEmpty {
+                terminal.note("No ecosystem APEX has an adapter for was discovered, so no check was recorded rather than one guessed.")
+                terminal.note("Run 'apex inspect' to see what discovery found, then name checks in verification.checks.")
+            } else {
+                terminal.write("Checks were chosen from the ecosystems discovery observed. Each one runs none of this project's own code.")
+            }
             terminal.write("Executing this project's manifest, build or tests is off by default.")
             terminal.write("Authorize per run with --allow-build / --allow-test, or edit the configuration.")
         }
@@ -257,14 +270,17 @@ struct Commands {
     func verify(path: String, options: VerifyOptions) async throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         var configuration: ApexConfiguration
-        if let loaded = try location.loadConfiguration() {
-            configuration = loaded
-        } else {
-            configuration = ApexConfiguration.makeDefault(projectName: location.displayName)
-            terminal.note("No .apex/config.json found; using built-in defaults. Run 'apex init' to record them.")
-        }
+        let loadedFromDisk = try location.loadConfiguration()
+        configuration = loadedFromDisk ?? ApexConfiguration.makeDefault(projectName: location.displayName)
 
         let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
+        if loadedFromDisk == nil {
+            // The same ecosystem-aware defaults 'apex init' would record, so an
+            // unconfigured Kotlin project is not offered a Swift check list.
+            configuration.verification.checks = Adapters.registry.defaultChecks(for: inventory)
+            let checks = configuration.verification.checks
+            terminal.note("No .apex/config.json found; using defaults for the ecosystems discovered: \(checks.isEmpty ? "no adapter matched, so no check" : checks.joined(separator: ", ")). Run 'apex init' to record them.")
+        }
         let environment = await EnvironmentProbe(redactor: Redactor(projectRoot: location.root.path))
             .run(configuration: configuration, workingDirectory: location.root.path, inventory: inventory)
 

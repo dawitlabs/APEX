@@ -21,6 +21,11 @@ public struct SwiftAdapter: EcosystemAdapter {
         ]
     }
 
+    /// Parsing every discovered source needs no configuration and runs none
+    /// of the project's own code. Type checking is left out of the default
+    /// because it needs a compilation context the owner states.
+    public let defaultCheckIDs = [SwiftSyntaxCheck.checkID]
+
     public init() {}
 
     /// Claims Swift-ecosystem components, and the bare project root: a
