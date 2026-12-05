@@ -22,6 +22,25 @@ struct CommandLineInput: Sendable {
         return parsed
     }
 
+    /// Zero is a meaningful value for a warmup count: it means "no warmup",
+    /// which is a different measurement rather than a mistake.
+    func nonNegativeInteger(_ name: String) throws -> Int? {
+        guard let raw = values[name] else { return nil }
+        guard let parsed = Int(raw), parsed >= 0 else {
+            throw ApexError.invalidArgument("--\(name) expects a whole number of zero or more, got '\(raw)'")
+        }
+        return parsed
+    }
+
+    /// A tolerance between 0 and 1, read as a fraction of the baseline.
+    func fraction(_ name: String) throws -> Double? {
+        guard let raw = values[name] else { return nil }
+        guard let parsed = Double(raw), parsed.isFinite, parsed >= 0, parsed <= 1 else {
+            throw ApexError.invalidArgument("--\(name) expects a fraction between 0 and 1, got '\(raw)'")
+        }
+        return parsed
+    }
+
     /// - Parameters:
     ///   - booleanFlags: long names accepted without a value.
     ///   - valueOptions: long names requiring a value, as `--name value` or `--name=value`.

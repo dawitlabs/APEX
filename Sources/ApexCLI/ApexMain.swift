@@ -1,4 +1,5 @@
 import ApexCore
+import ApexPerformance
 import ApexReporting
 import ApexSentinel
 import Foundation
@@ -18,6 +19,7 @@ struct ApexMain {
         "audit": ["no-baseline"],
         "rules": [],
         "baseline": ["force"],
+        "benchmark": ["allow-benchmark-execution", "no-save", "force", "metrics"],
     ]
 
     private static let commandValues: [String: Set<String>] = [
@@ -30,6 +32,10 @@ struct ApexMain {
         "audit": ["format", "output", "rule", "category", "ecosystem", "component", "fail-on", "baseline"],
         "rules": ["category", "ecosystem"],
         "baseline": ["note", "path"],
+        "benchmark": [
+            "benchmark", "warmup", "iterations", "timeout", "format", "output",
+            "run", "baseline", "current", "file", "tool", "statistic", "tolerance",
+        ],
     ]
 
     /// Commands whose first positional is a subcommand rather than a path, so
@@ -37,6 +43,7 @@ struct ApexMain {
     private static let subcommands: [String: Set<String>] = [
         "rules": ["list", "explain"],
         "baseline": ["create", "inspect"],
+        "benchmark": ["list", "run", "import", "inspect", "compare", "gate", "accept"],
     ]
 
     /// Splits a comma-separated option value, dropping empty entries.
@@ -214,6 +221,43 @@ struct ApexMain {
                     return try commands.baselineCreate(path: path, options: options)
                 default:
                     return try commands.baselineInspect(path: path, options: options)
+                }
+            case "benchmark":
+                let options = Commands.BenchmarkOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    benchmarks: list(input.value("benchmark")) ?? [],
+                    allowExecution: input.boolean("allow-benchmark-execution"),
+                    warmup: try input.nonNegativeInteger("warmup"),
+                    iterations: try input.integer("iterations"),
+                    timeout: try input.integer("timeout"),
+                    save: !input.boolean("no-save"),
+                    runPath: input.value("run"),
+                    baselinePath: input.value("baseline"),
+                    currentPath: input.value("current"),
+                    filePath: input.value("file"),
+                    tool: input.value("tool"),
+                    statistic: try input.value("statistic").map { try StatisticKind.parse($0) },
+                    toleranceFraction: try input.fraction("tolerance"),
+                    force: input.boolean("force"),
+                    showMetrics: input.boolean("metrics")
+                )
+                switch subcommand {
+                case "run":
+                    return try await commands.benchmarkRun(path: path, options: options)
+                case "import":
+                    return try commands.benchmarkImport(path: path, options: options)
+                case "inspect":
+                    return try commands.benchmarkInspect(path: path, options: options)
+                case "compare":
+                    return try commands.benchmarkCompare(path: path, options: options)
+                case "gate":
+                    return try commands.benchmarkGate(path: path, options: options)
+                case "accept":
+                    return try commands.benchmarkAccept(path: path, options: options)
+                default:
+                    return try commands.benchmarkList(path: path, options: options)
                 }
             default:
                 terminal.failure(ApexError.unknownCommand(input.command ?? "").description)
