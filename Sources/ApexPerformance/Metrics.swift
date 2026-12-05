@@ -1,3 +1,4 @@
+import ApexCore
 import Foundation
 
 /// The unit a metric is stored in. There is no implicit conversion anywhere:
@@ -28,6 +29,9 @@ public enum MeasurementMethod: String, Codable, Sendable, CaseIterable {
     case streamCapture = "stream_capture"
     /// Reported by a tool APEX did not run, and imported.
     case externalTool = "external_tool"
+    /// Computed from two events in an interaction trace. APEX took no
+    /// measurement: it read somebody else's clock and subtracted.
+    case traceDerived = "trace_derived"
 }
 
 /// Whose resources a value describes. These are different measurements and are
@@ -47,6 +51,10 @@ public enum MeasurementScope: String, Codable, Sendable, CaseIterable {
     /// An application on an Apple or Android device. APEX measures none of these.
     case mobileApplication = "mobile_application"
     case deviceWide = "device_wide"
+    /// An interval inside one recorded interaction scenario. Whose resources it
+    /// describes is whatever the trace's producer instrumented, which is not a
+    /// process, a device or a frame.
+    case interactionTrace = "interaction_trace"
 }
 
 /// Where a number came from, and whether there is a number at all.
@@ -305,12 +313,76 @@ public enum MetricCatalogue {
 
     public static let identifiers: Set<String> = Set(all.map(\.id))
 
+    /// Descriptors declared elsewhere, registered once at start-up.
+    ///
+    /// A budget and a benchmark definition both have to resolve a metric id to
+    /// its unit before they can be validated, and `ApexPerformance` is below
+    /// every module that could declare a new family of metrics. Registration
+    /// keeps the lookup in one place without this module learning what an
+    /// interaction, a frame or a device is: it holds descriptors, not meanings.
+    ///
+    /// Registering a descriptor whose id is already known is refused rather
+    /// than ignored, because two different units behind one id is the defect
+    /// this whole module is built to prevent.
+    public static func register(_ descriptors: [MetricDescriptor]) throws {
+        try MetricRegistry.shared.register(descriptors)
+    }
+
+    /// Every metric this binary can resolve: the host catalogue plus whatever
+    /// has been registered.
+    public static var every: [MetricDescriptor] {
+        all + MetricRegistry.shared.descriptors
+    }
+
     public static func descriptor(_ id: String) -> MetricDescriptor? {
-        all.first { $0.id == id }
+        if let host = all.first(where: { $0.id == id }) { return host }
+        return MetricRegistry.shared.descriptor(id)
     }
 
     /// The metrics every benchmark collects when its definition names none.
+    ///
+    /// The host catalogue only. A registered metric is never collected by the
+    /// benchmark runner, which measures processes and cannot produce one.
     public static let defaultMetricIDs = all.map(\.id)
+}
+
+/// Holds descriptors other modules declare. Small, locked, and written once at
+/// start-up before any command runs.
+final class MetricRegistry: @unchecked Sendable {
+    static let shared = MetricRegistry()
+
+    private let lock = NSLock()
+    private var storage: [String: MetricDescriptor] = [:]
+
+    var descriptors: [MetricDescriptor] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage.values.sorted { $0.id < $1.id }
+    }
+
+    func descriptor(_ id: String) -> MetricDescriptor? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage[id]
+    }
+
+    func register(_ incoming: [MetricDescriptor]) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        for descriptor in incoming {
+            if MetricCatalogue.identifiers.contains(descriptor.id) {
+                throw ApexError.configurationInvalid(
+                    reason: "metric '\(descriptor.id)' is already in the host catalogue and cannot be redeclared"
+                )
+            }
+            if let existing = storage[descriptor.id], existing != descriptor {
+                throw ApexError.configurationInvalid(
+                    reason: "metric '\(descriptor.id)' is already registered with a different descriptor"
+                )
+            }
+            storage[descriptor.id] = descriptor
+        }
+    }
 }
 
 /// One number, or the stated reason there is none.
