@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="10.0">
+  <file name="Calculator.kt">
+    <error line="4" severity="warning" message="unused import" source="UnusedImports"/>
+  </file>
+</checkstyle>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE testsuite [
+  <!ENTITY secret SYSTEM "file:///etc/passwd">
+]>
+<testsuite name="com.example.Exfiltrate" tests="1" failures="0" errors="0" skipped="0">
+  <testcase name="readsAHostFile" classname="com.example.Exfiltrate" time="0.01">
+    <system-out>&secret;</system-out>
+  </testcase>
+</testsuite>

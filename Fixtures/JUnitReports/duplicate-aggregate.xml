@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="aggregate" tests="3" failures="0" errors="0" skipped="0" time="0.184">
+  <testsuite name="com.example.CalculatorTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-05T09:15:02" hostname="builder" time="0.184">
+    <testcase name="addsTwoNumbers" classname="com.example.CalculatorTest" time="0.012"/>
+    <testcase name="dividesTwoNumbers" classname="com.example.CalculatorTest" time="0.004"/>
+    <testcase name="refusesDivisionByZero" classname="com.example.CalculatorTest" time="0.168"/>
+  </testsuite>
+</testsuites>
