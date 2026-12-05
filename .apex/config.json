@@ -1,0 +1,42 @@
+{
+  "discovery": {
+    "excludedDirectories": [
+      ".apex",
+      ".build",
+      ".claude/worktrees",
+      ".git",
+      ".swiftpm",
+      "Build",
+      "Carthage",
+      "DerivedData",
+      "Fixtures/SyntaxFixtures",
+      "Pods",
+      "build",
+      "node_modules"
+    ],
+    "followSymlinks": false,
+    "maximumFileCount": 50000,
+    "sourceRoots": []
+  },
+  "project": {
+    "name": "APEX"
+  },
+  "reporting": {
+    "evidenceDirectory": ".apex/evidence",
+    "portablePaths": true
+  },
+  "schemaVersion": 1,
+  "verification": {
+    "allowBuildExecution": false,
+    "allowManifestExecution": false,
+    "allowTestExecution": false,
+    "checks": [
+      "swift.syntax",
+      "swiftpm.manifest",
+      "apple.sdk"
+    ],
+    "dockerImage": "swift:6.1",
+    "maximumParallelProcesses": 2,
+    "timeoutSeconds": 600
+  }
+}
