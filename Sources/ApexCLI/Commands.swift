@@ -270,7 +270,12 @@ struct Commands {
 
         let runID = UUID().uuidString
         let runStartedAt = Date()
-        let scratch = location.apexDirectory.appendingPathComponent("scratch", isDirectory: true)
+        // Outside the project: APEX does not write into what it inspects. The
+        // only files it leaves in a project are the evidence the owner asked
+        // for under reporting.evidenceDirectory.
+        let scratch = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("apex-\(runID.prefix(8))", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: scratch) }
         let captureDirectory = location.evidenceDirectory(for: configuration)
             .appendingPathComponent("logs/\(runID.prefix(8))", isDirectory: true)
 
