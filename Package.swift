@@ -10,7 +10,7 @@ let package = Package(
             name: "ApexKit",
             targets: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexReporting",
+                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark", "ApexReporting",
             ]
         ),
     ],
@@ -33,21 +33,32 @@ let package = Package(
         // can acquire a Swift or Kotlin assumption.
         .target(name: "ApexSwift", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel"]),
         .target(name: "ApexKotlin", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel"]),
+        // The performance domain: metrics, benchmark definitions, statistics,
+        // environment identity, baselines, budgets, comparison and the
+        // measurement exchange format. Like ApexSentinel it cannot execute
+        // anything, which is what lets ApexReporting render it
+        // ([ADR 0014](Documentation/decisions/0014-performance-module-split.md)).
+        .target(name: "ApexPerformance", dependencies: ["ApexCore", "ApexDiscovery"]),
+        // The benchmark executor. The only module that spawns and reaps a
+        // process itself, because per-child CPU time and peak resident set
+        // size exist only in the rusage wait4 fills in.
+        .target(name: "ApexBenchmark", dependencies: ["ApexCore", "ApexDiscovery", "ApexPerformance"]),
         // Renders and compares evidence. Deliberately cannot execute anything:
-        // it does not link the engine or either adapter.
-        .target(name: "ApexReporting", dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel"]),
+        // it does not link either engine, either adapter or the benchmark
+        // executor.
+        .target(name: "ApexReporting", dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance"]),
         .executableTarget(
             name: "ApexCLI",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexReporting",
+                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark", "ApexReporting",
             ]
         ),
         .testTarget(
             name: "ApexTests",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexReporting",
+                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark", "ApexReporting",
             ]
         ),
     ],
