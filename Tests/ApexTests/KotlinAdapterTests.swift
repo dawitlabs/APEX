@@ -150,6 +150,31 @@ struct KotlinCompileCheckTests {
         #expect(evidence.limitations.contains { $0.lowercased().contains("jvm") || $0.contains("java") })
     }
 
+    /// Fails before the fix that made this check read the environment report:
+    /// the old code resolved kotlinc from PATH, so on a host with a Kotlin
+    /// toolchain the two tests above passed for the wrong reason, and on a host
+    /// with one installed at a different path the wrong compiler ran.
+    @Test("The compiler the environment report resolved is the one invoked")
+    func usesTheResolvedCompilerPath() async throws {
+        let temporary = try TemporaryDirectory()
+        try temporary.write("fun a() = 1\n", to: "A.kt")
+        let kotlinc = temporary.url.appendingPathComponent("fake-toolchain/kotlinc").path
+        let runner = RecordingRunner(exitCode: 0)
+        let context = try context(
+            temporary,
+            sources: ["A.kt"],
+            capabilities: [
+                capability("kotlinc", .available, path: kotlinc),
+                capability("java", .available, path: "/usr/bin/java"),
+            ],
+            runner: runner
+        )
+        let evidence = await KotlinCompileCheck().run(context: context)
+        #expect(evidence.outcome != .unsupported, "the report says a compiler is available")
+        let compile = try #require(runner.invocations.last)
+        #expect(compile.executable == kotlinc, "the check must run the compiler the report resolved, not one found on PATH")
+    }
+
     @Test("A compiler diagnostic is parsed into a located finding")
     func parsesDiagnostics() throws {
         let redactor = Redactor(projectRoot: "/tmp/project", homeDirectory: nil)

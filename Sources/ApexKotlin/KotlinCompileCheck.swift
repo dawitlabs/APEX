@@ -30,6 +30,20 @@ public struct KotlinCompileCheck: Sendable {
     /// Packages `kotlinc` resolves from its own distribution and the JDK.
     public static let resolvablePrefixes = ["kotlin.", "kotlinx.coroutines", "java.", "javax.", "jdk."]
 
+    /// Resolves a toolchain executable the way the Gradle checks do: from the
+    /// environment report, which probed it once already. Resolving it a second
+    /// time against PATH invites the two answers to disagree, and makes a test
+    /// that supplies a report describing a missing tool pass for the wrong
+    /// reason on a host that happens to have one. PATH is consulted only where
+    /// the report says nothing about the executable at all.
+    static func resolve(_ executable: String, context: CheckContext) -> String? {
+        guard let probed = context.environment.capability(executable) else {
+            return SystemProcessRunner.resolve(executable: executable)
+        }
+        guard probed.state.isExecutable, let path = probed.path else { return nil }
+        return path
+    }
+
     public init() {}
 
     public func run(context: CheckContext) async -> CheckEvidence {
@@ -40,7 +54,7 @@ public struct KotlinCompileCheck: Sendable {
             "Compiling a file proves nothing about the Gradle build that normally compiles it.",
         ]
 
-        guard let kotlinc = SystemProcessRunner.resolve(executable: "kotlinc") else {
+        guard let kotlinc = Self.resolve("kotlinc", context: context) else {
             return builder.finish(
                 outcome: .unsupported,
                 summary: "No kotlinc on PATH, so no Kotlin source was compiled.",
@@ -50,11 +64,14 @@ public struct KotlinCompileCheck: Sendable {
                 ]
             )
         }
-        guard SystemProcessRunner.resolve(executable: "java") != nil else {
+        guard Self.resolve("java", context: context) != nil else {
             return builder.finish(
                 outcome: .unsupported,
-                summary: "kotlinc is on PATH but no java is, and kotlinc runs on a JVM.",
-                limitations: limitations
+                summary: "kotlinc was resolved at \(context.redactor.portablePath(kotlinc)) but no java was, and kotlinc runs on a JVM.",
+                limitations: limitations + [
+                    "Blocked by a missing JVM: java is not available, so kotlinc could not be started.",
+                    "APEX installs no toolchain. Install a JDK, or run APEX where one is available, to enable this check.",
+                ]
             )
         }
 
