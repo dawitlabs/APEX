@@ -554,15 +554,29 @@ public enum LifecycleVerifier {
             if !operationContract.allowCompletionAfterCancellation {
                 let descriptor = InvariantCatalogue.completionAfterCancellation
                 state.evaluated(descriptor)
+                // Either the operation was cancelled, or the interaction that
+                // owns it was. A tap abandoned while its request is still in
+                // flight is the commoner defect of the two, and the contract's
+                // allowCompletionAfterCancellation does not distinguish them.
+                let owningInteraction = group.events.compactMap(\.interactionID).first
+                let interactionGroup = owningInteraction.flatMap { subject in
+                    index.interactions.first { $0.subject == subject }
+                }
                 let cancellations = group.all([.operationCancelled])
-                if let cancellation = cancellations.first {
-                    if group.isSingleClockDomain {
+                    + (interactionGroup?.all([.interactionCancelled]) ?? [])
+                let earliest = cancellations.min { $0.timestampNanoseconds < $1.timestampNanoseconds }
+                if let cancellation = earliest {
+                    let domains = Set(group.clockIDs).union([cancellation.clockID])
+                    if domains.count == 1 {
                         let late = completions.filter { $0.timestampNanoseconds > cancellation.timestampNanoseconds }
                         if let offender = late.first {
+                            let what = cancellation.kind == .operationCancelled
+                                ? "operation '\(group.subject)' was cancelled and then completed"
+                                : "operation '\(group.subject)' completed after interaction '\(cancellation.interactionID ?? "?")' was cancelled"
                             state.violate(
                                 descriptor,
                                 subject: group.subject,
-                                detail: "operation '\(group.subject)' was cancelled and then completed",
+                                detail: what,
                                 eventIDs: [cancellation.id, offender.id]
                             )
                         }
@@ -570,7 +584,7 @@ public enum LifecycleVerifier {
                         state.undecided(
                             descriptor,
                             subject: group.subject,
-                            reason: "the operation's events span \(group.clockIDs.count) clock domains, so APEX cannot establish whether the completion came after the cancellation"
+                            reason: "the completion and the cancellation span \(domains.count) clock domains, so APEX cannot establish whether the completion came after the cancellation"
                         )
                     }
                 }

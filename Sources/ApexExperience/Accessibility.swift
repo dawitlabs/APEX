@@ -57,6 +57,11 @@ public struct ColorValue: Codable, Sendable, Equatable {
     public static func parseHex(_ raw: String) -> ColorValue? {
         var text = raw.trimmingCharacters(in: .whitespaces)
         if text.hasPrefix("#") { text = String(text.dropFirst()) }
+        // #rgb and #rgba are the shorthand CSS defines: each digit doubles, so
+        // 'f' is 0xff and not 0xf0. Expanding here keeps one parser.
+        if text.count == 3 || text.count == 4 {
+            text = text.map { String(repeating: $0, count: 2) }.joined()
+        }
         guard text.count == 6 || text.count == 8 else { return nil }
         var components: [Double] = []
         var index = text.startIndex
@@ -66,7 +71,6 @@ public struct ColorValue: Codable, Sendable, Equatable {
             components.append(Double(byte) / 255)
             index = next
         }
-        guard components.count == 6 / 2 || components.count == 8 / 2 else { return nil }
         return ColorValue(
             red: components[0],
             green: components[1],
@@ -380,7 +384,7 @@ public enum TouchTargetStandard: String, Codable, Sendable, CaseIterable {
     case projectDeclared = "project_declared"
 
     /// The unit the standard's own figure is written in.
-    var unit: TouchTargetUnit? {
+    public var unit: TouchTargetUnit? {
         switch self {
         case .appleHIG: return .iosPoints
         case .materialDesign: return .androidDensityIndependentPixels
@@ -389,7 +393,7 @@ public enum TouchTargetStandard: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    var minimum: Double? {
+    public var minimum: Double? {
         switch self {
         case .appleHIG: return 44
         case .materialDesign: return 48

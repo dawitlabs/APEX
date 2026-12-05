@@ -491,6 +491,30 @@ public enum ScenarioMeasurement {
 
         var observations: [MetricObservation] = []
 
+        if buffering.unmatchedClosings > 0 {
+            observations.append(MetricObservation.absent(
+                descriptor: rebuffer,
+                provenance: .unavailable,
+                detail: "\(buffering.unmatchedClosings) playback.buffering.ended event(s) have no matching playback.buffering.started, so the events do not describe intervals APEX can total"
+            ))
+            return observations + [
+                MetricObservation.absent(
+                    descriptor: initial,
+                    provenance: .unavailable,
+                    detail: "the buffering events in this scenario do not pair"
+                ),
+                MetricObservation.absent(
+                    descriptor: duration,
+                    provenance: .unavailable,
+                    detail: "the buffering events in this scenario do not pair"
+                ),
+                MetricObservation.absent(
+                    descriptor: ratio,
+                    provenance: .unavailable,
+                    detail: "the buffering events in this scenario do not pair"
+                ),
+            ]
+        }
         if buffering.unmatchedOpenings > 0 {
             let detail = "\(buffering.unmatchedOpenings) playback.buffering.started event(s) have no matching playback.buffering.ended inside the scenario. An unterminated interval is not counted, and counting the rest would report a smaller figure than the truth"
             observations.append(MetricObservation.absent(descriptor: initial, provenance: .unavailable, detail: detail))
@@ -584,6 +608,9 @@ public enum ScenarioMeasurement {
     struct PairedIntervals {
         var intervals: [ClockInterval]
         var unmatchedOpenings: Int
+        /// A close with nothing open. Reported rather than dropped: it means
+        /// the producer's events do not describe what it thinks they describe.
+        var unmatchedClosings: Int = 0
     }
 
     /// Pairs each opening event with the next closing event after it.
@@ -599,27 +626,46 @@ public enum ScenarioMeasurement {
         closing: InteractionEventKind,
         fallbackEnd: Int64?
     ) -> PairedIntervals {
+        // Openings nest: a producer that reports buffering starting twice
+        // before it ends is describing one interval, and the interval ends at
+        // the matching close. Taking the first close instead would end it early
+        // and report less buffering than the events describe, which is the one
+        // direction this number must never be wrong in.
         var intervals: [ClockInterval] = []
-        var unmatched = 0
+        var unmatchedOpenings = 0
+        var unmatchedClosings = 0
+        var depth = 0
         var openAt: Int64?
         for event in events {
             if event.kind == opening {
-                if openAt == nil { openAt = event.timestampNanoseconds }
+                if depth == 0 { openAt = event.timestampNanoseconds }
+                depth += 1
                 continue
             }
-            if event.kind == closing, let start = openAt {
-                intervals.append(ClockInterval(start: start, end: event.timestampNanoseconds))
-                openAt = nil
+            if event.kind == closing {
+                guard depth > 0 else {
+                    unmatchedClosings += 1
+                    continue
+                }
+                depth -= 1
+                if depth == 0, let start = openAt {
+                    intervals.append(ClockInterval(start: start, end: event.timestampNanoseconds))
+                    openAt = nil
+                }
             }
         }
         if let start = openAt {
             if let fallbackEnd, fallbackEnd >= start {
                 intervals.append(ClockInterval(start: start, end: fallbackEnd))
             } else {
-                unmatched += 1
+                unmatchedOpenings += depth
             }
         }
-        return PairedIntervals(intervals: intervals, unmatchedOpenings: unmatched)
+        return PairedIntervals(
+            intervals: intervals,
+            unmatchedOpenings: unmatchedOpenings,
+            unmatchedClosings: unmatchedClosings
+        )
     }
 
     private static func nanosecondsText(_ value: Int64) -> String {

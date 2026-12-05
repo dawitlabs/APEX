@@ -1,16 +1,25 @@
 import ApexCore
 import ApexDiscovery
+import ApexExperience
 import ApexKotlin
 import ApexSentinel
 import ApexSwift
 import Foundation
 import Testing
 
+/// Every rule set this build ships, in one list.
+let shippedRuleSets: [[any SentinelRule]] = [
+    UniversalRules.all,
+    AppleSentinelRules.all,
+    AndroidSentinelRules.all,
+    ExperienceSentinelRules.all,
+]
+
 /// The rule set the tests audit with, matching what `Adapters.swift` composes.
-/// Two separate lists would let a rule be tested and not shipped.
-let testSentinel = RuleEngine(
-    rules: UniversalRules.all + AppleSentinelRules.all + AndroidSentinelRules.all
-)
+/// Two separate lists would let a rule be tested and not shipped, so
+/// `SentinelRuleTests.everyShippedRuleIsAudited` holds this one to the sets
+/// above and `ExampleTests` holds the binary's own catalogue to it.
+let testSentinel = RuleEngine(rules: shippedRuleSets.flatMap { $0 })
 
 /// Scans a temporary directory and audits it, which is the path `apex audit`
 /// takes. Tests state the policy and read the report.

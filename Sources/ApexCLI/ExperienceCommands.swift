@@ -367,7 +367,9 @@ extension Commands {
         var trace = imported.trace
         if options.redact {
             trace = ExperienceRedaction.redacted(trace)
-            notes.append("--redact removed every owner identifier before verification, so ownership invariants report inconclusive rather than a verdict.")
+            let note = "--redact removed every owner identifier before this trace was verified, so every ownership invariant reports inconclusive rather than a verdict."
+            trace.limitations.append(note)
+            notes.append(note)
         }
         return LoadedTrace(
             trace: trace,
