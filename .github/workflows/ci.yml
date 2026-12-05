@@ -120,6 +120,97 @@ jobs:
             exit 1
           fi
 
+      # Performance: the parts that are deterministic on a shared runner.
+      #
+      # No wall-clock threshold is enforced here. A GitHub runner's timings are
+      # not the maintainer's machine's, and this repository's own budgets were
+      # derived from measurements on that machine
+      # (Documentation/performance/measurements.md). What CI enforces is the
+      # machinery: the declaration loads, the authorization boundary holds, a
+      # real measurement happens, lost coverage gates, and a budget can both
+      # pass and fail.
+      - name: The benchmark declaration loads and executes nothing
+        run: |
+          .build/release/apex benchmark list .
+          .build/release/apex benchmark list . --metrics
+
+      # A benchmark definition is executable intent and does not authorize
+      # itself. Without the flag this must run nothing and exit 1.
+      - name: An unauthorized benchmark runs nothing
+        run: |
+          if .build/release/apex benchmark run . --benchmark cli.startup --no-save; then
+            echo "apex benchmark run executed without --allow-benchmark-execution"
+            exit 1
+          fi
+          .build/release/apex benchmark run . --benchmark cli.startup --no-save --format json \
+            | grep -q '"outcome" : "not_executed"'
+
+      # A real measurement, on the two cheapest benchmarks, with few
+      # iterations. This is a smoke test of the measurement path, not a timing.
+      - name: Smoke benchmark
+        run: |
+          .build/release/apex benchmark run . \
+            --benchmark cli.startup,cli.help \
+            --warmup 1 --iterations 3 --allow-benchmark-execution
+          .build/release/apex benchmark inspect . --format json \
+            | grep -q '"provenance" : "observed"'
+
+      # Lost coverage must gate. A baseline measuring two benchmarks compared
+      # against a run measuring one is not a clean comparison, whatever the
+      # numbers did.
+      - name: A comparison that lost a benchmark fails
+        run: |
+          .build/release/apex benchmark accept .
+          .build/release/apex benchmark run . --benchmark cli.startup \
+            --warmup 1 --iterations 3 --allow-benchmark-execution
+          if .build/release/apex benchmark compare .; then
+            echo "apex benchmark compare exited 0 after a benchmark stopped running"
+            exit 1
+          fi
+
+      # A budget must be able to pass and to fail, in a synthetic project, so
+      # neither outcome depends on this runner's speed. The suite also names
+      # only its schema version and project in .apex/config.json, which
+      # exercises the default-supplying configuration decoder.
+      - name: A budget gate passes and fails
+        run: |
+          work="$(mktemp -d)"
+          mkdir -p "${work}/.apex"
+          printf '%s' '{"schemaVersion":3,"project":{"name":"Budget"}}' > "${work}/.apex/config.json"
+          suite='{"schemaVersion":1,"benchmarks":[{"id":"noop","description":"the smallest possible workload","executable":"true","warmupIterations":1,"measuredIterations":5,"timeoutSeconds":30,"requiredMetrics":["time.elapsed.wall"],"buildConfiguration":"release"}],"budgets":[{"id":"noop.wall","benchmark":"noop","metric":"time.elapsed.wall","unit":"seconds","statistic":"median","maximum":MAX,"minimumMeasuredIterations":5,"maximumFailedIterations":0,"failureBehavior":"fail"}]}'
+
+          printf '%s' "${suite/MAX/60}" > "${work}/.apex/benchmarks.json"
+          .build/release/apex benchmark run "${work}" --allow-benchmark-execution
+          .build/release/apex benchmark gate "${work}"
+
+          printf '%s' "${suite/MAX/0.000001}" > "${work}/.apex/benchmarks.json"
+          if .build/release/apex benchmark gate "${work}"; then
+            echo "apex benchmark gate exited 0 with a violated budget"
+            exit 1
+          fi
+          .build/release/apex benchmark gate "${work}" --format json \
+            | grep -q '"outcome" : "violated"'
+
+          # And a gate with nothing to enforce is a usage error, not a pass.
+          printf '%s' '{"schemaVersion":1,"benchmarks":[{"id":"noop","executable":"true"}],"budgets":[]}' > "${work}/.apex/benchmarks.json"
+          .build/release/apex benchmark gate "${work}"; code=$?
+          if [ "${code}" -ne 2 ]; then
+            echo "apex benchmark gate with no budget exited ${code}, expected 2"
+            exit 1
+          fi
+
+      # Every performance guard, broken on purpose, with a test watched going
+      # red. The script restores each file from a copy it made and refuses to
+      # count a mutation that did not compile or a filter that selected no
+      # test.
+      - name: Performance gates fail when broken
+        run: |
+          RUNNER=env ./scripts/mutation-tests.sh \
+            unauthorized-execution warmup-counted-as-measurement \
+            failed-iterations-dropped incompatible-units-compared \
+            changed-scope-treated-as-equivalent missing-metric-read-as-zero \
+            violated-budget-reported-as-passing lost-coverage-called-improvement
+
       # The documentation examples must be reproducible from this binary. The
       # script regenerates them into a temporary directory, normalizes the
       # fields that differ between two identical runs, and diffs the result
