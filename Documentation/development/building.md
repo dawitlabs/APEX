@@ -63,6 +63,46 @@ where `swift` and `swiftc` exist for it to invoke:
 The repository is mounted at `/workspace`, so use container paths when passing a
 project path.
 
+### A binary that does run on the host
+
+That restriction applies to a default build only. Linking the Swift runtime
+into the executable removes it:
+
+```sh
+./scripts/swift-docker.sh swift build -c release --static-swift-stdlib
+./.build/release/apex --version          # runs on a host with no Swift at all
+```
+
+Measured on 2026-12-05: built in the container on Ubuntu 24.04, run on the Arch
+development host, which has no Swift toolchain.
+
+```sh
+$ readelf -d .build/release/apex | grep NEEDED
+  libm.so.6   libstdc++.so.6   libgcc_s.so.1   libc.so.6   ld-linux-x86-64.so.2
+```
+
+No `libswift*` appears, so the Swift runtime is inside the binary. 71 MiB as
+built, 55 MiB after `strip`.
+
+Two things this is not:
+
+- **It is not static linkage.** `ldd` resolves five libraries. Do not describe
+  it as a static binary on the strength of the flag's name; read the `readelf`
+  output.
+- **It is not portable to older distributions.** The highest symbol version it
+  requires is `GLIBC_2.38`, so it needs glibc 2.38 or newer: Arch, Ubuntu
+  24.04, Fedora 39 and later. It will not run on Ubuntu 22.04 or Debian 12.
+  glibc is backward compatible, not forward compatible, so a release must be
+  built on the oldest distribution it claims to support.
+
+The fully static, libc-free build needs Swift's Static Linux SDK and has not
+been attempted; see
+[ADR 0011](../decisions/0011-distribution-without-a-swift-toolchain.md).
+
+This is the binary to use when driving APEX from the host, and the one the
+Kotlin provisioning runbook assumes:
+[kotlin-toolchain-provisioning.md](kotlin-toolchain-provisioning.md).
+
 ## Verifying another project
 
 Mount the project read-write next to the repository and run APEX against it:

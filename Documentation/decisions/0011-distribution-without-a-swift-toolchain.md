@@ -46,15 +46,60 @@ and **no plugin loading** ([ADR 0004](0004-no-plugin-system.md)), so neither
 constraint costs anything. The decision not to have a plugin system turns out
 to be what makes static distribution straightforward.
 
-### Deferred, not done, and why
+### What was measured in Round 02.1: a glibc host needs no Swift
 
-**This has not been built or measured in this round.** Installing the Static
-Linux SDK requires downloading a versioned artifact bundle from swift.org, and
-this round's authorization explicitly excludes installing SDK components. The
-SDK version is tightly coupled to the toolchain version, so the bundle matching
-Swift 6.1 would have to be fetched and verified by checksum first.
+Before the musl SDK, there is a cheaper option that needs no download at all:
+`--static-swift-stdlib` links the Swift runtime and Foundation into the
+executable, leaving only the C and C++ runtimes dynamic. It was built and run,
+and the result is the headline of this round:
 
-What is therefore **unknown** and must be measured before any claim is made:
+```sh
+./scripts/swift-docker.sh swift build -c release --static-swift-stdlib
+./.build/release/apex --version          # run on the Arch host, no Swift installed
+```
+
+Measured on 2026-12-05. The binary was built in the `swift:6.1` container
+(Ubuntu 24.04) and executed on the Arch Linux development host, which has no
+Swift toolchain of any kind:
+
+| Fact | Value |
+| --- | --- |
+| Size | 71 MiB as built, 55 MiB stripped |
+| `NEEDED` libraries | `libm.so.6`, `libstdc++.so.6`, `libgcc_s.so.1`, `libc.so.6`, `ld-linux-x86-64.so.2` |
+| Swift runtime libraries needed | **none**; `readelf -d` names no `libswift*` |
+| Highest glibc symbol version required | `GLIBC_2.38` |
+| Highest libstdc++ version required | `GLIBCXX_3.4.30` |
+
+`apex --version`, `apex doctor`, `apex inspect`, `apex init` and `apex verify`
+were all run from it on the host, including real subprocess execution:
+`doctor` probed `docker`, `git`, `java` and `javac` by executing them, and
+reported `swift`, `swiftc` and `swiftpm` as missing, which on that host is the
+truth.
+
+So the table's bottom row is now answered for a glibc Linux: **a Kotlin
+developer on such a host needs no Swift toolchain and no container.** That was
+the adoption barrier this ADR existed to remove.
+
+The limits, stated rather than glossed:
+
+- `GLIBC_2.38` is a floor. The binary runs on Arch, Ubuntu 24.04 and Fedora 39
+  or newer. It does **not** run on Ubuntu 22.04 (glibc 2.35) or Debian 12
+  (glibc 2.36). glibc is backward compatible, not forward compatible, so a
+  binary built on a newer distribution cannot be shipped to an older one. A
+  release would have to be built on the oldest distribution it supports.
+- It is not static. `ldd` resolves five libraries. Any claim of "static
+  linkage" from the flag's name alone would be wrong, which is why the
+  `readelf` output above is recorded instead.
+- musl and Alpine are still unaddressed: there is no libc-free build.
+
+### Still deferred: the fully static musl build
+
+Installing the Static Linux SDK requires downloading a versioned artifact
+bundle from swift.org, which remains unauthorized. The SDK version is tightly
+coupled to the toolchain version, so the bundle matching Swift 6.1.3 would have
+to be fetched and verified by checksum first.
+
+What is therefore still **unknown** and must be measured before any claim:
 
 - whether APEX builds unmodified under the musl SDK. It uses `Foundation`,
   `Dispatch` and `posix_spawn`-adjacent process APIs; the process layer is the
@@ -75,7 +120,7 @@ round, not a consequence of this decision.
 | Verify a Swift project | APEX, and the Swift toolchain the project itself needs |
 | Verify a Kotlin project | APEX, and a JDK plus Kotlin or Gradle for the project |
 | Build APEX from source | Swift 6.1, or the pinned container |
-| Run a prebuilt APEX | today: a Swift runtime. Intended: nothing |
+| Run a prebuilt APEX | glibc 2.38 or newer, and nothing else. Intended: nothing at all, via musl |
 
 The middle row is the one that matters: nothing in the Kotlin adapter calls a
 Swift compiler for the target project, so the only reason a Kotlin developer
@@ -91,11 +136,15 @@ Good:
 - The user-facing requirement is stated honestly in the table above rather than
   implied.
 
+- The adoption barrier is gone for a modern glibc Linux, at no download cost,
+  and was removed by measuring rather than by deciding.
+
 Costs:
 
-- Until the static build exists, a Kotlin developer must install a Swift
-  runtime or use a container to run APEX. That is a real adoption barrier and
-  it is named in the README rather than glossed.
+- The glibc floor of 2.38 is inherited from the build host, so releases need a
+  build environment chosen for its age, not its convenience.
+- `--static-swift-stdlib` is not static linkage, and saying so takes a
+  paragraph every time. The musl SDK is what makes the short sentence true.
 - Two more build configurations to maintain once it does exist, and a musl
   build is a different platform to test on, not merely a different flag.
 
