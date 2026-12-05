@@ -53,6 +53,26 @@ public enum EcosystemSignatures {
         "libs.versions.toml": .gradle,
     ]
 
+    /// Configuration documents that are neither a manifest nor a source, and
+    /// that a policy rule reads: an Apple property list, an entitlements file,
+    /// an Android network security configuration. Recorded by name in the one
+    /// shared walk, so no rule has to go looking for them and no file is
+    /// visited twice.
+    ///
+    /// A name here is not a claim about the built product. A source
+    /// `Info.plist` is an input to a build that may override it, which every
+    /// rule reading one states as a limitation.
+    public static let configurationFileNames: Set<String> = [
+        "Info.plist", "network_security_config.xml",
+    ]
+
+    /// Configuration documents matched by extension rather than exact name.
+    public static let configurationFileSuffixes: [String] = [".entitlements"]
+
+    public static func isConfigurationFile(_ name: String) -> Bool {
+        configurationFileNames.contains(name) || configurationFileSuffixes.contains { name.hasSuffix($0) }
+    }
+
     public static let lockfiles: Set<String> = [
         "Package.resolved", "Podfile.lock", "Cartfile.resolved", "gradle.lockfile",
     ]

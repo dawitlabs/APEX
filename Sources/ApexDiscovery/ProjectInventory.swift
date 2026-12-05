@@ -118,8 +118,11 @@ public struct GradleWrapperRecord: Codable, Sendable, Equatable {
 }
 
 public struct ProjectInventory: Codable, Sendable, Equatable {
-    public static let currentSchemaVersion = 2
-    public static let supportedSchemaVersions = [1, 2]
+    public static let currentSchemaVersion = 3
+    /// Versions 1 and 2 are read unchanged: every field added since is
+    /// optional with a documented default
+    /// (ADR 0009).
+    public static let supportedSchemaVersions = [1, 2, 3]
 
     public var schemaVersion: Int
     public var projectName: String
@@ -127,6 +130,11 @@ public struct ProjectInventory: Codable, Sendable, Equatable {
     public var detectedKinds: [ProjectKind]
     public var manifests: [DiscoveredFile]
     public var lockfiles: [DiscoveredFile]
+    /// Property lists, entitlements and Android network security configuration,
+    /// which policy rules read. Added in schema 3; absent in an older record,
+    /// where it decodes as empty and a rule needing one reports
+    /// `not_applicable` rather than a pass.
+    public var configurationFiles: [DiscoveredFile]
     public var productionSources: [SourceFile]
     public var testSources: [SourceFile]
     public var unclassifiedSources: [SourceFile]
@@ -149,6 +157,7 @@ public struct ProjectInventory: Codable, Sendable, Equatable {
         detectedKinds: [ProjectKind],
         manifests: [DiscoveredFile],
         lockfiles: [DiscoveredFile],
+        configurationFiles: [DiscoveredFile] = [],
         productionSources: [SourceFile],
         testSources: [SourceFile],
         unclassifiedSources: [SourceFile],
@@ -168,6 +177,7 @@ public struct ProjectInventory: Codable, Sendable, Equatable {
         self.detectedKinds = detectedKinds
         self.manifests = manifests
         self.lockfiles = lockfiles
+        self.configurationFiles = configurationFiles
         self.productionSources = productionSources
         self.testSources = testSources
         self.unclassifiedSources = unclassifiedSources
@@ -183,7 +193,7 @@ public struct ProjectInventory: Codable, Sendable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, projectName, projectRoot, detectedKinds, manifests, lockfiles
+        case schemaVersion, projectName, projectRoot, detectedKinds, manifests, lockfiles, configurationFiles
         case productionSources, testSources, unclassifiedSources, excludedDirectories
         case unreadablePaths, symlinksNotFollowed, git, declaredTargets, components
         case gradleWrappers, truncated, notes
@@ -202,6 +212,7 @@ public struct ProjectInventory: Codable, Sendable, Equatable {
         detectedKinds = try container.decode([ProjectKind].self, forKey: .detectedKinds)
         manifests = try container.decode([DiscoveredFile].self, forKey: .manifests)
         lockfiles = try container.decode([DiscoveredFile].self, forKey: .lockfiles)
+        configurationFiles = try container.decodeIfPresent([DiscoveredFile].self, forKey: .configurationFiles) ?? []
         productionSources = try container.decode([SourceFile].self, forKey: .productionSources)
         testSources = try container.decode([SourceFile].self, forKey: .testSources)
         unclassifiedSources = try container.decode([SourceFile].self, forKey: .unclassifiedSources)

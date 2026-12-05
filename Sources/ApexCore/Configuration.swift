@@ -5,10 +5,11 @@ import Foundation
 /// The schema version is checked before any other field is decoded so that a
 /// newer configuration fails with an explicit message instead of a Codable error.
 public struct ApexConfiguration: Codable, Equatable, Sendable {
-    public static let currentSchemaVersion = 2
-    /// Version 1 is read unchanged. Every field added in version 2 is optional,
-    /// so an APEX 0.1 configuration stays valid and is never rewritten.
-    public static let supportedSchemaVersions = [1, 2]
+    public static let currentSchemaVersion = 3
+    /// Versions 1 and 2 are read unchanged. Every field added since is
+    /// optional, so an APEX 0.1 configuration stays valid and is never
+    /// rewritten (ADR 0009).
+    public static let supportedSchemaVersions = [1, 2, 3]
     public static let defaultRelativePath = ".apex/config.json"
 
     public var schemaVersion: Int
@@ -16,20 +17,31 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
     public var discovery: DiscoveryOptions
     public var verification: VerificationPolicy
     public var reporting: ReportingOptions
+    /// Policy analysis. Added in schema 3; absent means the default policy,
+    /// which runs every applicable rule that needs no configuration. A
+    /// configuration written by APEX 0.1 or 0.2 therefore audits without being
+    /// rewritten.
+    public var sentinel: SentinelPolicy?
 
     public init(
         schemaVersion: Int = ApexConfiguration.currentSchemaVersion,
         project: ProjectIdentity,
         discovery: DiscoveryOptions = DiscoveryOptions(),
         verification: VerificationPolicy = VerificationPolicy(),
-        reporting: ReportingOptions = ReportingOptions()
+        reporting: ReportingOptions = ReportingOptions(),
+        sentinel: SentinelPolicy? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.project = project
         self.discovery = discovery
         self.verification = verification
         self.reporting = reporting
+        self.sentinel = sentinel
     }
+
+    /// The policy an audit runs under, which is the declared one or the
+    /// default. Never nil, so a caller cannot forget the unconfigured case.
+    public var sentinelPolicy: SentinelPolicy { sentinel ?? .default }
 
     public struct ProjectIdentity: Codable, Equatable, Sendable {
         public var name: String
@@ -275,7 +287,9 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
         return self
     }
 
-    static func requireInsideRoot(_ path: String, field: String) throws {
+    /// Shared with the Sentinel policy validator, which has the same rule to
+    /// enforce on its own paths: inside the root, no absolute path, no "..".
+    public static func requireInsideRoot(_ path: String, field: String) throws {
         guard !path.hasPrefix("/") else {
             throw ApexError.configurationInvalid(reason: "\(field): '\(path)' must be relative to the project root")
         }

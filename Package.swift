@@ -8,7 +8,10 @@ let package = Package(
         .executable(name: "apex", targets: ["ApexCLI"]),
         .library(
             name: "ApexKit",
-            targets: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSwift", "ApexKotlin", "ApexReporting"]
+            targets: [
+                "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
+                "ApexSwift", "ApexKotlin", "ApexReporting",
+            ]
         ),
     ],
     targets: [
@@ -20,20 +23,32 @@ let package = Package(
         // The adapter contract, the engine, the host probe and the shared
         // output parsers. Holds no ecosystem-specific verification logic.
         .target(name: "ApexVerification", dependencies: ["ApexCore", "ApexDiscovery"]),
-        // Ecosystem adapters. Nothing depends on them but the CLI, so neither
-        // reporting nor the engine can acquire a Swift or Kotlin assumption.
-        .target(name: "ApexSwift", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification"]),
-        .target(name: "ApexKotlin", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification"]),
+        // Rule evaluation, policy, baselines and suppressions. Deliberately
+        // does not depend on ApexVerification: the engine that evaluates rules
+        // cannot reach the one that runs processes
+        // (ADR 0012). A rule's context carries no process runner at all.
+        .target(name: "ApexSentinel", dependencies: ["ApexCore", "ApexDiscovery"]),
+        // Ecosystem adapters, and their ecosystem's Sentinel rules. Nothing
+        // depends on them but the CLI, so neither reporting nor either engine
+        // can acquire a Swift or Kotlin assumption.
+        .target(name: "ApexSwift", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel"]),
+        .target(name: "ApexKotlin", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel"]),
         // Renders and compares evidence. Deliberately cannot execute anything:
         // it does not link the engine or either adapter.
-        .target(name: "ApexReporting", dependencies: ["ApexCore", "ApexDiscovery"]),
+        .target(name: "ApexReporting", dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel"]),
         .executableTarget(
             name: "ApexCLI",
-            dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSwift", "ApexKotlin", "ApexReporting"]
+            dependencies: [
+                "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
+                "ApexSwift", "ApexKotlin", "ApexReporting",
+            ]
         ),
         .testTarget(
             name: "ApexTests",
-            dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSwift", "ApexKotlin", "ApexReporting"]
+            dependencies: [
+                "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
+                "ApexSwift", "ApexKotlin", "ApexReporting",
+            ]
         ),
     ],
     swiftLanguageModes: [.v6]

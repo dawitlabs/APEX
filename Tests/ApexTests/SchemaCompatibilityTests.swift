@@ -1,3 +1,4 @@
+import ApexSentinel
 import ApexCore
 import ApexDiscovery
 import ApexReporting
@@ -81,10 +82,18 @@ struct SchemaCompatibilityTests {
     @Test("A new configuration is written at the current version, with both versions declared supported")
     func writesCurrentVersion() throws {
         let configuration = try ApexConfiguration.makeDefault(projectName: "New").validated()
-        #expect(configuration.schemaVersion == 2)
-        #expect(ApexConfiguration.supportedSchemaVersions == [1, 2])
+        #expect(configuration.schemaVersion == 3)
+        #expect(ApexConfiguration.supportedSchemaVersions == [1, 2, 3])
         #expect(RunRecord.supportedSchemaVersions == [1, 2])
         #expect(EvidenceBundle.supportedSchemaVersions == [1, 2])
-        #expect(ProjectInventory.supportedSchemaVersions.contains(1))
+        // Sentinel's own schemas start at 1 and nothing has superseded them.
+        #expect(SentinelBaseline.supportedSchemaVersions == [1])
+        #expect(AuditReport.supportedSchemaVersions == [1])
+        #expect(ProjectInventory.supportedSchemaVersions == [1, 2, 3])
+        // A default configuration carries no sentinel section, so the policy a
+        // project with no Sentinel configuration audits under is the default
+        // one rather than nil.
+        #expect(configuration.sentinel == nil)
+        #expect(configuration.sentinelPolicy == SentinelPolicy.default)
     }
 }

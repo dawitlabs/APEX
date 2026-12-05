@@ -193,7 +193,7 @@ struct CLITests {
         let result = try await CLI.run(["inspect", directory.url.path, "--json"])
         #expect(result.exitCode == 0)
         let parsed = try JSONSerialization.jsonObject(with: Data(result.standardOutput.text.utf8)) as? [String: Any]
-        #expect(parsed?["schemaVersion"] as? Int == 2)
+        #expect(parsed?["schemaVersion"] as? Int == 3)
         #expect((parsed?["productionSources"] as? [[String: Any]])?.count == 1)
         #expect((parsed?["detectedKinds"] as? [String]) == ["swift_package"])
 

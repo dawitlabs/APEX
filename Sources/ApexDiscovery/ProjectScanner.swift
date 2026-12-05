@@ -81,6 +81,7 @@ public struct ProjectScanner: Sendable {
             detectedKinds: kinds.sorted { $0.rawValue < $1.rawValue },
             manifests: walker.manifests.sorted { $0.path < $1.path },
             lockfiles: walker.lockfiles.sorted { $0.path < $1.path },
+            configurationFiles: walker.configurationFiles.sorted { $0.path < $1.path },
             productionSources: assignment.production.sorted { $0.path < $1.path },
             testSources: assignment.test.sorted { $0.path < $1.path },
             unclassifiedSources: assignment.unclassified.sorted { $0.path < $1.path },
@@ -164,6 +165,7 @@ struct Walker {
 
     var manifests: [DiscoveredFile] = []
     var lockfiles: [DiscoveredFile] = []
+    var configurationFiles: [DiscoveredFile] = []
     var foundManifests: [FoundManifest] = []
     var sources: [FoundSource] = []
     var xcodeProjects: [DiscoveredFile] = []
@@ -327,6 +329,10 @@ struct Walker {
         }
         if name.hasSuffix(".podspec") {
             manifests.append(DiscoveredFile(path: relative, byteCount: byteCount))
+            return
+        }
+        if EcosystemSignatures.isConfigurationFile(name) {
+            configurationFiles.append(DiscoveredFile(path: relative, byteCount: byteCount))
             return
         }
         guard let language = EcosystemSignatures.language(forFileNamed: name) else { return }
