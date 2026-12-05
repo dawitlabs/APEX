@@ -5,7 +5,17 @@ import Foundation
 /// A URL found in a file, with where it was.
 struct LocatedURL: Equatable {
     var scheme: String
+    /// The authority with any userinfo and port removed, lowercased: what a
+    /// loopback check and an allow-list are both asking about. A port left on
+    /// the end makes `127.0.0.1:8081` fail to match `127.0.0.1`, which once
+    /// made this rule report a loopback host while its own limitation text
+    /// said loopback hosts are not reported.
     var host: String
+    /// Kept so evidence can show the endpoint as written.
+    var port: String?
+
+    /// Host and port together, for evidence. Never the userinfo.
+    var endpoint: String { port.map { "\(host):\($0)" } ?? host }
     /// Everything before the host, as written, so evidence shows the real text.
     var raw: String
     var line: Int
@@ -57,16 +67,18 @@ enum URLScanner {
                 end += 1
             }
             let authority = String(characters[(index + 3)..<end])
-            var host = authority
+            var hostAndPort = authority
             var userInfo: String?
             if let at = authority.lastIndex(of: "@") {
                 userInfo = String(authority[authority.startIndex..<at])
-                host = String(authority[authority.index(after: at)...])
+                hostAndPort = String(authority[authority.index(after: at)...])
             }
+            let (host, port) = Self.splitPort(hostAndPort)
             result.append(
                 LocatedURL(
                     scheme: scheme,
-                    host: host,
+                    host: host.lowercased(),
+                    port: port,
                     raw: String(characters[start..<end]),
                     line: line.number,
                     column: start + 1,
@@ -76,6 +88,22 @@ enum URLScanner {
             index = end
         }
         return result
+    }
+
+    /// Splits a trailing `:port`. A bracketed IPv6 literal keeps its colons,
+    /// so the split is taken after the closing bracket only.
+    static func splitPort(_ hostAndPort: String) -> (host: String, port: String?) {
+        if hostAndPort.hasPrefix("[") {
+            guard let close = hostAndPort.firstIndex(of: "]") else { return (hostAndPort, nil) }
+            let host = String(hostAndPort[...close])
+            let rest = hostAndPort[hostAndPort.index(after: close)...]
+            guard rest.hasPrefix(":") else { return (host, nil) }
+            return (host, String(rest.dropFirst()))
+        }
+        guard let colon = hostAndPort.lastIndex(of: ":") else { return (hostAndPort, nil) }
+        let port = String(hostAndPort[hostAndPort.index(after: colon)...])
+        guard !port.isEmpty, port.allSatisfy(\.isNumber) else { return (hostAndPort, nil) }
+        return (String(hostAndPort[..<colon]), port)
     }
 
     /// Hosts that are not reachable off the machine, where plain HTTP carries
@@ -369,7 +397,7 @@ public struct InsecureRepositoryRule: SentinelRule {
                 let lines = BuildScriptFiles.lexer(for: path).codeLines(of: text)
                 for line in lines {
                     for url in URLScanner.urls(in: line) where url.scheme == "http" {
-                        let host = url.host.lowercased()
+                        let host = url.host
                         guard !URLScanner.loopbackHosts.contains(host), !allowed.contains(host) else { continue }
                         findings.append(
                             finding(
@@ -419,7 +447,7 @@ public struct InsecureRepositoryRule: SentinelRule {
     /// password.
     static func render(_ url: LocatedURL) -> String {
         guard url.userInfo != nil else { return url.raw }
-        return "\(url.scheme)://\(Redactor.placeholder)@\(url.host)"
+        return "\(url.scheme)://\(Redactor.placeholder)@\(url.endpoint)"
     }
 }
 
@@ -493,7 +521,7 @@ public struct CredentialInURLRule: SentinelRule {
                                     : "A URL for host '\(url.host)' embeds a username.",
                                 line: url.line,
                                 column: url.column,
-                                evidence: "\(url.scheme)://\(hasPassword ? Redactor.placeholder : user)@\(url.host)",
+                                evidence: "\(url.scheme)://\(hasPassword ? Redactor.placeholder : user)@\(url.endpoint)",
                                 severity: hasPassword ? .critical : .low,
                                 category: hasPassword ? .confirmedDefect : .configurationObservation
                             )

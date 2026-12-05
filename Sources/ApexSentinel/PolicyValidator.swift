@@ -26,6 +26,15 @@ public enum PolicyValidator {
             }
         }
 
+        // Present and empty is not "all rules": the engine reads the list as an
+        // allow-list, so `[]` audits nothing while looking like configuration.
+        // Refusing it is the same reasoning as refusing an unknown rule id.
+        if let enabled = policy.enabledRules, enabled.isEmpty {
+            throw ApexError.configurationInvalid(
+                reason: "sentinel.enabledRules is present but empty, which would run no rules at all. Omit the key to run every rule, or name the rules to run."
+            )
+        }
+
         try requireKnown(policy.enabledRules ?? [], field: "sentinel.enabledRules")
         try requireKnown(policy.disabledRules ?? [], field: "sentinel.disabledRules")
         try requireKnown(policy.mandatoryRules ?? [], field: "sentinel.mandatoryRules")
