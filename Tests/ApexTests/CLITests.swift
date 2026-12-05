@@ -92,6 +92,37 @@ struct CLITests {
         #expect(try Data(contentsOf: configurationPath) == afterFirst, "the file must be byte-identical")
     }
 
+    /// Fails before the fix: doctor used `try?`, so an unreadable
+    /// configuration became nil and the whole run described an unconfigured
+    /// project — with the configured image, its digest pin and the required
+    /// capability list all silently not applied, at exit 0.
+    @Test("doctor reports an unreadable configuration instead of probing as if there were none")
+    func doctorRefusesToIgnoreABrokenConfiguration() async throws {
+        let directory = try TemporaryDirectory()
+        try directory.write(
+            #"{"schemaVersion": 2, "project": {"name": "Broken"}}"#,
+            to: ".apex/config.json"
+        )
+        let result = try await CLI.run(["doctor", directory.url.path])
+        #expect(result.exitCode == ApexExitCode.infrastructureError.rawValue)
+        #expect(result.combinedOutput.contains("could not be read"))
+        #expect(result.combinedOutput.contains("was not applied"))
+    }
+
+    @Test("init refuses to replace a configuration it cannot decode, even with --force")
+    func initRefusesToReplaceAnUndecodableConfiguration() async throws {
+        let directory = try TemporaryDirectory()
+        let broken = #"{"schemaVersion": 2, "project": {"name": "Broken"}}"#
+        try directory.write(broken, to: ".apex/config.json")
+        let result = try await CLI.run(["init", directory.url.path, "--force"])
+        #expect(result.exitCode != 0, "a corrupt configuration is reported, not quietly overwritten")
+        let onDisk = try String(
+            contentsOf: directory.url.appendingPathComponent(".apex/config.json"),
+            encoding: .utf8
+        )
+        #expect(onDisk == broken, "the file must be left exactly as it was")
+    }
+
     @Test("init records the given project name and never touches project sources")
     func initRecordsName() async throws {
         let directory = try TemporaryDirectory()

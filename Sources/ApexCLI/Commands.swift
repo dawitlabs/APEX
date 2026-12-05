@@ -72,23 +72,37 @@ struct Commands {
 
     func doctor(path: String, options: DoctorOptions) async throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
-        let configuration = try? location.loadConfiguration()
-        let inventory = try? ProjectScanner(location: location, configuration: configuration ?? nil).scan()
+        // A configuration APEX cannot read is reported, not stepped over: with
+        // it silently nil, doctor describes an unconfigured project and the
+        // image digest pin stops being checked at all.
+        var configurationError: String?
+        var configuration: ApexConfiguration?
+        do {
+            configuration = try location.loadConfiguration()
+        } catch {
+            configurationError = "\(error)"
+        }
+        let inventory = try? ProjectScanner(location: location, configuration: configuration).scan()
         let probe = EnvironmentProbe(redactor: Redactor(projectRoot: location.root.path))
         let report = await probe.run(
-            configuration: configuration ?? nil,
+            configuration: configuration,
             workingDirectory: location.root.path,
             inventory: inventory
         )
 
-        let required = options.require ?? (configuration ?? nil)?.verification.requiredCapabilities ?? []
+        let required = options.require ?? configuration?.verification.requiredCapabilities ?? []
         let unmet = report.unmetRequirements(required)
 
         if json {
             terminal.writeData(try ApexJSON.string(report))
+            if configurationError != nil { return .infrastructureError }
             return unmet.isEmpty ? .success : .infrastructureError
         }
 
+        if let configurationError {
+            terminal.failure("\(relative(location.configurationFile, location)) could not be read: \(configurationError)")
+            terminal.note("Everything below was probed with no configuration, so any configured image, required capability or check list was not applied.")
+        }
         terminal.write("APEX \(Apex.version) — environment")
         terminal.write("  os:           \(report.operatingSystem)")
         terminal.write("  version:      \(report.operatingSystemVersion)")
@@ -126,7 +140,7 @@ struct Commands {
             terminal.failure("\(unmet.count) required capability\(unmet.count == 1 ? " is" : "s are") not available: \(unmet.map(\.id).joined(separator: ", "))")
             return .infrastructureError
         }
-        return .success
+        return configurationError == nil ? .success : .infrastructureError
     }
 
     // MARK: inspect
