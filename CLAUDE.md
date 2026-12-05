@@ -28,8 +28,10 @@ That is expected. See
 1. **Reporting a test run you did not read.** `swift test` prints `Executed N
    tests` three times per suite in XCTest and once more for Swift Testing.
    Never sum every occurrence, and never read exit 0 as a passing suite.
-2. **Describing an unrun check as fine.** Seven outcomes exist precisely so that
-   `not_executed` cannot be rounded up. Quote the outcome, not a paraphrase.
+2. **Describing an unrun check as fine.** Seven check outcomes and eight rule
+   outcomes exist precisely so that `not_executed` cannot be rounded up. Quote
+   the outcome, not a paraphrase. In an audit, `skipped` usually means the
+   policy never enabled the rule: that rule established nothing.
 3. **Writing documentation ahead of the code.** Every example in `README.md` and
    `Examples/` is captured from the built binary by
    `scripts/generate-examples.sh`, which also splices the README's blocks
@@ -44,27 +46,43 @@ That is expected. See
 
 ## The targets
 
-Seven, and the split that matters is not an adapter: `ApexReporting` does not
+Eight. Two splits matter, and neither is an adapter: `ApexReporting` does not
 depend on `ApexVerification`, so the module that renders evidence cannot run a
-process.
+process; and `ApexSentinel` does not either, so the engine that evaluates
+policy rules cannot run one. A rule's `RuleContext` carries no process runner
+at all.
 
 ```
-ApexCore  ◀── ApexDiscovery ◀── ApexVerification ◀── ApexSwift, ApexKotlin ◀── ApexCLI
-                     ▲                                                             │
-                     └──────────────── ApexReporting ◀───────────────────────────── ┘
+ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
+                   ▲      ◀── ApexSentinel ◀─────┼── ApexSwift, ApexKotlin ◀── ApexCLI
+                   └────────── ApexReporting ◀───┘                                 │
+                                    ▲                                              │
+                                    └──────────────────────────────────────────────┘
 ```
 
-A check belongs in `ApexSwift` or `ApexKotlin`. Nothing in `ApexCore` or
-`ApexVerification` may learn about a specific language, and a new ecosystem is a
-new target plus one line in `Sources/ApexCLI/Adapters.swift`. Do not walk the
-filesystem inside a check: discovery runs once, and a second walk is how a
-source file gets counted twice.
+This graph is enforced, not described: `.apex/config.json` declares it as
+eight layers and 33 forbidden edges, `arch.forbidden-import` and
+`arch.layer-cycle` are mandatory, and `apex audit` fails the gate on a
+crossing. Run it before claiming a dependency change is clean.
+
+A check belongs in `ApexSwift` or `ApexKotlin`. So does an ecosystem-specific
+rule. Nothing in `ApexCore`, `ApexVerification` or `ApexSentinel` may learn
+about a specific language, and a new ecosystem is a new target plus one line in
+`Sources/ApexCLI/Adapters.swift` — which composes both the adapters and the
+rule registry. Do not walk the filesystem inside a check or a rule: discovery
+runs once, and a second walk is how a source file gets counted twice. A rule
+reads files through the `ProjectFileReader` its context gives it, which is
+bounded and refuses anything outside the project root.
 
 ## Before you say it works
 
 - `swift build` clean, `swift test` green, with the executed count quoted. The
-  normal state here is **272 tests passed, 4 skipped**, and those four skips are
-  the Kotlin toolchain suite.
+  normal state here is **399 tests passed**, plus the four Kotlin toolchain
+  tests that `.enabled(if:)` excludes on a host without `kotlinc`.
+- For a change to Sentinel, `./scripts/mutation-tests.sh` as well. It breaks
+  each of six guards and fails if the suite does not go red. It is also the
+  thing that caught my own harness reporting "caught" while every filter
+  selected nothing, so read its output rather than its exit code alone.
 - The specific behaviour exercised through the real CLI, not only through a
   unit test. `./scripts/generate-examples.sh` is the fastest way to see the CLI
   surface for real, and it is what caught the status-line, classification and
@@ -91,6 +109,15 @@ This repository is pre-1.0 and deliberately narrow. Before adding anything, read
 against, with reasons: no dependencies, no plugin system, no LLM client, no
 overall score, no runtime adapter discovery. Reversing one of those is a new
 ADR, not an edit.
+
+For Sentinel specifically: a rule's worth is its evidence, not its existence.
+Thirteen rules with stated limitations beat fifty heuristics, and
+[ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)
+already records which attractive rules were deferred and why — force unwrapping
+(`!` is ambiguous without types), concurrency escape hatches (Round 04), and
+sensitive logging (needs taint analysis). Do not add a rule that reports a
+`potentialRisk` a reader cannot act on, and never weaken a rule to make this
+repository's own audit green.
 
 Three things are specifically not wanted next: a Rust, Go or TypeScript adapter
 (two implementations are not enough experience to generalise the contract), an

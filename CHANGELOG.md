@@ -10,11 +10,92 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-The universal foundation: APEX stopped being a Swift-only tool. Swift
-verification behaves as it did in 0.1.0, and the evidence schema still reads
-every file 0.1.0 wrote.
+Two rounds of work, both unreleased: the universal foundation that made APEX
+more than a Swift tool, and APEX Sentinel, the policy engine built on it.
 
-### Added
+### Added — APEX Sentinel
+
+A second engine beside verification. Verification runs a project's tools and
+reports what they did; Sentinel reads a project's files and reports what its
+policy forbids. It executes nothing: a rule is handed an inventory and a
+bounded file reader, and the context type it receives has no process runner and
+no way to obtain one
+([ADR 0012](Documentation/decisions/0012-sentinel-rule-engine.md)).
+
+- **Thirteen rules** over architecture, security, supply chain and
+  configuration, chosen for evidence quality rather than count. Two further
+  candidates were dropped rather than shipped weak, and the concurrency,
+  force-unwrap and sensitive-logging rules are explicitly deferred with reasons
+  ([ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)).
+  `apex rules list` is generated from the registry, so the catalogue cannot
+  drift from what runs.
+- **Eight rule outcomes**, of which only `passed` establishes that a defect is
+  absent. `skipped`, `inconclusive`, `not_executed`, `unsupported`,
+  `not_applicable` and `infrastructure_error` are each reported as themselves,
+  and a rule named in `sentinel.mandatoryRules` that is incomplete fails the
+  gate.
+- **Severity separated from evidence quality.** A finding says how much it
+  would matter and, independently, how it was established: `structured`,
+  `lexical`, `derived` or `declared`. Nothing is `proven`, and there are no
+  invented confidence scores. Every rule states what its findings do not
+  establish, and those limitations travel into every output format.
+- **Baselines.** `apex baseline create` accepts the findings a project has
+  today so a policy can be adopted without fixing everything first. Accepted
+  findings remain in every report, marked, with their reason. `apex audit`
+  reads the baseline and never writes it; a baseline is refused from an
+  incomplete audit; criticals accepted into one are listed back; and a baseline
+  from a different project, policy or rule version does not apply, with the
+  incompatibility named rather than silently ignored.
+- **Suppressions** with a mandatory reason, an optional expiry, and three
+  safeguards: an expired suppression becomes a finding of its own, an
+  unparseable expiry is treated as expired rather than absent, and a critical
+  finding is never suppressed by a path-scoped suppression.
+- **Four renderings.** Terminal, JSON, Markdown and SARIF 2.1.0. The SARIF is
+  written to the specification and is **not** claimed to be schema-validated,
+  because validating it needs the schema document and APEX makes no network
+  calls; the output says so in its own properties.
+- **`apex audit`, `apex rules list|explain`, `apex baseline create|inspect`**,
+  beside the six commands that already existed. The 0/1/2/3 exit contract is
+  unchanged, and an audit that could not complete its mandatory analysis is
+  never 0.
+- **APEX audits itself** under its own policy. `.apex/config.json` declares the
+  eight-layer module graph and the 33 forbidden edges that are the complement
+  of each target's dependency list in `Package.swift`, both architecture rules
+  are mandatory, and the audit passes at exit 0 with no rule weakened to get
+  there.
+- **`scripts/mutation-tests.sh`**, which proves six specific bypasses are
+  caught by breaking each guard and watching a test go red: a rule that stops
+  executing, an unrun rule claiming absence, a baseline that accepts
+  everything, an expired suppression that never expires, an unenforced
+  boundary, and a secret reaching the report.
+
+### Changed
+
+- Configuration schema 3 and inventory schema 3, both additive: every schema-1
+  and schema-2 file still decodes, and the new fields are optional with
+  documented defaults ([ADR 0009](Documentation/decisions/0009-schema-versioning.md)).
+  Discovery now records property lists, entitlements and Android network
+  security configuration in its single existing walk, so no rule has to go
+  looking for them and no file is visited twice.
+
+### Fixed
+
+- `sentinel.enabledRules: []` ran no rules at all and reported a clean audit.
+  Present and empty read as an allow-list naming nothing; it is now refused,
+  with a message saying to omit the key.
+- A URL's host carried its port, so `127.0.0.1:8081` matched neither the
+  loopback set nor an operator's `allowedInsecureHosts` entry, and
+  `supply.insecure-repository` reported loopback hosts while its own limitation
+  text said it does not.
+- In a directory holding both `Package.swift` and `build.gradle.kts`, the
+  swiftpm and gradle components are rooted at the same path and both claimed
+  the same build script, so one plaintext endpoint was reported twice with two
+  fingerprints. Build scripts are now owned by their build system.
+
+### Added — the universal foundation
+
+APEX stopped being a Swift-only tool. Swift verification behaves as it did in
+0.1.0, and the evidence schema still reads every file 0.1.0 wrote.
 
 - **A language-independent core.** `Ecosystem`, `SourceLanguage`,
   `BuildSystem`, `TargetPlatform`, `ProjectComponent`, `RequiredCapability` and

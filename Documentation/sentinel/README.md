@@ -1,0 +1,143 @@
+# APEX Sentinel
+
+A second engine beside verification. Verification runs a project's own tools
+and reports what they did. Sentinel reads a project's files and reports what
+its policy forbids. Neither one guesses.
+
+```sh
+apex audit                      # evaluate the policy, report findings
+apex rules list                 # every rule this binary ships
+apex rules explain <rule id>    # what it reads, what it cannot see, how to fix it
+apex baseline create            # accept today's findings
+apex baseline inspect           # read what was accepted
+```
+
+The rule catalogue is generated from the binary: see
+[Examples/rules.txt](../../Examples/rules.txt), which
+`scripts/generate-examples.sh` captures and `--check` proves is current. There
+is no hand-maintained list of rules in this repository, because a hand-written
+one drifts.
+
+## What Sentinel is
+
+Thirteen rules over five categories, chosen for evidence quality rather than
+count. The brief asked for roughly 8 to 12; thirteen is what survived, and two
+candidates were dropped rather than shipped weak (see
+[ADR 0013](../decisions/0013-lexical-source-analysis-boundary.md)).
+
+| Category | Rules |
+| --- | --- |
+| architecture | boundaries declared in config are not crossed; declared layers are acyclic |
+| security | Android cleartext and debuggable, Apple ATS, credentials in URLs |
+| supply_chain | wrapper checksum and distribution transport, repository transport, lockfiles |
+| configuration | suppressions are current and scoped; required verification has evidence |
+
+## What Sentinel is not
+
+- **Not an application-security audit.** It reads configuration and source
+  text. It does no taint analysis, no dataflow, no reachability. A clean audit
+  says the thirteen rules found nothing, and nothing more.
+- **Not a CVE audit.** There is no advisory source and no network access, so
+  no rule claims a dependency is vulnerable.
+- **Not a scanner.** Nothing is sent anywhere, no credential is tested against
+  a service, and no deployed system is probed.
+- **Not a score.** There is no overall number
+  ([ADR 0008](../decisions/0008-no-overall-score.md)). A finding is a finding;
+  twelve mediums do not become a high.
+- **Not a concurrency analyzer.** Reading source text cannot establish
+  data-race freedom. See [ADR 0013](../decisions/0013-lexical-source-analysis-boundary.md)
+  for what was deferred and why.
+
+## It runs nothing
+
+Sentinel evaluates rules against an inventory and a bounded file reader. A rule
+is handed no process runner, no network client and no way to obtain one: the
+`RuleContext` it receives has no such field, so "Sentinel executes no project
+code" is a property of the type it is given rather than a promise in a
+document. `ApexSentinel` does not depend on `ApexVerification`, and a test
+asserts that no Sentinel source names a process type.
+
+The honest caveat, recorded in [ADR 0012](../decisions/0012-sentinel-rule-engine.md):
+`SystemProcessRunner` lives in `ApexCore`, which every target depends on, so
+the module graph alone does not forbid a future rule from reaching it. The
+context and the test are the enforcement.
+
+## Reading a finding
+
+Every finding carries two independent things, and conflating them is the
+mistake the design is built to prevent.
+
+**Severity** is how much it would matter: `critical`, `high`, `medium`, `low`,
+`informational`.
+
+**Evidence quality** is how it was established:
+
+| Quality | Means |
+| --- | --- |
+| `structured` | read with a real parser from XML, a property list or a properties file |
+| `lexical` | found in a file's code, with comments, strings and raw strings accounted for |
+| `derived` | computed from several structured inputs, such as a layer graph |
+| `declared` | stated by the project's own configuration |
+
+Nothing is ever `proven`: that word is reserved for what a compiler or a test
+run establishes, which is verification's job and not Sentinel's.
+
+There are no confidence scores. A number between 0 and 1 invented by the tool
+would be a claim about probability that nothing in APEX can support. Instead
+every rule states, in `apex rules explain`, exactly what a finding does **not**
+establish, and those limitations travel with the finding into JSON, Markdown
+and SARIF.
+
+## The eight outcomes
+
+A rule's evaluation has one of eight outcomes, and only one of them says a
+defect is absent.
+
+| Outcome | Establishes absence | Means |
+| --- | --- | --- |
+| `passed` | **yes** | the rule ran over real input and found nothing |
+| `findings` | no | it found something |
+| `not_applicable` | no | nothing it inspects exists in this project |
+| `unsupported` | no | this build cannot evaluate it |
+| `skipped` | no | configuration did not enable it |
+| `not_executed` | no | it was selected but did not run |
+| `inconclusive` | no | its input existed and could not be read or parsed |
+| `infrastructure_error` | no | APEX itself failed |
+
+`apex audit` prints the incomplete ones under their own heading, and a rule
+listed in `sentinel.mandatoryRules` that is incomplete fails the gate. That is
+the mechanism that stops a silently disabled analysis from looking like a clean
+project.
+
+## The exit contract
+
+Unchanged from the rest of APEX:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | the audit completed and nothing it gates on failed |
+| 1 | a new finding at or above the threshold, or an incomplete mandatory rule |
+| 2 | the invocation or the policy was wrong |
+| 3 | APEX could not do the work |
+
+An audit that could not complete its mandatory analysis is never 0.
+
+## Determinism
+
+Two audits of an unchanged tree produce the same findings, in the same order,
+with the same fingerprints. Rules are evaluated in sorted id order, components
+in sorted id order, and findings are ordered by severity, then rule id, then
+path, then line, then column, then fingerprint. The engine is sequential: the
+ordering requirement makes concurrency worth nothing here.
+
+Reads are bounded. One file is read once however many rules want it; a file
+over 1 MiB is refused rather than truncated; the total read budget is 128 MiB,
+and exhausting it is reported rather than treated as a clean result. Absolute
+paths, `..` traversal and symlinks leaving the project root are refused.
+
+## Guides
+
+- [Adoption: baselines, suppressions and CI](adoption.md)
+- [Threat model](threat-model.md)
+- [ADR 0012: a rule engine beside verification](../decisions/0012-sentinel-rule-engine.md)
+- [ADR 0013: the boundary of lexical source analysis](../decisions/0013-lexical-source-analysis-boundary.md)

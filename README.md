@@ -224,6 +224,9 @@ than guessing which application you meant.
 | `apex verify` | Runs checks, persists a run record | Only when authorized |
 | `apex report` | Renders stored evidence as terminal text, JSON or Markdown | No |
 | `apex diff` | Compares two run records and names what changed | No |
+| `apex audit` | Evaluates policy rules and reports findings | No |
+| `apex rules` | Lists the rules, or explains one in full | No |
+| `apex baseline` | Accepts the findings a project has today, or inspects what was accepted | No |
 
 Exit codes, the same everywhere:
 
@@ -297,6 +300,46 @@ printed with its composition, because `PASSED` alone would hide how little ran:
 ```text
 Status:   PASSED  (1 passed, 6 skipped, 1 unsupported, 2 not_executed; 9 established nothing)
 ```
+
+## Policy rules
+
+`apex verify` runs a project's own tools and reports what they did. `apex audit`
+reads a project's files and reports what its policy forbids. Both refuse to
+describe an analysis that did not run as a pass.
+
+```sh
+apex audit                                   # the policy in .apex/config.json
+apex audit --category security                # one category
+apex audit --format sarif --output apex.sarif # for a code-scanning lane
+apex rules explain arch.forbidden-import      # what it reads and cannot see
+```
+
+Thirteen rules over architecture, security, privacy, supply chain and
+configuration. Each finding carries a severity, which is how much it would
+matter, and an **evidence quality**, which is how it was established:
+`structured` (parsed from XML or a property list), `lexical` (found in code,
+with comments and strings accounted for), `derived` (computed from several
+structured inputs) or `declared` (stated by the project's own configuration).
+Nothing is ever reported as proven, and there are no invented confidence
+numbers: instead every rule states what its findings do **not** establish, and
+those limitations travel into the JSON, Markdown and SARIF output.
+
+A rule that did not run is never a pass. Eight outcomes exist so that
+`skipped`, `inconclusive` and `not_executed` cannot be rounded up to `passed`,
+and a rule named in `sentinel.mandatoryRules` that is incomplete fails the gate
+— which is what stops the most dangerous regression in any analysis tool, the
+rule that quietly stopped running, from looking like a clean project.
+
+Sentinel executes nothing. A rule is handed an inventory and a bounded file
+reader, and the type it receives has no process runner and no way to get one.
+
+Adopting a policy on a project that already has findings is
+`apex baseline create`: the findings are accepted, so they stop failing the
+gate, and they stay in every report marked as accepted, with the reason. A
+baseline changes the gate, never the report.
+
+See [Documentation/sentinel/](Documentation/sentinel/README.md) for the rule
+catalogue, the adoption guide and the threat model.
 
 ## Example output
 
@@ -869,7 +912,10 @@ it to a public issue.
 | [Architecture](Documentation/architecture/overview.md) | Module graph, data flow, the process-execution seam |
 | [Planned modules](Documentation/architecture/modules.md) | The ten engineering capabilities and their evidence boundaries |
 | [Adapter development](Documentation/guides/adapter-development.md) | How to add an ecosystem, written from the two that exist |
-| [Decisions](Documentation/decisions/) | Eleven ADRs, including why there are no dependencies, no score and no plugin system |
+| [Sentinel](Documentation/sentinel/README.md) | The thirteen policy rules, the eight outcomes, severity versus evidence quality, and what an audit does not establish |
+| [Sentinel adoption](Documentation/sentinel/adoption.md) | Baselines, suppressions and gating a policy in CI without hiding anything |
+| [Sentinel threat model](Documentation/sentinel/threat-model.md) | What APEX does with your files, how secrets are kept out of every output, and where the enforcement lives |
+| [Decisions](Documentation/decisions/) | Thirteen ADRs, including why there are no dependencies, no score and no plugin system |
 | [Building](Documentation/development/building.md) | Native and container workflows, the test suite, negative controls, the mutation table |
 | [AGENTS.md](AGENTS.md) | Engineering contract for AI coding agents |
 

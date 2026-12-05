@@ -129,6 +129,53 @@ the zero-test case.
 `apex report` never runs verification. If there is no evidence, it exits 2 and
 tells you to run `apex verify`. Do not fabricate a report instead.
 
+## Using APEX's findings
+
+`apex audit` reads files and evaluates policy rules. It runs nothing, so it
+needs no authorization flag, and the exit codes mean what they mean everywhere
+else.
+
+```sh
+# Which rules ran, and what did each conclude? Only `passed` means a defect is absent.
+apex audit --json | jq '.evaluations | map({ruleID, componentID, outcome})'
+
+# The rules that established nothing. Never summarise these as clean.
+apex audit --json | jq '.evaluations[] | select(.outcome | IN("skipped","inconclusive","not_executed","unsupported","infrastructure_error"))'
+
+# New findings, which are the ones that gate. Accepted and suppressed ones are
+# still in .findings, and are still real. A finding is new when nothing is
+# suppressing it AND its fingerprint is in newFindingFingerprints.
+apex audit --json | jq '
+  .newFindingFingerprints as $new
+  | [.findings[] | select(.suppression == null and (.fingerprint | IN($new[])))]
+  | map({ruleID, path: .location.path, severity})'
+
+# What a finding does NOT establish. Read this before calling anything a bug.
+apex audit --json | jq -r '.findings[].limitations[]'
+
+# Why the gate failed, in words.
+apex audit --json | jq -r '.gateFailures[]'
+```
+
+Four things to get right when reporting an audit:
+
+1. **`skipped` is not `passed`.** Most often it means the policy never enabled
+   the rule, so that rule found nothing because it never looked. Quote the
+   outcome and the summary, which says which setting is missing.
+2. **A suppressed or baselined finding is still a finding.** It is in
+   `.findings` with a `.suppression`; it is only out of `.newFindings`. "The
+   audit passes" and "the project has no findings" are different sentences.
+3. **Severity is not evidence quality.** A `high` finding with
+   `evidenceQuality: "lexical"` was found in source text, not proven by a
+   compiler. Say which.
+4. **Fewer findings is not progress** if a rule stopped running, the scope
+   changed or an input became unreadable. The report separates `resolved`
+   baseline entries from `unverified` ones for exactly this reason.
+
+Before telling anyone what a rule can see, run `apex rules explain <id>`. Its
+"What a finding does NOT establish" section is the rule's own account of its
+limits, and it is more reliable than reading the rule's source and inferring.
+
 ## Authorization
 
 Evaluating a manifest, building, or running tests executes code the project
@@ -169,6 +216,13 @@ project chose.
   public issue.
 - APEX makes no network calls. Do not add one, and do not send project source
   anywhere.
+- Sentinel never needs a real secret: it reads what is already in version
+  control. `supply.credential-in-url` reports the host and a redacted
+  rendering, and its fingerprint is computed from the literal token `password`
+  rather than the secret, because that fingerprint is written into a committed
+  baseline file. If you touch that rule, run
+  `./scripts/mutation-tests.sh secret-reaches-the-report` and watch it go red
+  before trusting it.
 
 ## Writing tests here
 
