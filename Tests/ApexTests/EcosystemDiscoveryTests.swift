@@ -38,8 +38,12 @@ struct EcosystemDiscoveryTests {
     func recordsWrapperWithoutRunningIt() throws {
         let (inventory, _) = try scan(fixture: "KotlinOnlyProject")
         let wrapper = try #require(inventory.gradleWrappers.first)
-        #expect(wrapper.distributionURL == "https://services.gradle.org/distributions/gradle-8.14-bin.zip")
-        #expect(wrapper.distributionChecksum?.isEmpty == false)
+        #expect(wrapper.distributionURL == "https://services.gradle.org/distributions/gradle-8.6-bin.zip")
+        // Gradle's published SHA-256 for that distribution. Pinned here because
+        // the fixture previously carried a value invented from the real one's
+        // first ten hex digits, which a wrapper would have refused and which
+        // this check reported as a well-formed checksum either way.
+        #expect(wrapper.distributionChecksum == "9631d53cf3e74bfa726893aee1f8994fee4e060c401335946dba2156f440f24c")
         #expect(wrapper.jarByteCount ?? 0 > 0)
         #expect(wrapper.scriptPaths.contains { $0.hasSuffix("gradlew") })
         #expect(inventory.notes.contains { $0.contains("does not run gradlew") })
