@@ -366,7 +366,7 @@ struct Commands {
             terminal.writeData(try renderer.json(record))
         } else {
             terminal.write("")
-            terminal.write(renderer.terminal(record))
+            terminal.writeDocument(renderer.terminal(record))
         }
         return bundle.exitCode
     }
@@ -429,7 +429,7 @@ struct Commands {
             try Data(rendered.utf8).write(to: url, options: .atomic)
             terminal.note("wrote \(options.format.rawValue) report to \(url.path)")
         } else {
-            terminal.writeData(rendered)
+            terminal.writeDocument(rendered)
         }
         return record.evidence.exitCode
     }
@@ -458,7 +458,7 @@ struct Commands {
         if json {
             terminal.writeData(try EvidenceDiff.json(comparison))
         } else {
-            terminal.writeData(EvidenceDiff.terminal(comparison, color: terminal.colorEnabled))
+            terminal.writeDocument(EvidenceDiff.terminal(comparison, color: terminal.colorEnabled))
         }
         return comparison.exitCode
     }

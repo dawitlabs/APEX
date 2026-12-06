@@ -35,11 +35,14 @@ public struct ExperienceRenderer: Sendable {
         }
     }
 
-    private func colored(_ text: String, _ code: String) -> String {
-        style.color ? "\u{001B}[\(code)m\(text)\u{001B}[0m" : text
+    /// Styling is applied to sanitized text: `TerminalLine.styled` runs the
+    /// value through `SafeText.plain` before wrapping it in ANSI, and emits no
+    /// ANSI at all when colour is off.
+    private func colored(_ text: String, _ code: String) -> TerminalLine {
+        TerminalLine.styled(text, code, color: style.color)
     }
 
-    private func styled(_ outcome: ScenarioOutcome) -> String {
+    private func styled(_ outcome: ScenarioOutcome) -> TerminalLine {
         let text = Self.label(for: outcome)
         switch outcome {
         case .verified: return colored(text, "32")
@@ -49,7 +52,7 @@ public struct ExperienceRenderer: Sendable {
         }
     }
 
-    private func styled(_ outcome: AccessibilityOutcome) -> String {
+    private func styled(_ outcome: AccessibilityOutcome) -> TerminalLine {
         let text = Self.label(for: outcome)
         switch outcome {
         case .satisfied: return colored(text, "32")
@@ -62,7 +65,7 @@ public struct ExperienceRenderer: Sendable {
     // MARK: a verification
 
     public func terminal(_ verification: TraceVerification) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — interaction trace verification")
         lines.append("Trace:      \(verification.traceID) (schema \(verification.schemaVersion))")
         lines.append("Producer:   \(verification.producer.name)\(verification.producer.version.map { " \($0)" } ?? "")")
@@ -128,15 +131,15 @@ public struct ExperienceRenderer: Sendable {
         for limitation in verification.limitations {
             lines.append("  - \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     /// Every observation, including the absent ones and the reason they are
     /// absent. A metric nobody could derive is printed as unavailable, never
     /// omitted and never shown as zero.
-    public func measurementLines(_ observations: [MetricObservation], indent: String) -> [String] {
+    public func measurementLines(_ observations: [MetricObservation], indent: String) -> [TerminalLine] {
         guard !observations.isEmpty else { return ["\(indent)no measurement was derivable from these events"] }
-        var lines: [String] = ["\(indent)measurements"]
+        var lines: [TerminalLine] = ["\(indent)measurements"]
         for observation in observations.sorted(by: { $0.metricID < $1.metricID }) {
             let value = observation.value.map { PerformanceComparator.format($0, unit: observation.unit) } ?? "—"
             lines.append("\(indent)  \(observation.metricID.padded(to: 38))\(value.padded(to: 16))\(observation.provenance.rawValue)")
@@ -211,7 +214,7 @@ public struct ExperienceRenderer: Sendable {
     /// What the trace holds, without judging it. `validate` reports contract
     /// outcomes; this reports shape and provenance.
     public func terminal(inspection verification: TraceVerification) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — interaction trace")
         lines.append("Trace:      \(verification.traceID) (schema \(verification.schemaVersion))")
         lines.append("Producer:   \(verification.producer.name)\(verification.producer.version.map { " \($0)" } ?? "")")
@@ -240,7 +243,7 @@ public struct ExperienceRenderer: Sendable {
         for limitation in verification.limitations {
             lines.append("  - \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func render(inspection verification: TraceVerification, as format: ReportFormat) throws -> String {
@@ -254,7 +257,7 @@ public struct ExperienceRenderer: Sendable {
     // MARK: accessibility
 
     public func terminal(_ report: AccessibilityReport) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — accessibility policy evidence")
         lines.append("")
         guard !report.evaluations.isEmpty else {
@@ -263,7 +266,7 @@ public struct ExperienceRenderer: Sendable {
             lines.append("Nothing was evaluated, so nothing was established. Declare colour pairs, touch")
             lines.append("targets and the native workflows this project relies on, and they will be")
             lines.append("reported here — the native ones as unexecuted, because APEX cannot run them.")
-            return lines.joined(separator: "\n")
+            return lines.joinedDocument()
         }
         let counts = AccessibilityOutcome.allCases.compactMap { outcome -> String? in
             let count = report.evaluations.filter { $0.outcome == outcome }.count
@@ -286,7 +289,7 @@ public struct ExperienceRenderer: Sendable {
         for limitation in report.limitations {
             lines.append("  - \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func markdown(_ report: AccessibilityReport) -> String {

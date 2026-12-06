@@ -47,11 +47,14 @@ public struct DesignRenderer: Sendable {
         }
     }
 
-    private func colored(_ text: String, _ code: String) -> String {
-        style.color ? "\u{001B}[\(code)m\(text)\u{001B}[0m" : text
+    /// Styling is applied to sanitized text: `TerminalLine.styled` runs the
+    /// value through `SafeText.plain` before wrapping it in ANSI, and emits no
+    /// ANSI at all when colour is off.
+    private func colored(_ text: String, _ code: String) -> TerminalLine {
+        TerminalLine.styled(text, code, color: style.color)
     }
 
-    private func styled(_ outcome: RuleOutcome) -> String {
+    private func styled(_ outcome: RuleOutcome) -> TerminalLine {
         let text = Self.label(for: outcome)
         switch outcome {
         case .passed: return colored(text, "32")
@@ -61,7 +64,7 @@ public struct DesignRenderer: Sendable {
         }
     }
 
-    private func styled(_ outcome: VisualComparisonOutcome) -> String {
+    private func styled(_ outcome: VisualComparisonOutcome) -> TerminalLine {
         let text = Self.label(for: outcome)
         switch outcome {
         case .identical: return colored(text, "32")
@@ -71,7 +74,7 @@ public struct DesignRenderer: Sendable {
         }
     }
 
-    private func marker(_ kind: DesignObservationKind) -> String {
+    private func marker(_ kind: DesignObservationKind) -> TerminalLine {
         kind == .defect ? colored("x", "31") : colored("-", "33")
     }
 
@@ -80,7 +83,7 @@ public struct DesignRenderer: Sendable {
     /// What the project declares and what this build can evaluate, without
     /// judging any of it.
     public func terminal(inspection document: DesignSystemDocument, resolution: TokenResolution) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — design system")
         lines.append("System:     \(document.name) \(document.version) (\(document.id))")
         if let brand = document.brand {
@@ -117,13 +120,13 @@ public struct DesignRenderer: Sendable {
         }
         lines.append("")
         lines.append("Nothing here is a judgement about the design. This is what the project declares and what APEX could resolve from it.")
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: resolution
 
     public func terminal(_ resolution: TokenResolution) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — token resolution")
         lines.append("Outcome:  \(Self.label(for: resolution.outcome))")
         if let theme = resolution.theme {
@@ -159,13 +162,13 @@ public struct DesignRenderer: Sendable {
         } else {
             lines.append("This resolution is incomplete. A token listed above as unresolved has no value: APEX substituted no default for it.")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: audit
 
     public func terminal(_ report: DesignAuditReport) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — design audit")
         lines.append("System:   \(report.systemName) \(report.systemVersion) (\(report.systemID))")
         lines.append("Tokens:   \(report.resolution.resolvedCount) of \(report.resolution.declaredCount) resolved — \(Self.label(for: report.resolution.outcome))")
@@ -203,7 +206,7 @@ public struct DesignRenderer: Sendable {
         for limitation in report.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func markdown(_ report: DesignAuditReport) -> String {
@@ -248,7 +251,7 @@ public struct DesignRenderer: Sendable {
     // MARK: export
 
     public func terminal(_ files: [ExportedFile], write: ExportWriteResult?) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — design token export")
         lines.append("")
         for file in files {
@@ -285,13 +288,13 @@ public struct DesignRenderer: Sendable {
         if !uncompiled.isEmpty {
             lines.append("Never compiled on this host: \(uncompiled.joined(separator: ", ")). Compile the output in the target project before relying on it.")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: visual comparison
 
     public func terminal(_ report: VisualComparisonReport) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — visual evidence comparison")
         lines.append("")
         for comparison in report.comparisons {
@@ -317,13 +320,13 @@ public struct DesignRenderer: Sendable {
         for limitation in report.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: review
 
     public func terminal(_ review: DesignReview) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — design review")
         lines.append("Review:   \(review.id)")
         lines.append("Subject:  \(review.subject)")
@@ -331,7 +334,7 @@ public struct DesignRenderer: Sendable {
         lines.append("Decision: \(review.decision.rawValue)")
         if let summary = review.summary {
             lines.append("")
-            lines.append(summary)
+            lines.append("\(summary)")
         }
         lines.append("")
         for observation in review.observations {
@@ -354,11 +357,11 @@ public struct DesignRenderer: Sendable {
         }
         lines.append("")
         lines.append("These are one reviewer's judgements. There is no score here, and APEX derives none: \(review.changesRequired.count) dimension(s) need changes.")
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func terminal(_ comparison: ReviewComparison) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — design review comparison")
         lines.append("Subject: \(comparison.subject)")
         lines.append("Before:  \(comparison.beforeID)")
@@ -380,7 +383,7 @@ public struct DesignRenderer: Sendable {
         for limitation in comparison.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: dispatch

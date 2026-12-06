@@ -127,11 +127,14 @@ public struct ReportRenderer: Sendable {
         }
     }
 
-    private func colored(_ text: String, _ code: String) -> String {
-        style.color ? "\u{001B}[\(code)m\(text)\u{001B}[0m" : text
+    /// Styling is applied to sanitized text: `TerminalLine.styled` runs the
+    /// value through `SafeText.plain` before wrapping it in ANSI, and emits no
+    /// ANSI at all when colour is off.
+    private func colored(_ text: String, _ code: String) -> TerminalLine {
+        TerminalLine.styled(text, code, color: style.color)
     }
 
-    private func styled(_ outcome: CheckOutcome) -> String {
+    private func styled(_ outcome: CheckOutcome) -> TerminalLine {
         let text = Self.label(for: outcome)
         switch outcome {
         case .passed: return colored(text, "32")
@@ -157,7 +160,7 @@ public struct ReportRenderer: Sendable {
     }
 
     public func terminal(_ record: RunRecord) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         let evidence = record.evidence
         lines.append(colored("APEX \(evidence.apexVersion) — verification report", "1"))
         lines.append("Project:  \(evidence.projectName) (\(evidence.projectRoot))")
@@ -242,10 +245,10 @@ public struct ReportRenderer: Sendable {
                 lines.append("\(limitationCount) recorded limitations are hidden; run with --verbose or read the JSON report.")
             }
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
-    private func statusText(_ status: OverallStatus) -> String {
+    private func statusText(_ status: OverallStatus) -> TerminalLine {
         switch status {
         case .passed: return colored(Self.label(for: status), "32")
         case .failed: return colored(Self.label(for: status), "31")

@@ -261,7 +261,7 @@ extension Commands {
             if !json { terminal.note("stored derived measurements: \(loaded.redactor.portablePath(url.path))") }
         }
         if !json {
-            for note in loaded.notes { terminal.note(note) }
+            for note in loaded.notes { terminal.note("\(note)") }
             terminal.note("APEX derived these numbers; it measured nothing. The record's source is imported_external for that reason.")
         }
         try emitExperience(
@@ -397,7 +397,7 @@ extension Commands {
 
     private func emitExperience(_ rendered: String, to output: String?, label: String) throws {
         guard let output else {
-            terminal.writeData(rendered)
+            terminal.writeDocument(rendered)
             return
         }
         let url = URL(fileURLWithPath: output)

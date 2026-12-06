@@ -192,7 +192,7 @@ extension Commands {
         }
         if !json {
             terminal.note("APEX did not execute these measurements; they are recorded as imported_external.")
-            for note in imported.notes { terminal.note(note) }
+            for note in imported.notes { terminal.note("\(note)") }
         }
         try emit(try BenchmarkRenderer(style: .init(color: terminal.colorEnabled && options.output == nil, verbose: verbose))
             .render(imported.run, as: options.format), to: options.output, label: options.format.rawValue)
@@ -316,7 +316,7 @@ extension Commands {
 
     private func emit(_ rendered: String, to output: String?, label: String) throws {
         guard let output else {
-            terminal.writeData(rendered)
+            terminal.writeDocument(rendered)
             return
         }
         let url = URL(fileURLWithPath: output)

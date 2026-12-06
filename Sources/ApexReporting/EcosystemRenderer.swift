@@ -29,11 +29,14 @@ public struct EcosystemRenderer: Sendable {
         }
     }
 
-    private func colored(_ text: String, _ code: String) -> String {
-        style.color ? "\u{001B}[\(code)m\(text)\u{001B}[0m" : text
+    /// Styling is applied to sanitized text: `TerminalLine.styled` runs the
+    /// value through `SafeText.plain` before wrapping it in ANSI, and emits no
+    /// ANSI at all when colour is off.
+    private func colored(_ text: String, _ code: String) -> TerminalLine {
+        TerminalLine.styled(text, code, color: style.color)
     }
 
-    private func styled(_ outcome: CapabilityRequirementOutcome) -> String {
+    private func styled(_ outcome: CapabilityRequirementOutcome) -> TerminalLine {
         let text = Self.label(for: outcome)
         switch outcome {
         case .satisfied, .prohibitedAbsent: return colored(text, "32")
@@ -47,7 +50,7 @@ public struct EcosystemRenderer: Sendable {
     // MARK: the catalogue
 
     public func terminal(catalogue: [CapabilityDescriptor]) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         for platform in CapabilityPlatform.allCases {
             let descriptors = catalogue.filter { $0.platform == platform }
             guard !descriptors.isEmpty else { continue }
@@ -81,7 +84,7 @@ public struct EcosystemRenderer: Sendable {
         lines.append(
             "Listing a capability does not detect it. 'apex ecosystem inspect' reads the project; 'apex ecosystem validate' judges it against \(CapabilityPolicy.defaultRelativePath)."
         )
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func markdown(catalogue: [CapabilityDescriptor]) -> String {
@@ -115,7 +118,7 @@ public struct EcosystemRenderer: Sendable {
     // MARK: a detection and its policy verdict
 
     public func terminal(_ report: EcosystemReport) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("Capability inventory — \(report.projectName)\(report.componentID.map { " [\($0)]" } ?? "")")
         lines.append("")
 
@@ -142,7 +145,9 @@ public struct EcosystemRenderer: Sendable {
             lines.append("Policy — \(report.policyPath ?? CapabilityPolicy.defaultRelativePath)")
             lines.append("")
             for evaluation in report.evaluations {
-                lines.append("  \(styled(evaluation.outcome).padding(toLength: max(styled(evaluation.outcome).count, 14), withPad: " ", startingAt: 0))  \(evaluation.capabilityID) (\(evaluation.requirement.rawValue))")
+                let width = Self.label(for: evaluation.outcome).count
+                let pad = String(repeating: " ", count: max(0, 14 - width))
+                lines.append("  \(styled(evaluation.outcome))\(raw: pad)  \(evaluation.capabilityID) (\(evaluation.requirement.rawValue))")
                 lines.append("      \(evaluation.summary)")
                 if let rationale = evaluation.rationale, style.verbose {
                     lines.append("      rationale: \(rationale)")
@@ -164,7 +169,7 @@ public struct EcosystemRenderer: Sendable {
         for limitation in report.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func markdown(_ report: EcosystemReport) -> String {
@@ -245,7 +250,7 @@ public struct EcosystemRenderer: Sendable {
     // MARK: declared models
 
     public func terminal(_ validation: IntelligenceValidation) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("On-device intelligence — \(validation.projectName) (\(validation.suitePath))")
         lines.append("")
         for model in validation.models {
@@ -254,6 +259,14 @@ public struct EcosystemRenderer: Sendable {
             let declared = model.declaredByteCount.map { "\($0)" } ?? "not declared"
             let observed = model.observedByteCount.map { "\($0)" } ?? "not read"
             lines.append("      bytes: declared \(declared), on disk \(observed)")
+            if let digest = model.digest {
+                lines.append("      sha256: \(digest.state.rawValue)\(digest.backend.map { " via \($0)" } ?? "")")
+                if let computed = digest.computed { lines.append("        computed \(computed)") }
+                if let claimed = digest.declared, digest.state != .matched {
+                    lines.append("        declared \(claimed)")
+                }
+                if let detail = digest.detail { lines.append("        \(detail)") }
+            }
             if !model.declaredMetrics.isEmpty {
                 lines.append("      metrics: \(model.declaredMetrics.joined(separator: ", "))")
             }
@@ -272,7 +285,7 @@ public struct EcosystemRenderer: Sendable {
         for limitation in validation.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func markdown(_ validation: IntelligenceValidation) -> String {
@@ -287,11 +300,11 @@ public struct EcosystemRenderer: Sendable {
         lines.append("| Defects | \(validation.defectCount) |")
         lines.append("| Not checked | \(validation.incompletenessCount) |")
         lines.append("")
-        lines.append("| Model | Version | Format | Declared bytes | On disk | Defects |")
-        lines.append("| --- | --- | --- | --- | --- | --- |")
+        lines.append("| Model | Version | Format | Declared bytes | On disk | SHA-256 | Defects |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
         for model in validation.models {
             lines.append(
-                "| `\(model.modelID)` | \(model.version) | \(model.format.rawValue) | \(model.declaredByteCount.map { "\($0)" } ?? "—") | \(model.observedByteCount.map { "\($0)" } ?? "—") | \(model.defects.count) |"
+                "| `\(model.modelID)` | \(model.version) | \(model.format.rawValue) | \(model.declaredByteCount.map { "\($0)" } ?? "—") | \(model.observedByteCount.map { "\($0)" } ?? "—") | \(model.digest?.state.rawValue ?? "absent") | \(model.defects.count) |"
             )
         }
         lines.append("")

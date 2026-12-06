@@ -99,7 +99,7 @@ extension Commands {
             try Data(rendered.utf8).write(to: url, options: .atomic)
             terminal.note("wrote \(format.rawValue) audit report to \(url.path)")
         } else {
-            terminal.writeData(rendered)
+            terminal.writeDocument(rendered)
         }
 
         if !options.useBaseline, baselineStore.exists, format == .terminal {
@@ -135,7 +135,7 @@ extension Commands {
         for category in RuleCategory.allCases {
             let inCategory = descriptors.filter { $0.category == category }
             guard !inCategory.isEmpty else { continue }
-            terminal.write(category.rawValue.replacingOccurrences(of: "_", with: " "))
+            terminal.write("\(category.rawValue.replacingOccurrences(of: "_", with: " "))")
             for descriptor in inCategory {
                 let ecosystems = descriptor.ecosystems.isEmpty
                     ? "any"
@@ -171,7 +171,7 @@ extension Commands {
         }
 
         terminal.write("\(descriptor.id)  (version \(descriptor.version))")
-        terminal.write(descriptor.title)
+        terminal.write("\(descriptor.title)")
         terminal.write("")
         terminal.write("  category:          \(descriptor.category.rawValue.replacingOccurrences(of: "_", with: " "))")
         terminal.write("  default severity:  \(descriptor.defaultSeverity.rawValue)")

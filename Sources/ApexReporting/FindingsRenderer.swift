@@ -41,7 +41,7 @@ public struct FindingsRenderer: Sendable {
     // MARK: Terminal
 
     public func terminal(_ report: AuditReport, verbose: Bool = false) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(report.apexVersion) — policy audit")
         lines.append("Project:  \(report.projectName) (\(report.projectRoot))")
         lines.append("Run:      \(report.runID) at \(Self.timestamp(report.generatedAt))")
@@ -64,9 +64,10 @@ public struct FindingsRenderer: Sendable {
                 guard !all.isEmpty else { continue }
                 let gating = all.filter { !$0.isSuppressed && report.newFindingFingerprints.contains($0.fingerprint) }
                 let held = all.count - gating.count
-                var line = "  \(Self.label(for: severity).padded(to: 13))\(all.count)"
-                if held > 0 { line += "  (\(gating.count) new, \(held) accepted or suppressed)" }
-                lines.append(line)
+                let held_suffix: TerminalLine = held > 0
+                    ? "  (\(gating.count) new, \(held) accepted or suppressed)"
+                    : ""
+                lines.append("  \(Self.label(for: severity).padded(to: 13))\(all.count)" + held_suffix)
             }
         }
         lines.append("")
@@ -174,7 +175,7 @@ public struct FindingsRenderer: Sendable {
         if report.resources.readBudgetExhausted {
             lines.append("  the read budget was exhausted, so coverage is incomplete")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     private func statusLine(_ report: AuditReport) -> String {
@@ -189,8 +190,8 @@ public struct FindingsRenderer: Sendable {
         return "\(verdict)  (\(parts.joined(separator: ", ")))"
     }
 
-    public static func detail(_ finding: Finding, indent: String, verbose: Bool) -> [String] {
-        var lines: [String] = []
+    public static func detail(_ finding: Finding, indent: String, verbose: Bool) -> [TerminalLine] {
+        var lines: [TerminalLine] = []
         lines.append("\(indent)\(label(for: finding.severity))  \(finding.ruleID)  \(finding.location.path)\(lineSuffix(finding))")
         lines.append("\(indent)    \(finding.message)")
         if let locator = finding.location.locator {

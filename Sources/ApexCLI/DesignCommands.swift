@@ -36,7 +36,7 @@ extension Commands {
 
     private func emitDesign(_ rendered: String, to output: String?, label: String) throws {
         guard let output else {
-            terminal.writeData(rendered)
+            terminal.writeDocument(rendered)
             return
         }
         let url = URL(fileURLWithPath: output)
@@ -150,7 +150,7 @@ extension Commands {
             terminal.writeData(try ApexJSON.string(loaded.document))
             return .success
         }
-        terminal.writeData(designRenderer(options).terminal(inspection: loaded.document, resolution: resolution))
+        terminal.writeDocument(designRenderer(options).terminal(inspection: loaded.document, resolution: resolution))
         return .success
     }
 
@@ -310,9 +310,9 @@ extension Commands {
         } else if options.exportDirectory == nil, files.count == 1 {
             // One target and nowhere to put it: print the file, which is what
             // makes the output pipeable.
-            terminal.writeData(files[0].contents)
+            terminal.writeDocument(files[0].contents)
         } else {
-            terminal.writeData(designRenderer(options).terminal(files, write: write))
+            terminal.writeDocument(designRenderer(options).terminal(files, write: write))
             if options.exportDirectory == nil {
                 terminal.note("Nothing was written: pass --export-to <directory> to write these files, or --target with one target to print it.")
             }

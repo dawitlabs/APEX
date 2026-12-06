@@ -49,7 +49,7 @@ public struct BenchmarkRenderer: Sendable {
     // MARK: a run
 
     public func terminal(_ run: BenchmarkRun) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(run.apexVersion) — benchmark evidence")
         lines.append("Project:  \(run.projectName) (\(run.projectRoot))")
         lines.append("Run:      \(run.runID) at \(FindingsRenderer.timestamp(run.generatedAt))")
@@ -99,7 +99,7 @@ public struct BenchmarkRenderer: Sendable {
                 lines.append("  - \(limitation)")
             }
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     func statisticsLine(_ statistics: MetricStatistics) -> String {
@@ -121,8 +121,8 @@ public struct BenchmarkRenderer: Sendable {
         return text
     }
 
-    func environmentLines(_ environment: EnvironmentIdentity) -> [String] {
-        var lines = ["Environment"]
+    func environmentLines(_ environment: EnvironmentIdentity) -> [TerminalLine] {
+        var lines: [TerminalLine] = ["Environment"]
         lines.append("  os:           \(environment.operatingSystem)\(environment.operatingSystemVersion.map { " — \($0)" } ?? "")")
         lines.append("  kernel:       \(environment.kernelRelease ?? "unknown")")
         lines.append("  architecture: \(environment.architecture)")
@@ -214,7 +214,7 @@ public struct BenchmarkRenderer: Sendable {
     // MARK: a comparison
 
     public func terminal(_ comparison: PerformanceComparison) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — benchmark comparison")
         lines.append("Baseline: \(comparison.baselineRunID)")
         lines.append("Current:  \(comparison.currentRunID)")
@@ -256,7 +256,7 @@ public struct BenchmarkRenderer: Sendable {
                 lines.append("  - \(limitation)")
             }
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     func metricLine(_ metric: MetricComparison) -> String {
@@ -324,14 +324,14 @@ public struct BenchmarkRenderer: Sendable {
     // MARK: budgets
 
     public func terminal(_ report: BudgetReport) -> String {
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append("\(Apex.name) \(Apex.version) — performance budgets")
         lines.append("Run:      \(report.runID)")
         lines.append("Baseline: \(report.baselineRunID ?? "none")")
         lines.append("")
         if report.evaluations.isEmpty {
             lines.append("No budget was evaluated. A gate with no budget is not a gate.")
-            return lines.joined(separator: "\n")
+            return lines.joinedDocument()
         }
         for evaluation in report.evaluations {
             lines.append("  \(Self.label(for: evaluation.outcome).padded(to: 20)) \(evaluation.budgetID)\(evaluation.failureBehavior == .warn ? " (warn only)" : "")")
@@ -354,7 +354,7 @@ public struct BenchmarkRenderer: Sendable {
                 lines.append("  - \(limitation)")
             }
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func markdown(_ report: BudgetReport) -> String {

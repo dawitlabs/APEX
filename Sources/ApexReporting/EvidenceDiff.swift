@@ -325,10 +325,10 @@ public enum EvidenceDiff {
     // MARK: Rendering
 
     public static func terminal(_ comparison: EvidenceComparison, color: Bool) -> String {
-        func colored(_ text: String, _ code: String) -> String {
-            color ? "\u{001B}[\(code)m\(text)\u{001B}[0m" : text
+        func colored(_ text: String, _ code: String) -> TerminalLine {
+            TerminalLine.styled(text, code, color: color)
         }
-        func label(_ kind: EvidenceChangeKind) -> String {
+        func label(_ kind: EvidenceChangeKind) -> TerminalLine {
             switch kind {
             case .regression: return colored("REGRESSION  ", "31")
             case .checkRemoved: return colored("CHECK GONE  ", "31")
@@ -341,7 +341,7 @@ public enum EvidenceDiff {
             }
         }
 
-        var lines: [String] = []
+        var lines: [TerminalLine] = []
         lines.append(colored("APEX evidence comparison", "1"))
         lines.append("Baseline: \(comparison.baselineRunID) at \(ISO8601DateFormatter().string(from: comparison.baselineGeneratedAt))")
         lines.append("Current:  \(comparison.currentRunID) at \(ISO8601DateFormatter().string(from: comparison.currentGeneratedAt))")
@@ -368,7 +368,7 @@ public enum EvidenceDiff {
             lines.append(colored("Notes", "1"))
             for note in comparison.notes { lines.append("  - \(note)") }
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public static func json(_ comparison: EvidenceComparison) throws -> String {

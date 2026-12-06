@@ -44,6 +44,12 @@ public enum SafeText {
         // Zero-width and directional formatting. Invisible, and enough to
         // reverse how a path reads.
         case 0x200B...0x200F, 0x202A...0x202E, 0x2066...0x2069, 0xFEFF: return true
+        // The Arabic letter mark, the word joiner and the invisible operators.
+        // Same class of problem as the overrides above and the same answer.
+        case 0x061C, 0x2060...0x2064: return true
+        // Interlinear annotation, which a terminal may render as nothing at
+        // all while the annotated text is still in the buffer.
+        case 0xFFF9...0xFFFB: return true
         default: return false
         }
     }
