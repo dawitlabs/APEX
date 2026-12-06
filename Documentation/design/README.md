@@ -24,6 +24,7 @@ second: there is no score.
 | [visual-regression.md](visual-regression.md) | Screenshot records, the twelve incompatibility reasons, and the absent decoder |
 | [visual-review.md](visual-review.md) | The human review: thirteen dimensions, no score, and how to run one |
 | [playbooks/README.md](playbooks/README.md) | Six product-shape playbooks, advisory and independently written |
+| [measurements.md](measurements.md) | What resolution, audit and export were measured to cost, and the floor they sit on |
 | [limitations.md](limitations.md) | Everything on one page, for a reader deciding whether to trust an audit |
 
 ## The shortest useful path

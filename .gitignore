@@ -8,3 +8,4 @@ Fixtures/*/.build/
 Toolchains/
 .apex/benchmark-fixtures/
 .apex/performance/
+.apex/design-scale/
