@@ -335,6 +335,124 @@ jobs:
             buffering-double-counted owner-identifier-leaks \
             inherited-signal-state
 
+      # The capability inventory and the policy gate. Both clean fixtures
+      # satisfy their declarations; the broken one fails five ways at once; and
+      # APEX's own repository declares no policy, which is a usage error and
+      # specifically not a pass.
+      - name: Capability policies pass, fail, and refuse without a policy
+        run: |
+          set -euo pipefail
+          .build/release/apex ecosystem validate Fixtures/EcosystemAppleProject
+          .build/release/apex ecosystem validate Fixtures/EcosystemAndroidProject
+          if .build/release/apex ecosystem validate Fixtures/BrokenEcosystemProject; then
+            echo "a failing capability policy did not fail the gate"
+            exit 1
+          fi
+          set +e
+          .build/release/apex ecosystem validate . > /dev/null 2>&1; code=$?
+          set -e
+          if [ "${code}" -ne 2 ]; then
+            echo "validate with no policy exited ${code}, expected 2"
+            exit 1
+          fi
+
+      # The two outcomes that establish nothing must fail rather than read as
+      # absence. An attacker who misspells a required capability, or who makes
+      # Info.plist unparseable, must not thereby get a clean gate.
+      - name: An unknown capability and an unreadable scope both fail
+        run: |
+          set -euo pipefail
+          .build/release/apex ecosystem validate Fixtures/BrokenEcosystemProject --format json \
+            > ecosystem-broken.json || true
+          grep -q '"outcome" : "unknown_capability"' ecosystem-broken.json
+          grep -q '"outcome" : "prohibited_present"' ecosystem-broken.json
+          grep -q '"outcome" : "configuration_evidence_missing"' ecosystem-broken.json
+          work="$(mktemp -d)"
+          cp -R Fixtures/EcosystemAppleProject/. "${work}/"
+          printf '<?xml version="1.0"?><plist><dict><key>unterminated' > "${work}/Resources/Info.plist"
+          set +e
+          .build/release/apex ecosystem validate "${work}" > unreadable.txt 2>&1; code=$?
+          set -e
+          if [ "${code}" -eq 0 ]; then
+            echo "an unreadable configuration document left the gate green"
+            cat unreadable.txt
+            exit 1
+          fi
+          grep -qi 'inconclusive\|could not be read\|unreadable' unreadable.txt
+
+      # Declared model evidence. The clean fixture validates, the broken one
+      # fails on its eight defects, and a project that declares no model is a
+      # usage error rather than a model-free pass.
+      - name: Model declarations validate, fail, and refuse when absent
+        run: |
+          set -euo pipefail
+          .build/release/apex intelligence validate Fixtures/EcosystemAppleProject
+          if .build/release/apex intelligence validate Fixtures/BrokenEcosystemProject; then
+            echo "an invalid model declaration did not fail the gate"
+            exit 1
+          fi
+          set +e
+          .build/release/apex intelligence validate Fixtures/EcosystemAndroidProject > /dev/null 2>&1; code=$?
+          set -e
+          if [ "${code}" -ne 2 ]; then
+            echo "validate with no model document exited ${code}, expected 2"
+            exit 1
+          fi
+
+      # The capability rules gate on a project that declares a policy, and
+      # report skipped — never passed — on one that does not. The second half
+      # is what stops them rotting into rules that fire on anything.
+      - name: The capability rules gate, and skip on a project without a policy
+        run: |
+          set -euo pipefail
+          if .build/release/apex audit Fixtures/BrokenEcosystemProject --no-baseline; then
+            echo "a capability policy violation did not fail the audit"
+            exit 1
+          fi
+          # Keys are sorted, so outcome precedes ruleID: -B1, not -A2.
+          .build/release/apex audit . --format json > audit-self.json
+          for rule in ecosystem.required-capability-missing \
+                      ecosystem.prohibited-capability-present \
+                      intelligence.model-metadata-invalid; do
+            grep -B1 "\"ruleID\" : \"${rule}\"" audit-self.json \
+              | grep -q '"outcome" : "skipped"'
+          done
+
+      # Project-controlled text cannot introduce Markdown or HTML structure in
+      # a report, and a report is routinely attached to a pull request. The
+      # rationale below is a committed string from the inspected repository.
+      # The assertions are on the escaped forms rather than on a substring
+      # being absent: '](http://...' still appears, preceded by an escaped
+      # bracket, which is exactly why it can no longer form a link.
+      - name: Untrusted text cannot become Markdown structure
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cp -R Fixtures/BrokenEcosystemProject/. "${work}/"
+          sed -i "s|There is no in-app purchase in this product.|\`x\`](http://example.invalid) <img src=x> \| extra \| col|" \
+            "${work}/.apex/capabilities.json"
+          .build/release/apex ecosystem validate "${work}" --format markdown > report.md || true
+          if grep -qF '<img' report.md; then
+            echo "project text introduced raw HTML into a report"
+            exit 1
+          fi
+          grep -qF '&lt;img src=x&gt;' report.md
+          grep -qF '\](http://example.invalid)' report.md
+          grep -qF '\`x\`' report.md
+          grep -qF '\| extra \| col' report.md
+
+      # The capability and authorization guards, broken on purpose. Nine ways
+      # a policy, a model document or a consent trace could be made to look
+      # clean, including the Markdown boundary above.
+      - name: Capability and authorization gates fail when broken
+        run: |
+          RUNNER=env ./scripts/mutation-tests.sh \
+            required-capability-missing-passes unknown-capability-reads-as-absent \
+            unreadable-scope-establishes-absence prohibited-capability-ignored \
+            invalid-model-metadata-accepted unauthorized-use-accepted \
+            revoked-authorization-reusable cross-account-authorization-ignored \
+            report-markdown-escaping-bypassed
+
       # The documentation examples must be reproducible from this binary. The
       # script regenerates them into a temporary directory, normalizes the
       # fields that differ between two identical runs, and diffs the result

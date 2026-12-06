@@ -1817,12 +1817,14 @@ APEX requires no AI and contains no LLM client
 *consumed* by agents, which are structurally prone to the error it prevents:
 reporting verification that never ran.
 
-Read [AGENTS.md](AGENTS.md) for the contract, and `Skills/` for two reusable
+Read [AGENTS.md](AGENTS.md) for the contract, and `Skills/` for three reusable
 skills: [apex-verification](Skills/apex-verification/) for discovery,
-verification, auditing and benchmarking, and
+verification, auditing and benchmarking,
 [apex-design](Skills/apex-design/) for design systems, tokens, contrast and
-visual evidence. Copy either directory into `~/.claude/skills/` to install it
-for Claude Code.
+visual evidence, and [apex-ecosystem](Skills/apex-ecosystem/) for native
+platform capabilities, the capability policy, declared on-device models and the
+authorization contracts that judge consent. Copy any of those directories into
+`~/.claude/skills/` to install it for Claude Code.
 
 ## Contributing
 

@@ -321,6 +321,71 @@ and no number anywhere. Report it as their judgement, never as something APEX
 established, and never aggregate it. A dimension nobody assessed is
 `not_assessed` — not approved.
 
+## Using APEX's capability and model evidence
+
+`apex ecosystem` reads what a project declares about its native platform
+integrations, and `apex intelligence` reads what it declares about the models it
+runs on a device. Both run nothing, build nothing and have no authorization
+flag.
+
+```sh
+apex ecosystem list --platform apple       # the catalogue this build ships
+apex ecosystem inspect .                   # what is declared; judges nothing
+apex ecosystem validate .                  # .apex/capabilities.json as a gate
+apex intelligence inspect . --metrics      # the declared models, the metrics
+apex intelligence validate .               # the gate
+```
+
+Six rules for reporting what they say, each a sentence an agent writes wrongly:
+
+1. **A detected capability is a signal in a file.** Ten evidence levels exist
+   and APEX reaches three: a framework named in source text, a key in a
+   configuration document, and a requirement the owner declared. What the build
+   resolved, what the signed product carries, what a device supports, what the
+   user authorized and whether native code ran are five further levels APEX
+   does not reach. Say "the project declares HealthKit at
+   `configuration_declaration`", never "the project uses HealthKit".
+2. **A portable ecosystem PASS does not establish native integration
+   readiness.** It establishes that every declared requirement has evidence at
+   the level the owner asked for. Nothing was built, signed, installed,
+   launched or granted.
+3. **`unknown_capability` and `inconclusive` establish nothing, and both
+   fail.** The first means this build has no descriptor for the id, so it
+   looked for nothing; the second means a document in scope could not be read,
+   so the capability's absence is not established. Never summarise either as a
+   pass or as an absence. A capability the owner never declared does not appear
+   at all: it is not evaluated and it is not a finding.
+4. **APEX states no platform version.** No minimum OS version, no API level, no
+   target SDK, for any capability. If asked for one, say APEX does not carry it
+   and point at the descriptor's vendor reference. Do not fill the gap from
+   memory: a wrong minimum version is worse than none.
+5. **No model is parsed, loaded or run,** in any format. The one real check on
+   an artifact is its byte count against the file on disk. A declared SHA-256 is
+   validated for shape and never recomputed, so a matching digest field
+   establishes nothing about the bytes. Report the artifact's contents as
+   unverified, and say "declared" for everything else.
+6. **There is no accuracy metric, and there will not be one.** Not accuracy,
+   precision, recall or F1. Never say a quantized model preserved accuracy, and
+   never compare an imported mobile inference figure with a host-process
+   measurement: every intelligence metric is `external_tool` /
+   `mobile_application` and the boundary is
+   [ADR 0015](Documentation/decisions/0015-host-process-measurement-boundary.md).
+
+**Authorization is where privacy is actually judged.** A declared
+`processingBoundary` of `on_device` is a declaration. The three authorization
+invariants in `apex experience` are what catch a route reaching protected state
+with no grant, a withdrawn consent spent afterwards, and one account's grant
+used for another. Two things to say correctly about them: a satisfied clause
+establishes the application's own account of its authorization state,
+internally consistent, and not the operating system's actual grant, which APEX
+never reads; and **a trace reporting local inference is not independent proof
+that nothing was transmitted** — only an observer outside the application
+establishes that.
+
+And APEX has contacted no push service, sent no notification, read nobody's
+health data, started no simulator or emulator, and touched no device. Those are
+not mitigations. They are things it cannot do.
+
 ## Authorization
 
 Evaluating a manifest, building, running tests, or running a benchmark executes
@@ -477,6 +542,24 @@ source file gets counted twice.
   a guessed decoder produces confident numbers that are wrong.
 - Do not convert a design unit to another, and do not let a token default to
   black, white, zero or an empty string when it did not resolve.
+- Do not state a minimum OS version, API level or target SDK for a capability,
+  in the catalogue or in a reply. The descriptor type has no field for one, and
+  a figure APEX had not read from the vendor would be a guess a reader acts on.
+- Do not write a parser for a model format, and do not report a model's
+  accuracy, precision or recall
+  ([ADR 0020](Documentation/decisions/0020-intelligence-evidence-boundary.md)).
+- Do not describe a detected capability as used, built, signed, available or
+  authorized, and do not describe a satisfied capability policy as native
+  integration readiness
+  ([ADR 0019](Documentation/decisions/0019-ecosystem-module-architecture.md)).
+- Do not build a Markdown report line from a `String` variable. Every renderer
+  accumulates `MarkdownLine`, so interpolated project text is escaped and a
+  literal in the renderer's own source is structure. `\(raw:)` is the
+  deliberate escape hatch; if you reach for it, escape the values yourself.
+- Do not claim a report is safe to render because it is escaped. APEX
+  guarantees only that it does not introduce Markdown or HTML structure, and
+  terminal ANSI injection is an open defect: `--json` or `--no-color` for input
+  you do not trust.
 - Do not overwrite a file in a project that does not carry APEX's generated
   header, and do not write a token file into a project except on an explicit
   export or migration.

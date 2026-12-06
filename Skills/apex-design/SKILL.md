@@ -227,6 +227,15 @@ Bad: "The design system scores 85/100 and looks consistent."
 Bad: "No contrast issues found." — when the check reported `not_applicable`
 because no pair was declared.
 
+## When this is the wrong skill
+
+Running a project's own tools, reading test counts, auditing source-level
+policy or benchmarking is the `apex-verification` skill's. Native platform
+integrations, the capability policy and on-device models are the
+`apex-ecosystem` skill's — including anything about health data, consent or
+local inference, where the vocabulary is evidence levels and authorization
+invariants rather than tokens and contracts.
+
 ## Reference
 
 `Documentation/design/README.md` indexes seventeen pages; the ones worth

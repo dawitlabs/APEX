@@ -54,7 +54,7 @@ That is expected. See
 
 ## The targets
 
-Twelve. Five splits matter, and none is an adapter: `ApexReporting` does not
+Thirteen. Six splits matter, and none is an adapter: `ApexReporting` does not
 depend on `ApexVerification` or `ApexBenchmark`, so the module that renders
 evidence cannot run a process; `ApexSentinel` does not either, so the engine
 that evaluates policy rules cannot run one; `ApexPerformance` does not, so
@@ -63,7 +63,9 @@ spawn anything; and `ApexExperience` does not, so an interaction trace can be
 imported, bounded, validated, measured and judged by code that cannot spawn
 anything either; and `ApexDesign` does not, so a design system can be parsed,
 resolved, audited, exported and compared by code that cannot spawn anything
-either. `ApexBenchmark` is the only module that spawns and reaps.
+either; and `ApexEcosystem` does not, so a platform capability can be detected,
+a policy evaluated and a model document validated by code that cannot spawn
+anything either. `ApexBenchmark` is the only module that spawns and reaps.
 
 A rule's `RuleContext` carries no process runner at all. That is an
 architectural restriction, not an impossibility: Foundation is importable and
@@ -75,6 +77,7 @@ way round.
 ```
 ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
+                   │            ▲   ▲        ◀── ApexEcosystem ◀────────────────────┤
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
                    │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
                    │                  ▲                                            │
@@ -82,7 +85,7 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
 ```
 
 This graph is enforced, not described: `.apex/config.json` declares it as
-twelve layers and 89 forbidden edges — derived from the manifest by
+thirteen layers and 105 forbidden edges — derived from the manifest by
 `scripts/generate-architecture-policy.sh`, not hand-written —
 `arch.forbidden-import` and
 `arch.layer-cycle` are mandatory, and `apex audit` fails the gate on a
@@ -130,6 +133,58 @@ before writing a sentence about what an audit establishes. APEX declares no
 `Fixtures/DesignSystemProject` is the clean demonstration and
 `Fixtures/BrokenDesignSystem` the failing one.
 
+`ApexEcosystem` is the third module that reads evidence APEX did not produce,
+and its characteristic mistake is the easiest in the repository to make:
+**collapsing ten evidence levels into "detected".** A framework named in source
+text, a key in a configuration document and a requirement the owner declared
+are reachable; what the build resolved, what the signed product carries, what a
+device supports, what the user authorized and whether native code ran are not,
+and an import is not a configured capability, an entitlements source file is not
+a signed entitlement, and `AndroidManifest.xml` is not the merged manifest. Say
+the level, not "uses". **A portable ecosystem PASS does not establish native
+integration readiness.** Two outcomes establish nothing and fail anyway:
+`unknown_capability`, where this build has no descriptor so it looked for
+nothing, and `inconclusive`, where a document in scope could not be read so
+absence is not established — an attacker who makes `Info.plist` unparseable
+must not thereby make a prohibited capability read as clean. And **APEX states
+no platform version anywhere**: no minimum OS version, no API level, no target
+SDK, for any of the forty-one capabilities, because a figure it had not read
+from the vendor would be a guess a reader acts on. The descriptor type has no
+field for one; adding it is an ADR. Read
+[ADR 0019](Documentation/decisions/0019-ecosystem-module-architecture.md) and
+[Documentation/ecosystem/limitations.md](Documentation/ecosystem/limitations.md)
+before writing a sentence about what an inventory establishes. APEX declares no
+`.apex/capabilities.json` and no `.apex/intelligence.json`, so both Ecosystem
+rules and the Intelligence rule report `skipped` on it;
+`Fixtures/EcosystemAppleProject` and `Fixtures/EcosystemAndroidProject` are the
+clean demonstrations and `Fixtures/BrokenEcosystemProject` fails every way a
+policy and a model document can.
+
+On-device intelligence has one boundary and it is absolute: **no model artifact
+is parsed, loaded or run, in any format.** The single real check is the
+artifact's byte count against the file on disk. A declared SHA-256 is validated
+for shape and never recomputed, so a digest field establishes nothing about the
+bytes, and the artifact's contents are reported as unverified. **There is no
+accuracy, precision, recall or F1 metric** and there will not be one: both need
+a labelled dataset and a task-specific method, so never write that quantization
+preserved accuracy. All eight metrics are imported, `external_tool` /
+`mobile_application`, and none can be compared with a host-process measurement
+([ADR 0020](Documentation/decisions/0020-intelligence-evidence-boundary.md)).
+
+Privacy is judged by the three authorization invariants in `ApexExperience`,
+not by the declared `processingBoundary`, which is a declaration. A satisfied
+clause establishes the application's own account of its authorization state,
+internally consistent — never the operating system's actual grant, which APEX
+does not read — and **a trace reporting local inference is not independent
+proof that nothing was transmitted.**
+
+Every Markdown renderer accumulates `MarkdownLine`, which cannot be built from
+a `String` variable: a literal in the renderer's own source is structure and
+every interpolated value is escaped. That is deliberate, it is why a report
+cannot be given a link by a committed file path, and it does **not** make a
+report safe to render downstream. Terminal ANSI injection is an open defect:
+`--json` or `--no-color` for untrusted input.
+
 Nothing universal is shipped here and nothing should be added: no haptic
 strength score, no spring constants, no touch-target minimum, no rule that a
 frame over 16.67 ms was dropped, and no parser for a native trace format.
@@ -147,7 +202,8 @@ step and no PNG decoder.
 
 A check belongs in `ApexSwift` or `ApexKotlin`. So does an ecosystem-specific
 rule. Nothing in `ApexCore`, `ApexVerification`, `ApexSentinel`,
-`ApexPerformance` or `ApexBenchmark` may learn about a specific language, and a new ecosystem is a new target plus one line in
+`ApexPerformance`, `ApexEcosystem` or `ApexBenchmark` may learn about a
+specific language, and a new ecosystem is a new target plus one line in
 `Sources/ApexCLI/Adapters.swift` — which composes both the adapters and the
 rule registry. Do not walk the filesystem inside a check or a rule: discovery
 runs once, and a second walk is how a source file gets counted twice. A rule
@@ -160,10 +216,10 @@ bounded and refuses anything outside the project root.
   precise about which count: Swift Testing's summary counts **registered**
   tests, so `N tests passed` with four Kotlin toolchain tests excluded by
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
-- For a change to Sentinel, to the performance engine or to the design engine,
-  `./scripts/mutation-tests.sh` as well. It breaks each of forty
-  guards — six in Sentinel, eight in Velocity and Efficiency, eleven in
-  Experience, eight in Design, four in Ecosystem, one in the Markdown
+- For a change to Sentinel, to the performance engine, to the design engine or
+  to the capability engine, `./scripts/mutation-tests.sh` as well. It breaks
+  each of forty guards — six in Sentinel, eight in Velocity and Efficiency,
+  eleven in Experience, eight in Design, four in Ecosystem, one in the Markdown
   boundary and one in the spawner — and fails if the suite
   does not go red. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
@@ -183,7 +239,7 @@ same approach for a new gate.
 
 ## Skills
 
-Two, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
+Three, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
 `description`, which is the installed skill layout:
 
 - `Skills/apex-verification/` — discovering, verifying, auditing and
@@ -191,6 +247,9 @@ Two, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
 - `Skills/apex-design/` — the design system: tokens, contrast, contracts,
   exports and visual evidence, with the automated half kept separate from the
   human one.
+- `Skills/apex-ecosystem/` — native platform capabilities, the ten evidence
+  levels, the capability policy, declared on-device models, and authorization
+  as the thing that actually judges privacy.
 
 Install either by copying the directory into `~/.claude/skills/`.
 

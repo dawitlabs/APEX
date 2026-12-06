@@ -310,6 +310,15 @@ not convert, what a screenshot comparison does not establish — is the
 `apex-design` skill's. Load that one for anything about tokens, contrast,
 component states, exports or visual evidence.
 
+It also ships two `ecosystem.*` rules and one `intelligence.*` rule, and
+`apex ecosystem` and `apex intelligence` are a separate surface: platform capability detection, the
+ten evidence levels, an explicit required/optional/prohibited policy, declared
+on-device models, and the authorization invariants that judge consent. Load
+`apex-ecosystem` for anything about push, deep links, widgets, background work,
+wearables, health data or local inference — above all for "does this project
+use X", which is nine questions of which three are answerable by reading
+files.
+
 ## Reporting back
 
 State these separately, and omit none of them:
