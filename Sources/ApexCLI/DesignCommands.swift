@@ -72,7 +72,13 @@ extension Commands {
         var sets: [TokenDocumentSet] = []
         var unreadable: [String] = []
         for file in document.tokenFiles {
-            let url = location.root.appendingPathComponent(file)
+            let url: URL
+            do {
+                url = try DesignPath.resolveInsideProject(file, projectRoot: location.root)
+            } catch let error as ApexError {
+                unreadable.append("\(file): \(error.description)")
+                continue
+            }
             guard let text = try? String(contentsOf: url, encoding: .utf8) else {
                 unreadable.append("\(file) could not be read as UTF-8 text")
                 continue
@@ -98,9 +104,11 @@ extension Commands {
         }
         var evidence: [ScreenshotEvidence] = []
         for file in document.visualEvidence {
-            let url = location.root.appendingPathComponent(file)
             do {
+                let url = try DesignPath.resolveInsideProject(file, projectRoot: location.root)
                 evidence.append(try ScreenshotEvidence.load(url: url, relativePath: file))
+            } catch let error as ApexError {
+                unreadable.append("\(file): \(error.description)")
             } catch {
                 unreadable.append("\(file) is not a screenshot evidence record APEX could read")
             }
@@ -318,10 +326,12 @@ extension Commands {
     func designCompare(path: String, options: DesignOptions) throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         if let reviewPath = options.review, let comparePath = options.compareWith {
-            try DesignPath.requireInsideProject(reviewPath)
-            try DesignPath.requireInsideProject(comparePath)
-            let after = try DesignReview.load(url: location.root.appendingPathComponent(reviewPath))
-            let before = try DesignReview.load(url: location.root.appendingPathComponent(comparePath))
+            let after = try DesignReview.load(
+                url: try DesignPath.resolveInsideProject(reviewPath, projectRoot: location.root)
+            )
+            let before = try DesignReview.load(
+                url: try DesignPath.resolveInsideProject(comparePath, projectRoot: location.root)
+            )
             let comparison = ReviewComparison.compare(before: before, after: after)
             try emitDesign(
                 try designRenderer(options).render(comparison, as: options.format),
@@ -338,14 +348,12 @@ extension Commands {
         // bare 'evidence/baseline.json' used to be resolved against the working
         // directory, so running the command from anywhere but the project root
         // read the wrong file or none.
-        try DesignPath.requireInsideProject(baselinePath)
-        try DesignPath.requireInsideProject(candidatePath)
         let baseline = try ScreenshotEvidence.load(
-            url: location.root.appendingPathComponent(baselinePath),
+            url: try DesignPath.resolveInsideProject(baselinePath, projectRoot: location.root),
             relativePath: baselinePath
         )
         let candidate = try ScreenshotEvidence.load(
-            url: location.root.appendingPathComponent(candidatePath),
+            url: try DesignPath.resolveInsideProject(candidatePath, projectRoot: location.root),
             relativePath: candidatePath
         )
         for problem in baseline.validate() + candidate.validate() {

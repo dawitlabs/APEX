@@ -25,6 +25,7 @@ does not, and where the boundary is.
 | `.apex/benchmarks.json` | semi-trusted and **executable intent**: validated, path-constrained, and inert without `--allow-benchmark-execution` |
 | A benchmark's declared executable and arguments | untrusted and executable |
 | A performance report imported with `apex benchmark import` | untrusted data, bounded, never executed |
+| `.apex/design.json`, its token documents, its evidence and review records | untrusted data, bounded, path-constrained, never executed |
 | Test reports the build wrote (`build/test-results/**.xml`) | untrusted data, parsed with a bounded reader |
 | The installed toolchain | trusted; its output is parsed defensively |
 | The Swift container image, the host OS, CI actions | trusted, and **inputs to the supply chain** |
@@ -32,7 +33,8 @@ does not, and where the boundary is.
 
 The central rule: **reading is safe, executing is not.** `apex inspect`,
 `apex doctor`, `apex audit`, `apex benchmark list`, `inspect`, `import`,
-`compare` and `gate` never execute anything the project controls. `apex verify`
+`compare`, `gate` and every `apex design` subcommand never execute anything the
+project controls. `apex verify`
 and `apex benchmark run` do so only when explicitly authorized, with separate
 flags: `--allow-manifest`, `--allow-build`, `--allow-test` and
 `--allow-benchmark-execution` are four decisions, not one.
@@ -437,6 +439,112 @@ identifier, a serial number or an installation id.
 **No media is read.** APEX does not access the camera or microphone, and does
 not open an image, a video or a recording. Every fixture in this repository is
 synthetic or hand-written, and none contains commercial user data.
+
+### A hostile design system
+
+A design system is three kinds of project-controlled input: `.apex/design.json`,
+the token documents it names, and the screenshot and review records it names.
+Everything below was run against a fixture written to break it, not reasoned
+about.
+
+**Code execution from a token.** None. A token's `$value`, `$description`,
+`$extensions` and font-family name are data. A value of
+`"$(rm -rf /tmp/x); `id`; ${HOME}"` is parsed, resolved, printed and exported
+as that text: APEX never expands a token as a template, never resolves one as a
+path, and never passes one to a shell. `ApexDesign` cannot spawn a process —
+it depends on neither `ApexVerification` nor `ApexBenchmark`, and
+`arch.forbidden-import` gates it.
+
+**Resource exhaustion.** Four byte limits and three graph limits, each checked
+before the input is trusted: 4 MiB a token document, 4 MiB an evidence record,
+1 MiB a review, a 32-hop alias chain, 16 levels of composite nesting and
+100 000 tokens. A PNG header may not claim a dimension over 20 000. A document
+over its limit is refused by name and size, not truncated.
+
+**Alias cycles.** A cycle is detected during resolution, reported as
+`circular-reference` with the chain that closed it, and the tokens on it have
+no value. `design-cycle-accepted` is one of the eight design mutation controls:
+accepting a cycle makes the suite go red.
+
+**Path traversal, and the symlink that the textual check misses.**
+`DesignPath.requireInsideProject` refuses an empty path, an absolute path, a
+`~` prefix and any `..` segment, so a document cannot name `../../../etc/passwd`
+— the command exits 2 before reading anything. That is not sufficient on its
+own: a symlink committed inside the repository has a perfectly ordinary
+relative path. `DesignPath.resolveInsideProject` resolves the link and refuses
+a target outside the root, which was a real gap — the Sentinel rules read
+through the bounded `ProjectFileReader` and were confined, while
+`apex design audit`'s own reads were not, so a committed
+`tokens/outside.json → ~/.config/some.json` was read and its contents printed.
+Both paths are now confined, the refusal names the resolved location, and the
+test has a negative control that fails without the guard. The CI shape is the
+one that mattered: an audit run on a fork's branch, its report posted as a
+comment.
+
+**Unsafe generated code.** An export is the one place a token becomes source
+somebody compiles. Five controls, each with a test:
+
+- An identifier collision is refused, naming both tokens, rather than silently
+  renamed — two tokens cannot collapse into one constant.
+- A quote, a backslash or a control character in a value is escaped; a `$` is
+  escaped for Kotlin, which interpolates inside a literal.
+- A `*/` in a description becomes `* /`, so a comment cannot close early and
+  turn the rest of a description into code.
+- A bidirectional override or an invisible formatting character is escaped in a
+  literal and replaced by `U+XXXX` in a comment. That is the Trojan Source
+  class (CVE-2021-42574): generated source is reviewed by a human reading it,
+  and nothing in it may display in an order it does not have.
+- A write refuses any existing file that does not carry `Generated by APEX`.
+  Nothing in an application is overwritten by accident, and the refusal fails
+  the command.
+
+Compilation is not claimed where it has not happened: only the plain Swift
+target is compiled, by `swiftc`, in this repository's own suite.
+
+**Report injection.** A system's name, a token id and a description are printed
+verbatim in terminal, Markdown and JSON output. JSON is encoded, so a quote or
+a brace cannot break the structure. Markdown is **not** escaped, which is a
+property of every APEX renderer rather than something new here: a design system
+whose name contains `<script>` puts that text in the heading of a Markdown
+report, and a pipeline that renders the Markdown as HTML with raw HTML allowed
+would execute it. Table cells carry only check ids and counts, so no project
+text can corrupt a table. The attacker who can do this is whoever can write
+`.apex/design.json` in your repository, which is the same person who can write
+your build script — the trust boundary APEX already states. Render APEX's
+Markdown with raw HTML disabled, as GitHub does.
+
+**Reading evidence that is not evidence.** A screenshot record is validated for
+internal consistency and nothing more: APEX decodes no image, so a malformed,
+enormous or hostile PNG is never parsed beyond thirty-three header bytes, and
+those are read tolerantly — unrecognised bytes read as no header rather than as
+a corrupt file. An `imagePath` that leaves the project root is a reported
+problem. No image is uploaded anywhere; APEX makes no network request at all.
+
+**A design gate passing because nothing was checked.** The characteristic
+failure, as everywhere else in APEX. Four of the six check outcomes establish
+nothing, the audit prints how many established nothing, a declared record that
+could not be read is `not_executed` rather than a pass, and
+`design-missing-evidence-passes` is the mutation control that proves it.
+
+### Personal data in design evidence
+
+A design system is the least personal input APEX reads, with one exception: a
+screenshot record describes captures of real screens, and a fitness, health or
+messaging product's screens contain other people's data.
+
+**APEX captures nothing and opens no image.** It reads a record about images.
+`maskedRegions` exists so a record can say what was covered, and a mask outside
+the capture's own declared viewport is reported rather than trusted.
+
+**A review names its reviewer**, which is deliberate: an unsigned judgement is
+not evidence. That is a name APEX prints, so a review is a document to treat as
+publishable, and the reviewer field is for a name or a role at the author's
+choice.
+
+**There is no device or account identifier anywhere in the schema.** A capture
+records a device *class* ("iPhone 16 (simulator)"), an OS version and a
+viewport. There is no field for a serial number, an advertising identifier, an
+installation id or an account.
 
 ## What is not a boundary
 

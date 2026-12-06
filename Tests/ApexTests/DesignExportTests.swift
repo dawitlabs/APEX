@@ -163,6 +163,27 @@ struct DesignIdentifierTests {
         #expect(!SourceLiteral.comment("line\nbreak").contains("\n"))
     }
 
+    @Test("A bidirectional override cannot make generated source read differently than it is")
+    func trojanSourceEscaping() {
+        // CVE-2021-42574: an override inside a comment or a literal reorders
+        // what a reviewer sees without changing what compiles.
+        let hostile = "safe\u{202E}elbisivni\u{202C}"
+        let comment = SourceLiteral.comment(hostile)
+        #expect(comment.contains("U+202E"))
+        #expect(!comment.unicodeScalars.contains { $0.value == 0x202E })
+
+        let quoted = SourceLiteral.quoted(hostile, for: .swift)
+        #expect(quoted.contains("\\u{202E}"))
+        #expect(!quoted.unicodeScalars.contains { $0.value == 0x202E })
+    }
+
+    @Test("A control character in a description becomes a note, not a raw byte in the comment")
+    func controlCharacterInComment() {
+        let comment = SourceLiteral.comment("before\u{0008}after\u{007F}")
+        #expect(comment == "beforeU+0008afterU+007F")
+        #expect(!comment.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F })
+    }
+
     @Test("Hostile token text reaches the generated Swift only through the escaper")
     func hostileTokenInSource() throws {
         let tokens = """

@@ -35,6 +35,44 @@ struct DesignCLITests {
         }
     }
 
+    @Test("A symlinked token document pointing outside the project is not read")
+    func symlinkedTokenDocumentRefused() async throws {
+        // The textual guard accepts 'tokens/outside.json'; only resolving the
+        // link catches it. Before this was closed, `apex design audit` read and
+        // printed a JSON file from outside the root while `apex audit`, which
+        // reads through the bounded reader, refused the same document.
+        let directory = try TemporaryDirectory()
+        try writeSwiftPackage(directory)
+        let secret = try directory.write(
+            ##"{ "secret": { "$type": "color", "value": { "$value": "#123456" } } }"##,
+            to: "outside/secret.json"
+        )
+        try directory.makeDirectory("project/tokens")
+        try FileManager.default.createSymbolicLink(
+            at: directory.url.appendingPathComponent("project/tokens/outside.json"),
+            withDestinationURL: secret
+        )
+        _ = try directory.write(
+            """
+            {
+              "schemaVersion": 1,
+              "id": "escape",
+              "name": "Escape",
+              "version": "1.0.0",
+              "tokenFiles": ["tokens/outside.json"],
+              "platforms": ["apple"]
+            }
+            """,
+            to: "project/.apex/design.json"
+        )
+        let project = directory.url.appendingPathComponent("project").path
+        let result = try await CLI.run(["design", "audit", project])
+        let text = result.standardOutput.text + result.standardError.text
+        #expect(text.contains("outside the project root"))
+        #expect(!text.contains("#123456"))
+        #expect(!text.contains("secret.value"))
+    }
+
     @Test("tokens validate passes the clean documents and fails the broken ones")
     func tokensValidate() async throws {
         let passing = try await CLI.run(["design", "tokens", "validate", clean])

@@ -593,8 +593,10 @@ public struct DesignSystemDocument: Codable, Sendable, Equatable {
 
     /// Reads `.apex/design.json`, or nil when the project declares none.
     public static func load(projectRoot: URL, relativePath: String = DesignSystemDocument.defaultRelativePath) throws -> DesignSystemDocument? {
-        let url = projectRoot.appendingPathComponent(relativePath)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        guard FileManager.default.fileExists(atPath: projectRoot.appendingPathComponent(relativePath).path) else {
+            return nil
+        }
+        let url = try DesignPath.resolveInsideProject(relativePath, projectRoot: projectRoot)
         let data = try Data(contentsOf: url)
         let document = try JSONDecoder().decode(DesignSystemDocument.self, from: data)
         return try document.validated()
@@ -622,6 +624,36 @@ public enum DesignPath {
                 reason: "the path '\(path)' must not contain '..'"
             )
         }
+    }
+
+    /// The URL a declared path names, if it is still inside the project once
+    /// symlinks are resolved.
+    ///
+    /// `requireInsideProject` rejects the paths a document can write; this
+    /// rejects the one it cannot: a symlink committed in the repository whose
+    /// target is outside the root. Without it a document could name
+    /// `tokens/link.json`, pass every textual check, and have APEX read and
+    /// print a JSON file from elsewhere on the machine — which in CI means
+    /// whatever that machine holds, in a report somebody publishes.
+    public static func resolveInsideProject(_ path: String, projectRoot: URL) throws -> URL {
+        try requireInsideProject(path)
+        let root = projectRoot.resolvingSymlinksInPath().standardizedFileURL
+        let candidate = projectRoot.appendingPathComponent(path)
+        // A path that does not exist yet resolves to itself, so an export
+        // directory is judged by the deepest ancestor that does exist.
+        let resolved: URL
+        if FileManager.default.fileExists(atPath: candidate.path) {
+            resolved = candidate.resolvingSymlinksInPath().standardizedFileURL
+        } else {
+            let parent = candidate.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+            resolved = parent.appendingPathComponent(candidate.lastPathComponent).standardizedFileURL
+        }
+        guard resolved.path == root.path || resolved.path.hasPrefix(root.path + "/") else {
+            throw ApexError.configurationInvalid(
+                reason: "the path '\(path)' resolves to \(resolved.path), outside the project root"
+            )
+        }
+        return resolved
     }
 }
 

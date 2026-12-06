@@ -215,7 +215,7 @@ public enum SourceLiteral {
             default:
                 if let scalar = character.unicodeScalars.first,
                    character.unicodeScalars.count == 1,
-                   scalar.value < 0x20 {
+                   scalar.value < 0x20 || scalar.value == 0x7F || isInvisible(scalar) {
                     output += String(format: "\\u{%02X}", scalar.value)
                 } else {
                     output.append(character)
@@ -225,13 +225,35 @@ public enum SourceLiteral {
         return "\"\(output)\""
     }
 
-    /// A comment line, with anything that could end the comment or start a new
-    /// directive removed.
+    /// A comment line, with anything that could end the comment, start a new
+    /// directive, or make the line read differently than it is, removed.
+    ///
+    /// The last of those is the reason for more than `*/`: a bidirectional
+    /// override or an invisible formatting character inside a comment makes
+    /// generated source display in an order it does not have, which is the
+    /// Trojan Source class of defect (CVE-2021-42574). A reviewer reading a
+    /// generated file is the only check on it, so nothing here may mislead
+    /// one.
     public static func comment(_ text: String) -> String {
-        text
-            .replacingOccurrences(of: "*/", with: "* /")
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\r", with: " ")
+        var output = ""
+        for scalar in text.unicodeScalars {
+            if scalar.value < 0x20 || scalar.value == 0x7F || isInvisible(scalar) {
+                output += String(format: "U+%04X", scalar.value)
+            } else {
+                output.unicodeScalars.append(scalar)
+            }
+        }
+        return output.replacingOccurrences(of: "*/", with: "* /")
+    }
+
+    /// Characters that change how following text is displayed without being
+    /// visible themselves: the bidirectional overrides and isolates, the
+    /// zero-width marks, and the byte-order mark.
+    static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x200B...0x200F, 0x202A...0x202E, 0x2066...0x2069, 0xFEFF: return true
+        default: return false
+        }
     }
 }
 
@@ -269,7 +291,11 @@ public struct TokenExporter: Sendable {
                 }
             }
             guard foreignUnits.isEmpty else {
-                let units = foreignUnits.map { $0.value.unit.rawValue }.sorted().joined(separator: ", ")
+                // Deduplicated: a shadow with eight dimensions in points used
+                // to read "is in pt, pt, pt, pt, pt, pt, pt, pt".
+                var distinct: Set<String> = []
+                for dimension in foreignUnits { distinct.insert(dimension.value.unit.rawValue) }
+                let units = distinct.sorted().joined(separator: ", ")
                 exclusions.append(ExportExclusion(
                     tokenID: token.id,
                     reason: "is in \(units), which \(target.platform.label) does not have. APEX does not convert between point, dp, sp and px."
@@ -744,10 +770,11 @@ public enum ExportWriter {
         outputDirectory: String,
         preview: Bool
     ) throws -> ExportWriteResult {
+        // A malformed path is the caller's mistake and throws; a path that is
+        // well formed and still resolves outside the root is the project's, and
+        // is refused like any other write it declines.
         try DesignPath.requireInsideProject(outputDirectory)
-        let directory = projectRoot.appendingPathComponent(outputDirectory).standardizedFileURL
-        guard directory.path == projectRoot.standardizedFileURL.path
-            || directory.path.hasPrefix(projectRoot.standardizedFileURL.path + "/") else {
+        guard let directory = try? DesignPath.resolveInsideProject(outputDirectory, projectRoot: projectRoot) else {
             return ExportWriteResult(written: [], refused: [.outsideProject(path: outputDirectory)], previewOnly: preview)
         }
 
