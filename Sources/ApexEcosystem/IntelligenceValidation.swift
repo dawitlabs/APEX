@@ -22,6 +22,13 @@ public enum ModelProblemCode: String, Codable, Sendable, CaseIterable {
     case artifactSizeMismatch = "artifact_size_mismatch"
     /// The declared digest is not a 64-character hexadecimal SHA-256.
     case digestMalformed = "digest_malformed"
+    /// APEX recomputed the artifact's SHA-256 and it is not the declared one.
+    /// These are not the bytes the document describes.
+    case digestMismatch = "digest_mismatch"
+    /// A digest is declared and APEX could not recompute it: no hashing
+    /// backend, or no authorization to run one. The declaration establishes
+    /// nothing about the bytes, which is not the same as being wrong.
+    case digestNotComputed = "digest_not_computed"
     /// The artifact's extension belongs to a different format than the one
     /// declared.
     case formatExtensionMismatch = "format_extension_mismatch"
@@ -43,12 +50,12 @@ public enum ModelProblemCode: String, Codable, Sendable, CaseIterable {
     /// file is the one that is certainly wrong rather than merely incomplete.
     public var severity: FindingSeverity {
         switch self {
-        case .artifactSizeMismatch, .digestMalformed, .formatExtensionMismatch:
+        case .artifactSizeMismatch, .digestMalformed, .digestMismatch, .formatExtensionMismatch:
             return .high
         case .versionMissing, .runtimeIdentityMissing, .unknownMetric,
              .measurementRecordAbsent, .fallbackUndeclared:
             return .medium
-        case .artifactAbsent, .processingBoundaryUndeclared:
+        case .artifactAbsent, .processingBoundaryUndeclared, .digestNotComputed:
             return .low
         case .artifactIsDirectory, .inputSchemaMissing, .outputSchemaMissing, .noWorkloadDeclared:
             return .informational
@@ -60,7 +67,8 @@ public enum ModelProblemCode: String, Codable, Sendable, CaseIterable {
     public var isIncompleteness: Bool {
         switch self {
         case .artifactAbsent, .artifactIsDirectory, .inputSchemaMissing,
-             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared:
+             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared,
+             .digestNotComputed:
             return true
         default:
             return false
@@ -103,6 +111,9 @@ public struct ModelValidation: Codable, Sendable, Equatable {
     /// artifact is absent or is a directory.
     public var observedByteCount: Int?
     public var declaredByteCount: Int?
+    /// What APEX established about the artifact's bytes. `nil` in a record
+    /// written before Round 07, where no digest was ever recomputed.
+    public var digest: ArtifactDigest?
     public var problems: [ModelProblem]
     public var declaredMetrics: [String]
     public var limitations: [String]
@@ -114,6 +125,7 @@ public struct ModelValidation: Codable, Sendable, Equatable {
         artifactPath: String,
         observedByteCount: Int? = nil,
         declaredByteCount: Int? = nil,
+        digest: ArtifactDigest? = nil,
         problems: [ModelProblem] = [],
         declaredMetrics: [String] = [],
         limitations: [String] = []
@@ -124,6 +136,7 @@ public struct ModelValidation: Codable, Sendable, Equatable {
         self.artifactPath = artifactPath
         self.observedByteCount = observedByteCount
         self.declaredByteCount = declaredByteCount
+        self.digest = digest
         self.problems = problems
         self.declaredMetrics = declaredMetrics
         self.limitations = limitations
@@ -174,16 +187,24 @@ public struct IntelligenceValidation: Codable, Sendable, Equatable {
 /// artifact that can be verified without a parser: its size.
 ///
 /// It loads no model, runs no inference, decodes nothing and reads no weights.
-/// The digest is not recomputed either, for the same reason `apex design
-/// compare` does not recompute a screenshot's: APEX ships no hash
-/// implementation and would be inventing cryptography to add one
+///
+/// Since Round 07 the artifact's SHA-256 **is** recomputed, by the caller: this
+/// module cannot spawn a process, so a `ProcessRunning`-backed
+/// `ArtifactHasher` runs in the CLI and hands the results in as
+/// ``ArtifactDigest`` values keyed by artifact path. A declared digest with no
+/// computed counterpart is reported as `digest_not_computed`, which is an
+/// incompleteness, and a computed digest that differs is `digest_mismatch`,
+/// which is a defect. Neither establishes publisher authenticity
 /// ([ADR 0020](../../Documentation/decisions/0020-intelligence-evidence-boundary.md)).
 public enum IntelligenceValidator {
     public static let contentsUnverifiedLimitation =
         "APEX parses no model artifact in any format. The declared inputs, outputs, shapes, data types and quantization are the owner's claims, and nothing here checks them against the bytes."
 
     public static let digestLimitation =
-        "A declared SHA-256 is validated for shape only. APEX does not recompute it, so a digest that is well formed and wrong is indistinguishable here from one that is right."
+        "A declared SHA-256 is validated for shape, and recomputed from the artifact's bytes where a hashing backend is available. A match establishes content identity against the declared digest; it does not establish that any particular publisher produced those bytes."
+
+    public static let digestUncomputedLimitation =
+        "No artifact digest was recomputed in this run, so every declared SHA-256 here was checked for shape only."
 
     public static let executionLimitation =
         "No model was loaded and no inference was run, on any device. Every performance figure for a model reaches APEX through 'apex benchmark import' and is labelled external_tool / mobile_application."
@@ -191,30 +212,41 @@ public enum IntelligenceValidator {
     public static let qualityLimitation =
         "APEX reports no accuracy, precision, recall or F1 figure, and quantization is never described as having preserved accuracy. Model quality needs a labelled dataset and a task-specific evaluation method, and APEX has neither."
 
+    /// `digests` is keyed by the artifact path as the document declares it.
+    /// An empty map means no hashing ran, which is reported rather than
+    /// treated as nothing to check.
     public static func validate(
         suite: IntelligenceSuite,
         projectName: String,
         suitePath: String = IntelligenceSuite.defaultRelativePath,
-        files: ProjectFileReader
+        files: ProjectFileReader,
+        digests: [String: ArtifactDigest] = [:]
     ) -> IntelligenceValidation {
         let models = suite.models
             .sorted { $0.id < $1.id }
-            .map { validate(model: $0, files: files) }
+            .map { validate(model: $0, files: files, digest: digests[$0.artifact.path]) }
+
+        var limitations = [
+            contentsUnverifiedLimitation,
+            digestLimitation,
+            executionLimitation,
+            qualityLimitation,
+        ]
+        if digests.isEmpty { limitations.append(digestUncomputedLimitation) }
 
         return IntelligenceValidation(
             projectName: projectName,
             suitePath: suitePath,
             models: models,
-            limitations: [
-                contentsUnverifiedLimitation,
-                digestLimitation,
-                executionLimitation,
-                qualityLimitation,
-            ]
+            limitations: limitations
         )
     }
 
-    static func validate(model: DeclaredModel, files: ProjectFileReader) -> ModelValidation {
+    static func validate(
+        model: DeclaredModel,
+        files: ProjectFileReader,
+        digest: ArtifactDigest? = nil
+    ) -> ModelValidation {
         var problems: [ModelProblem] = []
         var observedByteCount: Int?
 
@@ -250,13 +282,32 @@ public enum IntelligenceValidator {
             ))
         }
 
-        if let digest = model.artifact.declaredSHA256, !isHexadecimalDigest(digest) {
+        if let declared = model.artifact.declaredSHA256, !isHexadecimalDigest(declared) {
             problems.append(ModelProblem(
                 modelID: model.id,
                 code: .digestMalformed,
                 message: "declaredSHA256 is not a 64-character hexadecimal digest, so it identifies nothing",
                 path: model.artifact.path
             ))
+        } else if let declared = model.artifact.declaredSHA256 {
+            switch digest?.state {
+            case .mismatched:
+                problems.append(ModelProblem(
+                    modelID: model.id,
+                    code: .digestMismatch,
+                    message: "declaredSHA256 is \(declared) but the artifact's bytes hash to \(digest?.computed ?? "a different digest"), so this is not the file the document describes",
+                    path: model.artifact.path
+                ))
+            case .matched:
+                break
+            default:
+                problems.append(ModelProblem(
+                    modelID: model.id,
+                    code: .digestNotComputed,
+                    message: "declaredSHA256 was checked for shape only: \(digest?.detail ?? "no digest was recomputed in this run"), so the declaration establishes nothing about the bytes",
+                    path: model.artifact.path
+                ))
+            }
         }
 
         if let url = files.resolve(model.artifact.path) {
@@ -370,6 +421,7 @@ public enum IntelligenceValidator {
             artifactPath: model.artifact.path,
             observedByteCount: observedByteCount,
             declaredByteCount: model.artifact.declaredByteCount,
+            digest: digest,
             problems: ModelProblem.ordered(problems),
             declaredMetrics: model.declaredMetrics,
             limitations: [contentsUnverifiedLimitation, digestLimitation]

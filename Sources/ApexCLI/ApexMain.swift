@@ -1,3 +1,4 @@
+import ApexCertification
 import ApexCore
 import ApexDesign
 import ApexEcosystem
@@ -26,6 +27,7 @@ struct ApexMain {
         "design": ["preview", "pixel"],
         "ecosystem": [],
         "intelligence": ["metrics"],
+        "certify": ["save"],
     ]
 
     private static let commandValues: [String: Set<String>] = [
@@ -50,6 +52,11 @@ struct ApexMain {
         ],
         "ecosystem": ["format", "output", "component", "platform", "capability"],
         "intelligence": ["format", "output"],
+        "certify": [
+            "format", "output", "stage", "candidate", "policy", "file",
+            "expect-composition", "approved-framework", "audit-report",
+            "design-report", "accessibility-report", "capability-report",
+        ],
     ]
 
     /// Commands whose first positional is a subcommand rather than a path, so
@@ -62,6 +69,7 @@ struct ApexMain {
         "design": ["inspect", "tokens", "audit", "contrast", "export", "compare", "report"],
         "ecosystem": ["list", "inspect", "validate"],
         "intelligence": ["inspect", "validate"],
+        "certify": ["plan", "inspect", "import", "gate", "report"],
     ]
 
     /// A subcommand that takes a subcommand of its own. One entry, because one
@@ -96,7 +104,7 @@ struct ApexMain {
         let bareTerminal = Terminal(colorEnabled: Terminal.shouldUseColor(noColorFlag: false, jsonOutput: false))
 
         if let commandName, commandBooleans[commandName] == nil {
-            bareTerminal.failure(ApexError.unknownCommand(commandName).description)
+            bareTerminal.failure("\(ApexError.unknownCommand(commandName).description)")
             bareTerminal.writeError("Run 'apex --help' for the available commands.")
             return .usageError
         }
@@ -110,14 +118,14 @@ struct ApexMain {
                 aliases: aliases
             )
         } catch let error as ApexError {
-            bareTerminal.failure(error.description)
+            bareTerminal.failure("\(error.description)")
             if let commandName, let help = Help.text(for: commandName) {
                 bareTerminal.writeError("")
-                bareTerminal.writeError(help)
+                bareTerminal.writeErrorDocument(help)
             }
             return error.exitCode
         } catch {
-            bareTerminal.failure(String(describing: error))
+            bareTerminal.failure("\(String(describing: error))")
             return .infrastructureError
         }
 
@@ -132,7 +140,7 @@ struct ApexMain {
             return .success
         }
         if input.boolean("help") || input.command == nil {
-            terminal.writeData(Help.text(for: input.command) ?? Help.root)
+            terminal.writeDocument(Help.text(for: input.command) ?? Help.root)
             return input.command == nil && !input.boolean("help") ? .usageError : .success
         }
 
@@ -144,7 +152,7 @@ struct ApexMain {
             guard let first = positionals.first else {
                 terminal.failure("apex \(command) needs a subcommand: \(allowed.sorted().joined(separator: ", "))")
                 terminal.writeError("")
-                terminal.writeError(Help.text(for: command) ?? Help.root)
+                terminal.writeErrorDocument(Help.text(for: command) ?? Help.root)
                 return .usageError
             }
             guard allowed.contains(first) else {
@@ -158,7 +166,7 @@ struct ApexMain {
                 guard let action = positionals.first else {
                     terminal.failure("apex \(command) \(first) needs an action: \(nested.sorted().joined(separator: ", "))")
                     terminal.writeError("")
-                    terminal.writeError(Help.text(for: command) ?? Help.root)
+                    terminal.writeErrorDocument(Help.text(for: command) ?? Help.root)
                     return .usageError
                 }
                 guard nested.contains(action) else {
@@ -220,7 +228,7 @@ struct ApexMain {
                 guard let baseline = input.value("baseline") else {
                     terminal.failure("apex diff requires --baseline <path to a run record>")
                     terminal.writeError("")
-                    terminal.writeError(Help.diff)
+                    terminal.writeErrorDocument(Help.diff)
                     return .usageError
                 }
                 return try commands.diff(path: path, options: .init(
@@ -402,22 +410,52 @@ struct ApexMain {
                 )
                 switch subcommand {
                 case "validate":
-                    return try commands.intelligenceValidate(path: path, options: options)
+                    return try await commands.intelligenceValidate(path: path, options: options)
                 default:
-                    return try commands.intelligenceInspect(path: path, options: options)
+                    return try await commands.intelligenceInspect(path: path, options: options)
+                }
+            case "certify":
+                let options = Commands.CertifyOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    stage: try input.value("stage").map { try ReleaseStage.parse($0) },
+                    candidatePath: input.value("candidate"),
+                    policyPath: input.value("policy"),
+                    filePath: input.value("file"),
+                    expectComposition: try input.value("expect-composition")
+                        .map { try RuntimeComposition.parse($0) } ?? .unspecified,
+                    approvedFrameworks: list(input.value("approved-framework")) ?? [],
+                    save: input.boolean("save"),
+                    auditPath: input.value("audit-report"),
+                    designPath: input.value("design-report"),
+                    accessibilityPath: input.value("accessibility-report"),
+                    capabilityPath: input.value("capability-report")
+                )
+                switch subcommand {
+                case "inspect":
+                    return try await commands.certifyInspect(artifactPath: path, options: options)
+                case "import":
+                    return try await commands.certifyImport(path: path, options: options)
+                case "gate":
+                    return try await commands.certifyGate(path: path, options: options)
+                case "report":
+                    return try await commands.certifyReport(path: path, options: options)
+                default:
+                    return try commands.certifyPlan(path: path, options: options)
                 }
             default:
-                terminal.failure(ApexError.unknownCommand(input.command ?? "").description)
+                terminal.failure("\(ApexError.unknownCommand(input.command ?? "").description)")
                 return .usageError
             }
         } catch let error as ApexError {
-            terminal.failure(error.description)
+            terminal.failure("\(error.description)")
             return error.exitCode
         } catch is CancellationError {
             terminal.failure("cancelled")
             return .infrastructureError
         } catch {
-            terminal.failure(String(describing: error))
+            terminal.failure("\(String(describing: error))")
             return .infrastructureError
         }
     }

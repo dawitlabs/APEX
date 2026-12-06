@@ -82,6 +82,11 @@
         },
         {
           "from": "core",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexCore",
+          "to": "certification"
+        },
+        {
+          "from": "core",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexCore",
           "to": "reporting"
         },
@@ -137,6 +142,11 @@
         },
         {
           "from": "discovery",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexDiscovery",
+          "to": "certification"
+        },
+        {
+          "from": "discovery",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexDiscovery",
           "to": "reporting"
         },
@@ -184,6 +194,11 @@
           "from": "verification",
           "reason": "Package.swift does not list ApexEcosystem as a dependency of ApexVerification",
           "to": "ecosystem"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexVerification",
+          "to": "certification"
         },
         {
           "from": "verification",
@@ -237,6 +252,11 @@
         },
         {
           "from": "sentinel",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexSentinel",
+          "to": "certification"
+        },
+        {
+          "from": "sentinel",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexSentinel",
           "to": "reporting"
         },
@@ -272,6 +292,11 @@
         },
         {
           "from": "swift",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexSwift",
+          "to": "certification"
+        },
+        {
+          "from": "swift",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexSwift",
           "to": "reporting"
         },
@@ -304,6 +329,11 @@
           "from": "kotlin",
           "reason": "Package.swift does not list ApexDesign as a dependency of ApexKotlin",
           "to": "design"
+        },
+        {
+          "from": "kotlin",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexKotlin",
+          "to": "certification"
         },
         {
           "from": "kotlin",
@@ -357,6 +387,11 @@
         },
         {
           "from": "performance",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexPerformance",
+          "to": "certification"
+        },
+        {
+          "from": "performance",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexPerformance",
           "to": "reporting"
         },
@@ -402,6 +437,11 @@
         },
         {
           "from": "benchmark",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexBenchmark",
+          "to": "certification"
+        },
+        {
+          "from": "benchmark",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexBenchmark",
           "to": "reporting"
         },
@@ -439,6 +479,11 @@
           "from": "experience",
           "reason": "Package.swift does not list ApexEcosystem as a dependency of ApexExperience",
           "to": "ecosystem"
+        },
+        {
+          "from": "experience",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexExperience",
+          "to": "certification"
         },
         {
           "from": "experience",
@@ -482,6 +527,11 @@
         },
         {
           "from": "design",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexDesign",
+          "to": "certification"
+        },
+        {
+          "from": "design",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexDesign",
           "to": "reporting"
         },
@@ -522,12 +572,62 @@
         },
         {
           "from": "ecosystem",
+          "reason": "Package.swift does not list ApexCertification as a dependency of ApexEcosystem",
+          "to": "certification"
+        },
+        {
+          "from": "ecosystem",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexEcosystem",
           "to": "reporting"
         },
         {
           "from": "ecosystem",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexEcosystem",
+          "to": "cli"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexCertification",
+          "to": "verification"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexCertification",
+          "to": "swift"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexCertification",
+          "to": "kotlin"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexPerformance as a dependency of ApexCertification",
+          "to": "performance"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexCertification",
+          "to": "benchmark"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexExperience as a dependency of ApexCertification",
+          "to": "experience"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexDesign as a dependency of ApexCertification",
+          "to": "design"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexReporting as a dependency of ApexCertification",
+          "to": "reporting"
+        },
+        {
+          "from": "certification",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexCertification",
           "to": "cli"
         },
         {
@@ -654,6 +754,15 @@
           "name": "ecosystem",
           "paths": [
             "Sources/ApexEcosystem"
+          ]
+        },
+        {
+          "modules": [
+            "ApexCertification"
+          ],
+          "name": "certification",
+          "paths": [
+            "Sources/ApexCertification"
           ]
         },
         {

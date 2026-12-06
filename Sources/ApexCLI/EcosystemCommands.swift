@@ -108,7 +108,7 @@ extension Commands {
 
     /// Prints the declared models and everything APEX could and could not check
     /// about them. Exits 0: inspection does not judge.
-    func intelligenceInspect(path: String, options: EcosystemOptions) throws -> ApexExitCode {
+    func intelligenceInspect(path: String, options: EcosystemOptions) async throws -> ApexExitCode {
         if options.showMetrics {
             if json {
                 terminal.writeData(try ApexJSON.string(IntelligenceMetricCatalogue.all))
@@ -131,7 +131,7 @@ extension Commands {
             return .success
         }
 
-        let validation = try loadIntelligence(path: path, options: options)
+        let validation = try await loadIntelligence(path: path, options: options)
         try emitEcosystem(
             try renderer(options).render(validation, as: options.format),
             to: options.output,
@@ -145,8 +145,8 @@ extension Commands {
         return .success
     }
 
-    func intelligenceValidate(path: String, options: EcosystemOptions) throws -> ApexExitCode {
-        let validation = try loadIntelligence(path: path, options: options)
+    func intelligenceValidate(path: String, options: EcosystemOptions) async throws -> ApexExitCode {
+        let validation = try await loadIntelligence(path: path, options: options)
         try emitEcosystem(
             try renderer(options).render(validation, as: options.format),
             to: options.output,
@@ -207,7 +207,7 @@ extension Commands {
         return LoadedEcosystem(report: report, policy: policy)
     }
 
-    private func loadIntelligence(path: String, options: EcosystemOptions) throws -> IntelligenceValidation {
+    private func loadIntelligence(path: String, options: EcosystemOptions) async throws -> IntelligenceValidation {
         let location = try ProjectLocation(path: path)
         let configuration = try location.loadConfiguration()
         guard let suite = try IntelligenceSuite.load(projectRoot: location.root) else {
@@ -215,11 +215,43 @@ extension Commands {
                 "no \(IntelligenceSuite.defaultRelativePath) in this project. Declare the models the product runs on a device there; the format is documented in Documentation/intelligence/model-evidence.md"
             )
         }
+        let files = ProjectFileReader(root: location.root)
         return IntelligenceValidator.validate(
             suite: suite,
             projectName: configuration?.project.name ?? location.displayName,
-            files: ProjectFileReader(root: location.root)
+            files: files,
+            digests: await Self.digests(for: suite, files: files, root: location.root)
         )
+    }
+
+    /// Recomputes each declared artifact's SHA-256. `ApexEcosystem` cannot
+    /// spawn a process, so the hashing happens here and the results are handed
+    /// to the validator as values.
+    ///
+    /// The invocation is a fixed system tool with a fixed argument vector over
+    /// a path the bounded reader already confined to the project root: no
+    /// project file chooses what runs. A model with no declared digest is
+    /// hashed anyway, so the record identifies the bytes that were inspected.
+    static func digests(
+        for suite: IntelligenceSuite,
+        files: ProjectFileReader,
+        root: URL
+    ) async -> [String: ArtifactDigest] {
+        let hasher = ArtifactHasher(runner: SystemProcessRunner(), workingDirectory: root.path)
+        var result: [String: ArtifactDigest] = [:]
+        for model in suite.models {
+            let declaredPath = model.artifact.path
+            guard result[declaredPath] == nil else { continue }
+            guard let url = files.resolve(declaredPath) else {
+                result[declaredPath] = .unavailable(
+                    "the artifact path resolves outside the project root and was not read",
+                    declared: model.artifact.declaredSHA256
+                )
+                continue
+            }
+            result[declaredPath] = await hasher.digest(of: url, declared: model.artifact.declaredSHA256)
+        }
+        return result
     }
 
     private func resolveComponent(
@@ -237,7 +269,7 @@ extension Commands {
 
     private func emitEcosystem(_ rendered: String, to output: String?, label: String) throws {
         guard let output else {
-            terminal.writeData(rendered)
+            terminal.writeDocument(rendered)
             return
         }
         let url = URL(fileURLWithPath: output)

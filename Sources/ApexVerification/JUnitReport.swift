@@ -96,7 +96,7 @@ public struct JUnitSuiteResult: Sendable, Equatable {
 }
 
 /// Why a results file contributed nothing.
-public struct JUnitRejection: Sendable, Equatable {
+public struct JUnitRejection: Error, Sendable, Equatable {
     public var path: String
     public var reason: String
 
@@ -318,6 +318,43 @@ public enum JUnitResults {
         collection.suites.sort { $0.name < $1.name }
         collection.duplicateSuites = Array(Set(collection.duplicateSuites)).sorted()
         return collection
+    }
+
+    /// Reads one JUnit document the caller named explicitly.
+    ///
+    /// Distinct from ``collect(directories:runStartedAt:redactor:limits:maximumFiles:)``
+    /// in the one way that matters: there is no freshness filter. `collect`
+    /// searches directories and refuses a file written before the run started,
+    /// because a file it stumbled on cannot be tied to the run. A file the
+    /// caller named is a deliberate import, so it is read whatever its age and
+    /// its age is judged by the release policy's own staleness bound instead.
+    public static func read(
+        file url: URL,
+        redactor: Redactor,
+        limits: XMLReaderLimits = XMLReaderLimits()
+    ) -> Result<[JUnitSuiteResult], JUnitRejection> {
+        let portable = redactor.portablePath(url.path)
+        let root: XMLNode
+        do {
+            root = try XMLReader.parse(contentsOf: url, limits: limits)
+        } catch let error as XMLReaderError {
+            return .failure(JUnitRejection(path: portable, reason: error.description))
+        } catch {
+            return .failure(JUnitRejection(path: portable, reason: "unreadable: \(error.localizedDescription)"))
+        }
+        switch root.name {
+        case "testsuite":
+            return .success([suite(from: root, sourcePath: portable, fromAggregate: false, redactor: redactor)])
+        case "testsuites":
+            return .success(root.children(named: "testsuite").map {
+                suite(from: $0, sourcePath: portable, fromAggregate: true, redactor: redactor)
+            })
+        default:
+            return .failure(JUnitRejection(
+                path: portable,
+                reason: "root element is '\(root.name)'; APEX reads only JUnit <testsuite> and <testsuites> documents"
+            ))
+        }
     }
 
     static func suite(from node: XMLNode, sourcePath: String, fromAggregate: Bool, redactor: Redactor) -> JUnitSuiteResult {

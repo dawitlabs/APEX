@@ -11,7 +11,8 @@ let package = Package(
             targets: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
-                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexReporting",
+                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexCertification",
+                "ApexReporting",
             ]
         ),
     ],
@@ -88,6 +89,20 @@ let package = Package(
             name: "ApexEcosystem",
             dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance"]
         ),
+        // Release readiness: the release-candidate evidence document, the
+        // bounded archive and artifact readers, the Mach-O header reader, the
+        // runtime-composition detector, the signature vocabulary, the release
+        // policy and the certification gate. Like ApexSentinel it depends on
+        // neither ApexVerification nor ApexBenchmark, so an artifact can be
+        // inspected and a release gated by code that cannot spawn a process or
+        // reach a network; the digests it judges are computed by the CLI and
+        // handed in as values, and the plan it prints is a document rather than
+        // an attempt
+        // ([ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)).
+        .target(
+            name: "ApexCertification",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexEcosystem"]
+        ),
         // Renders and compares evidence. Deliberately cannot execute anything:
         // it does not link either engine, either adapter or the benchmark
         // executor.
@@ -95,7 +110,7 @@ let package = Package(
             name: "ApexReporting",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance", "ApexExperience",
-                "ApexDesign", "ApexEcosystem",
+                "ApexDesign", "ApexEcosystem", "ApexCertification",
             ]
         ),
         .executableTarget(
@@ -103,7 +118,8 @@ let package = Package(
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
-                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexReporting",
+                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexCertification",
+                "ApexReporting",
             ]
         ),
         .testTarget(
@@ -111,7 +127,8 @@ let package = Package(
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
-                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexReporting",
+                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexCertification",
+                "ApexReporting",
             ]
         ),
     ],

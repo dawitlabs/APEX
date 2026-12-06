@@ -18,6 +18,7 @@ enum Help {
         ("design", "Validate a design system's tokens, contracts and declared accessibility"),
         ("ecosystem", "Inventory declared native platform capabilities and judge them against policy"),
         ("intelligence", "Validate declared on-device model metadata and its imported measurements"),
+        ("certify", "Inspect a built artifact and gate a release against a stage policy"),
     ]
 
     /// The rule list is generated from the rules this build ships, for the same
@@ -88,6 +89,9 @@ enum Help {
       apex ecosystem inspect ./MyApp
       apex ecosystem validate ./MyApp
       apex intelligence validate ./MyApp
+      apex certify plan ./MyApp
+      apex certify inspect ./build/MyApp.ipa
+      apex certify gate ./MyApp --stage production
 
     'path' defaults to the current directory. Run 'apex <command> --help' for
     the options a command accepts.
@@ -714,6 +718,75 @@ enum Help {
       apex intelligence validate ./MyApp --format markdown --output models.md
     """
 
+    static let certify = """
+    apex certify — what a built artifact is, and whether a release may ship
+
+    USAGE
+      apex certify plan [path] [options]
+      apex certify inspect <artifact> [options]
+      apex certify import [path] --file <evidence> [options]
+      apex certify gate [path] --stage <stage> [options]
+      apex certify report [path] [options]
+
+    SUBCOMMANDS
+      plan      List what genuine native verification needs, and what this host
+                can do. APEX installs nothing and dispatches nothing: each
+                blocked step names the owner action, the exact commands and
+                whether it costs money. Always exits 0
+      inspect   Read one artifact — .ipa, .xcarchive, .app, .apk or .aab. The
+                archive's structure is validated before its contents are read,
+                and an archive that is unsafe to extract is reported and not
+                read further. Nothing is extracted and nothing is executed
+      import    Bring outside evidence into .apex/release-candidate.json: a
+                release candidate document, or a JUnit XML report whose counts
+                become one imported test record. Every artifact the candidate
+                names is re-hashed here, so an imported digest never passes
+                itself off as a computed one
+      gate      Judge the candidate against the policy for one release stage.
+                Exits 1 on any mandatory requirement that did not pass
+      report    Render the candidate, and the gate it would produce where a
+                stage is given. Judges nothing and always exits 0
+
+    OPTIONS
+      --stage <stage>              development | internal_testing |
+                                   release_candidate | production. Never
+                                   defaulted: a development pass is not a
+                                   production pass
+      --candidate <path>           Release candidate document
+                                   (default .apex/release-candidate.json)
+      --policy <path>              Release policy (default .apex/release.json)
+      --file <path>                The evidence 'import' reads
+      --save                       Write the imported candidate back to the
+                                   project
+      --expect-composition <kind>  native_only | react_native | flutter |
+                                   hybrid. Compared with what the artifact's
+                                   entries show
+      --approved-framework <list>  Embedded frameworks the policy allows
+      --audit-report <path>        apex audit --json output, for the security
+                                   and architecture requirements
+      --design-report <path>       apex design audit --json output
+      --accessibility-report <path> apex experience accessibility --json output
+      --capability-report <path>   apex ecosystem validate --json output
+      --format <fmt>               terminal | markdown | json
+      --output <path>              Write the report to a file
+
+    WHAT A PASS MEANS, AND WHAT IT DOES NOT
+    APEX certification is APEX's own verdict against a policy the project
+    wrote. It is not Apple or Google approval, it is not a store review, and
+    nothing here submits, uploads or signs anything. A requirement this host
+    cannot verify reports unsupported, which fails the gate rather than
+    passing it; a waiver records who accepted a failure and until when, and
+    never turns it into a pass.
+
+    EXAMPLES
+      apex certify plan ./MyApp
+      apex certify inspect ./build/MyApp.ipa --json
+      apex certify inspect ./build/app-release.apk --expect-composition react_native
+      apex certify import ./MyApp --file results/junit.xml --save
+      apex certify gate ./MyApp --stage internal_testing --audit-report audit.json
+      apex certify report ./MyApp --stage production --format markdown --output release.md
+    """
+
     static func text(for command: String?) -> String? {
         switch command {
         case nil: return root
@@ -731,6 +804,7 @@ enum Help {
         case "design": return design
         case "ecosystem": return ecosystem
         case "intelligence": return intelligence
+        case "certify": return certify
         default: return nil
         }
     }

@@ -13,7 +13,8 @@ struct IntelligenceEvidenceTests {
     private func project(
         document: (inout IntelligenceSuite) -> Void = { _ in },
         artifactBytes: Int? = 64,
-        artifactPath: String = "Models/Tagger.mlmodel"
+        artifactPath: String = "Models/Tagger.mlmodel",
+        digests: [String: ArtifactDigest] = [:]
     ) throws -> (TemporaryDirectory, IntelligenceValidation) {
         let directory = try TemporaryDirectory()
         if let artifactBytes {
@@ -48,7 +49,8 @@ struct IntelligenceEvidenceTests {
         let validation = IntelligenceValidator.validate(
             suite: suite,
             projectName: "T",
-            files: ProjectFileReader(root: directory.url)
+            files: ProjectFileReader(root: directory.url),
+            digests: digests
         )
         return (directory, validation)
     }
@@ -72,21 +74,57 @@ struct IntelligenceEvidenceTests {
         #expect(validation.exitCode == ApexExitCode.verificationFailed)
     }
 
-    @Test("A digest is validated for shape only, and the limitation says so")
+    @Test("A malformed digest is a defect, and one nobody recomputed is an incompleteness rather than a pass")
     func digestShape() throws {
         let (_, malformed) = try project(document: { suite in
             suite.models[0].artifact.declaredSHA256 = "not-a-digest"
         })
         #expect(malformed.models.flatMap { $0.defects.map(\.code) }.contains(.digestMalformed))
 
-        // Well formed and certainly wrong: APEX does not recompute it, so this
-        // is indistinguishable here from a correct digest. The limitation is
-        // the only thing standing between that and a false claim.
+        // Well formed and certainly wrong. With no digest handed in, nothing
+        // recomputed it, so the declaration establishes nothing about the
+        // bytes — and that is reported as an incompleteness, not rounded up to
+        // a clean model.
         let (_, wellFormed) = try project(document: { suite in
             suite.models[0].artifact.declaredSHA256 = String(repeating: "0", count: 64)
         })
         #expect(wellFormed.defectCount == 0)
-        #expect(wellFormed.limitations.contains { $0.contains("does not recompute") })
+        #expect(wellFormed.incompletenessCount > 0)
+        #expect(wellFormed.models.flatMap { $0.problems.map(\.code) }.contains(.digestNotComputed))
+        #expect(wellFormed.limitations.contains(IntelligenceValidator.digestUncomputedLimitation))
+    }
+
+    @Test("A recomputed digest that does not match the declaration is a defect, and a match is clean")
+    func digestRecomputed() throws {
+        let declared = String(repeating: "0", count: 64)
+        let path = "Models/Tagger.mlmodel"
+
+        let (_, mismatched) = try project(
+            document: { suite in suite.models[0].artifact.declaredSHA256 = declared },
+            digests: [path: ArtifactDigest(
+                algorithm: "sha256", state: .mismatched,
+                declared: declared, computed: String(repeating: "a", count: 64),
+                byteCount: 64, backend: "sha256sum",
+                detail: "the artifact's bytes hash to a different value"
+            )]
+        )
+        #expect(mismatched.models.flatMap { $0.defects.map(\.code) }.contains(.digestMismatch))
+        #expect(mismatched.exitCode == ApexExitCode.verificationFailed)
+
+        let (_, matched) = try project(
+            document: { suite in suite.models[0].artifact.declaredSHA256 = declared },
+            digests: [path: ArtifactDigest(
+                algorithm: "sha256", state: .matched,
+                declared: declared, computed: declared, byteCount: 64, backend: "sha256sum"
+            )]
+        )
+        #expect(matched.defectCount == 0)
+        #expect(matched.incompletenessCount == 0)
+        // A match establishes content identity against the declaration. It
+        // still says nothing about who produced the bytes, or about anything
+        // inside them.
+        #expect(!matched.limitations.contains(IntelligenceValidator.digestUncomputedLimitation))
+        #expect(matched.limitations.contains { $0.contains("does not establish that any particular publisher") })
     }
 
     @Test("An extension belonging to another format is a defect, not a reinterpretation")
