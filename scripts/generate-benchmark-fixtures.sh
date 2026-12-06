@@ -96,3 +96,28 @@ SOURCE
 done
 
 echo "wrote $(find "${ROOT}" -type f | wc -l) files under ${ROOT#"${REPO}/"}"
+
+# Interaction traces for the experience benchmarks. Generated rather than
+# committed for the same reason as the tree above: the large one is a quarter
+# of a million events, and the generator says everything about it that the
+# bytes would. `apex experience synthesize` is reproducible from its seed, so
+# two runs measure the same workload.
+APEX="${REPO}/.build/release/apex"
+if [ -x "${APEX}" ]; then
+    TRACES="${REPO}/.apex/benchmark-fixtures/traces"
+    mkdir -p "${TRACES}"
+    "${APEX}" experience synthesize --output "${TRACES}/small.json" \
+        --scenarios 1 --events 40 --seed 1 > /dev/null
+    "${APEX}" experience synthesize --output "${TRACES}/mixed.json" \
+        --scenarios 40 --events 120 --seed 2 > /dev/null
+    # Sized to land just under TraceLimits' 16 MiB default: the largest trace
+    # APEX accepts without the owner raising the limit is the ceiling worth
+    # measuring against.
+    "${APEX}" experience synthesize --output "${TRACES}/large.json" \
+        --scenarios 120 --events 400 --seed 3 > /dev/null
+    printf 'wrote %s\n' "${TRACES}"
+    ls -l "${TRACES}" | tail -n +2
+else
+    printf 'skipped the interaction traces: %s is not built.\n' "${APEX}" >&2
+    printf 'Run swift build -c release first, then this script again.\n' >&2
+fi

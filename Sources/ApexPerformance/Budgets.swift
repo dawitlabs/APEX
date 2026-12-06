@@ -94,6 +94,16 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
     public var requiredScope: MeasurementScope?
     public var requiredEnvironment: BudgetEnvironmentRequirement?
     public var failureBehavior: BudgetFailureBehavior
+    /// True when the threshold is a fact about one machine rather than about
+    /// the program.
+    ///
+    /// A wall-clock ceiling derived on a laptop says nothing on a CI runner
+    /// with four times the cores, and enforcing it there measures the runner.
+    /// A ratio, a count or a byte figure derived from the program's own
+    /// behaviour travels. Nothing is inferred: the owner says which kind a
+    /// budget is, and 'apex benchmark gate --shared-only' enforces only the
+    /// ones that travel.
+    public var machineSpecific: Bool
     public var note: String?
 
     public init(
@@ -111,6 +121,7 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
         requiredScope: MeasurementScope? = nil,
         requiredEnvironment: BudgetEnvironmentRequirement? = nil,
         failureBehavior: BudgetFailureBehavior = .fail,
+        machineSpecific: Bool = false,
         note: String? = nil
     ) {
         self.id = id
@@ -127,6 +138,7 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
         self.requiredScope = requiredScope
         self.requiredEnvironment = requiredEnvironment
         self.failureBehavior = failureBehavior
+        self.machineSpecific = machineSpecific
         self.note = note
     }
 
@@ -146,6 +158,7 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
         requiredScope = try container.decodeIfPresent(MeasurementScope.self, forKey: .requiredScope)
         requiredEnvironment = try container.decodeIfPresent(BudgetEnvironmentRequirement.self, forKey: .requiredEnvironment)
         failureBehavior = try container.decodeIfPresent(BudgetFailureBehavior.self, forKey: .failureBehavior) ?? .fail
+        machineSpecific = try container.decodeIfPresent(Bool.self, forKey: .machineSpecific) ?? false
         note = try container.decodeIfPresent(String.self, forKey: .note)
     }
 

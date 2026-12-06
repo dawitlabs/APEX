@@ -727,6 +727,69 @@ struct PerformanceBudgetTests {
     }
 }
 
+@Suite("Machine-specific and shared budgets")
+struct BudgetPortabilityTests {
+    @Test("A budget is shared unless the owner says otherwise")
+    func defaultIsShared() throws {
+        let budget = PerformanceBudget(
+            id: "b", benchmark: "w", metric: MetricCatalogue.elapsedWallClock.id,
+            unit: .seconds, maximum: 1
+        )
+        #expect(!budget.machineSpecific)
+    }
+
+    @Test("The flag survives a round trip and defaults to false in an older document")
+    func coding() throws {
+        var budget = PerformanceBudget(
+            id: "b", benchmark: "w", metric: MetricCatalogue.elapsedWallClock.id,
+            unit: .seconds, maximum: 1
+        )
+        budget.machineSpecific = true
+        let decoded = try ApexJSON.decoder().decode(
+            PerformanceBudget.self,
+            from: Data(try ApexJSON.string(budget).utf8)
+        )
+        #expect(decoded == budget)
+
+        let older = """
+        {"id":"b","benchmark":"w","metric":"\(MetricCatalogue.elapsedWallClock.id)",
+         "unit":"seconds","maximum":1}
+        """
+        let legacy = try ApexJSON.decoder().decode(PerformanceBudget.self, from: Data(older.utf8))
+        #expect(!legacy.machineSpecific)
+    }
+
+    @Test("Declaring a budget machine-specific does not change what it evaluates to")
+    func evaluationIsUnchanged() throws {
+        let run = PerformanceFixtures.run(
+            results: [PerformanceFixtures.result(measuredSamples: [0.5, 0.5, 0.5])]
+        )
+        let shared = PerformanceBudget(
+            id: "b", benchmark: run.results[0].benchmarkID,
+            metric: MetricCatalogue.elapsedWallClock.id, unit: .seconds, maximum: 0.1
+        )
+        var machine = shared
+        machine.machineSpecific = true
+        let a = BudgetEvaluator.evaluate(budgets: [shared], run: run, baseline: nil)
+        let b = BudgetEvaluator.evaluate(budgets: [machine], run: run, baseline: nil)
+        #expect(a.evaluations.map(\.outcome) == b.evaluations.map(\.outcome))
+        #expect(a.evaluations[0].outcome == .violated)
+    }
+
+    @Test("This repository's own budgets are all declared machine-specific")
+    func apexOwnBudgets() throws {
+        let suite = try BenchmarkSuite.load(projectRoot: Repository.root)
+        let budgets = try #require(suite?.budgets)
+        #expect(!budgets.isEmpty)
+        // Every one was derived from wall-clock and RSS figures on a single
+        // laptop. None of them is a statement about the program that another
+        // machine could be held to, and the suite has to say so.
+        for budget in budgets {
+            #expect(budget.machineSpecific, "\(budget.id) is not declared machine-specific")
+        }
+    }
+}
+
 @Suite("External measurement import")
 struct ExternalImportTests {
     private func document(source: BenchmarkEvidenceSource = .importedExternal, tool: String? = "Tool") throws -> Data {

@@ -120,6 +120,20 @@
   },
   "contracts": [
     {
+      "description": "A cached avatar belongs to the account that fetched it and is never handed to another without an explicit transfer.",
+      "id": "accounts",
+      "requiredDeclaredProvenance": "recorded",
+      "resources": [
+        {
+          "ownerScope": "account",
+          "resources": "avatar-cache"
+        }
+      ],
+      "scenarios": [
+        "account.*"
+      ]
+    },
+    {
       "description": "The payment sheet owns one charge at a time, releases the sheet, and never commits a cancelled tap.",
       "haptics": {
         "forbidAfterCancellation": true,
@@ -190,17 +204,31 @@
       ]
     },
     {
-      "description": "A cached avatar belongs to the account that fetched it and is never handed to another without an explicit transfer.",
-      "id": "accounts",
-      "requiredDeclaredProvenance": "recorded",
+      "description": "The generated scenario APEX measures itself against. Declares the invariants the generator satisfies, so a scaling benchmark exercises verification rather than reporting that no contract claims the trace.",
+      "id": "synthetic",
+      "motion": {
+        "requireTerminalEvent": true
+      },
+      "operations": [
+        {
+          "operations": "op-*",
+          "ownership": "latest_intent",
+          "requireTerminalEvent": true
+        }
+      ],
+      "playback": {
+        "forbidStaleReadiness": true
+      },
+      "requireInteractionTerminalEvent": true,
       "resources": [
         {
-          "ownerScope": "account",
-          "resources": "avatar-cache"
+          "exclusive": true,
+          "requireReleaseWithinScenario": true,
+          "resources": "res-*"
         }
       ],
       "scenarios": [
-        "account.*"
+        "synthetic.*"
       ]
     }
   ],

@@ -1469,3 +1469,21 @@ struct ExperienceCLITests {
         #expect(result.standardOutput.text.contains("experience.evidence-incomplete"))
     }
 }
+
+@Suite("apex benchmark gate --shared-only", .serialized, .enabled(if: CLI.binaryURL != nil))
+struct SharedBudgetGateTests {
+    @Test("With every budget declared machine-specific, --shared-only refuses rather than passing")
+    func nothingPortableToEnforce() async throws {
+        let result = try await CLI.run(["benchmark", "gate", Repository.root.path, "--shared-only"])
+        #expect(result.exitCode == ApexExitCode.usageError.rawValue)
+        #expect(result.standardError.text.contains("machine-specific"))
+        #expect(result.standardError.text.contains("pass whatever happened"))
+    }
+
+    @Test("The flag is documented in the benchmark help")
+    func documented() async throws {
+        let result = try await CLI.run(["benchmark", "--help"])
+        #expect(result.standardOutput.text.contains("--shared-only"))
+        #expect(result.standardOutput.text.contains("machineSpecific"))
+    }
+}

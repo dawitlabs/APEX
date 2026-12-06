@@ -188,13 +188,146 @@
       "timeoutSeconds": 300,
       "warmupIterations": 1,
       "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "experience",
+        "validate",
+        "Fixtures/InteractionProject",
+        "--file",
+        ".apex/benchmark-fixtures/traces/small.json",
+        "--format",
+        "json"
+      ],
+      "buildConfiguration": "release",
+      "description": "Reading, validating and verifying one scenario of forty events. The floor under every experience command: parse, bound, index and derive.",
+      "executable": ".build/release/apex",
+      "id": "experience.validate.small",
+      "inputIdentity": "apex experience synthesize --scenarios 1 --events 40 --seed 1",
+      "measuredIterations": 20,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists",
+        "./scripts/generate-benchmark-fixtures.sh, which writes the synthetic traces under .apex/benchmark-fixtures/traces and is not committed"
+      ],
+      "timeoutSeconds": 60,
+      "warmupIterations": 3,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "experience",
+        "validate",
+        "Fixtures/InteractionProject",
+        "--file",
+        ".apex/benchmark-fixtures/traces/mixed.json",
+        "--format",
+        "json"
+      ],
+      "buildConfiguration": "release",
+      "description": "Forty runs of a mixed interaction, image and playback scenario: about 4800 events, the shape a real suite of recordings has.",
+      "executable": ".build/release/apex",
+      "id": "experience.validate.mixed",
+      "inputIdentity": "apex experience synthesize --scenarios 40 --events 120 --seed 2",
+      "measuredIterations": 10,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists",
+        "./scripts/generate-benchmark-fixtures.sh, which writes the synthetic traces under .apex/benchmark-fixtures/traces and is not committed"
+      ],
+      "timeoutSeconds": 120,
+      "warmupIterations": 2,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "experience",
+        "validate",
+        "Fixtures/InteractionProject",
+        "--file",
+        ".apex/benchmark-fixtures/traces/large.json",
+        "--format",
+        "json"
+      ],
+      "buildConfiguration": "release",
+      "description": "A hundred and twenty runs of about four hundred events each: around forty-eight thousand events, just under the 16 MiB default read limit, to show how verification cost scales with trace size.",
+      "executable": ".build/release/apex",
+      "id": "experience.validate.large",
+      "inputIdentity": "apex experience synthesize --scenarios 120 --events 400 --seed 3",
+      "measuredIterations": 5,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists",
+        "./scripts/generate-benchmark-fixtures.sh, which writes the synthetic traces under .apex/benchmark-fixtures/traces and is not committed"
+      ],
+      "timeoutSeconds": 600,
+      "warmupIterations": 1,
+      "workloadVersion": 1
+    },
+    {
+      "arguments": [
+        "experience",
+        "measure",
+        "Fixtures/InteractionProject",
+        "--file",
+        ".apex/benchmark-fixtures/traces/mixed.json",
+        "--no-save",
+        "--format",
+        "json"
+      ],
+      "buildConfiguration": "release",
+      "description": "Deriving the eighteen interaction metrics from the mixed trace and rendering them as a performance run. Verification plus derivation plus statistics.",
+      "executable": ".build/release/apex",
+      "id": "experience.measure.mixed",
+      "inputIdentity": "apex experience synthesize --scenarios 40 --events 120 --seed 2",
+      "measuredIterations": 10,
+      "requiredMetrics": [
+        "time.elapsed.wall",
+        "cpu.total.target",
+        "memory.maxrss.target"
+      ],
+      "setupRequirements": [
+        "swift build -c release, so .build/release/apex exists",
+        "./scripts/generate-benchmark-fixtures.sh, which writes the synthetic traces under .apex/benchmark-fixtures/traces and is not committed"
+      ],
+      "timeoutSeconds": 120,
+      "warmupIterations": 2,
+      "workloadVersion": 1
     }
   ],
   "budgets": [
     {
-      "benchmark": "cli.startup",
+      "benchmark": "cli.help",
       "failureBehavior": "fail",
-      "id": "cli.startup.wall",
+      "id": "cli.help.maxrss",
+      "machineSpecific": true,
+      "maximum": 41943040,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "cli.help",
+      "failureBehavior": "fail",
+      "id": "cli.help.wall",
+      "machineSpecific": true,
       "maximum": 0.03,
       "maximumFailedIterations": 0,
       "metric": "time.elapsed.wall",
@@ -210,6 +343,7 @@
       "benchmark": "cli.startup",
       "failureBehavior": "fail",
       "id": "cli.startup.maxrss",
+      "machineSpecific": true,
       "maximum": 41943040,
       "metric": "memory.maxrss.target",
       "minimumMeasuredIterations": 5,
@@ -221,68 +355,11 @@
       "unit": "bytes"
     },
     {
-      "benchmark": "cli.help",
+      "benchmark": "cli.startup",
       "failureBehavior": "fail",
-      "id": "cli.help.wall",
+      "id": "cli.startup.wall",
+      "machineSpecific": true,
       "maximum": 0.03,
-      "maximumFailedIterations": 0,
-      "metric": "time.elapsed.wall",
-      "minimumMeasuredIterations": 5,
-      "requiredEnvironment": {
-        "buildConfiguration": "release",
-        "operatingSystem": "Linux"
-      },
-      "statistic": "median",
-      "unit": "seconds"
-    },
-    {
-      "benchmark": "cli.help",
-      "failureBehavior": "fail",
-      "id": "cli.help.maxrss",
-      "maximum": 41943040,
-      "metric": "memory.maxrss.target",
-      "minimumMeasuredIterations": 5,
-      "requiredEnvironment": {
-        "buildConfiguration": "release",
-        "operatingSystem": "Linux"
-      },
-      "statistic": "median",
-      "unit": "bytes"
-    },
-    {
-      "benchmark": "discovery.inspect.repository",
-      "failureBehavior": "fail",
-      "id": "discovery.inspect.repository.wall",
-      "maximum": 0.3,
-      "maximumFailedIterations": 0,
-      "metric": "time.elapsed.wall",
-      "minimumMeasuredIterations": 5,
-      "requiredEnvironment": {
-        "buildConfiguration": "release",
-        "operatingSystem": "Linux"
-      },
-      "statistic": "median",
-      "unit": "seconds"
-    },
-    {
-      "benchmark": "discovery.inspect.repository",
-      "failureBehavior": "fail",
-      "id": "discovery.inspect.repository.maxrss",
-      "maximum": 41943040,
-      "metric": "memory.maxrss.target",
-      "minimumMeasuredIterations": 5,
-      "requiredEnvironment": {
-        "buildConfiguration": "release",
-        "operatingSystem": "Linux"
-      },
-      "statistic": "median",
-      "unit": "bytes"
-    },
-    {
-      "benchmark": "discovery.inspect.fixture",
-      "failureBehavior": "fail",
-      "id": "discovery.inspect.fixture.wall",
-      "maximum": 0.15,
       "maximumFailedIterations": 0,
       "metric": "time.elapsed.wall",
       "minimumMeasuredIterations": 5,
@@ -297,6 +374,7 @@
       "benchmark": "discovery.inspect.fixture",
       "failureBehavior": "fail",
       "id": "discovery.inspect.fixture.maxrss",
+      "machineSpecific": true,
       "maximum": 41943040,
       "metric": "memory.maxrss.target",
       "minimumMeasuredIterations": 5,
@@ -308,9 +386,231 @@
       "unit": "bytes"
     },
     {
-      "benchmark": "sentinel.audit.repository",
+      "benchmark": "discovery.inspect.fixture",
       "failureBehavior": "fail",
-      "id": "sentinel.audit.repository.wall",
+      "id": "discovery.inspect.fixture.wall",
+      "machineSpecific": true,
+      "maximum": 0.15,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "discovery.inspect.repository",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.repository.maxrss",
+      "machineSpecific": true,
+      "maximum": 41943040,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "discovery.inspect.repository",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.repository.wall",
+      "machineSpecific": true,
+      "maximum": 0.3,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "discovery.inspect.synthetic",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.synthetic.maxrss",
+      "machineSpecific": true,
+      "maximum": 50331648,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "discovery.inspect.synthetic",
+      "failureBehavior": "fail",
+      "id": "discovery.inspect.synthetic.wall",
+      "machineSpecific": true,
+      "maximum": 4.0,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "experience.measure.mixed",
+      "failureBehavior": "fail",
+      "id": "experience.measure.mixed.maxrss",
+      "machineSpecific": true,
+      "maximum": 50331648,
+      "maximumFailedIterations": 0,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "experience.measure.mixed",
+      "failureBehavior": "fail",
+      "id": "experience.measure.mixed.wall",
+      "machineSpecific": true,
+      "maximum": 0.5,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "experience.validate.large",
+      "failureBehavior": "fail",
+      "id": "experience.validate.large.rss",
+      "machineSpecific": true,
+      "maximum": 134217728,
+      "maximumFailedIterations": 0,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 3,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "maximum",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "experience.validate.large",
+      "failureBehavior": "fail",
+      "id": "experience.validate.large.wall",
+      "machineSpecific": true,
+      "maximum": 3.0,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 3,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "experience.validate.mixed",
+      "failureBehavior": "fail",
+      "id": "experience.validate.mixed.maxrss",
+      "machineSpecific": true,
+      "maximum": 50331648,
+      "maximumFailedIterations": 0,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "experience.validate.mixed",
+      "failureBehavior": "fail",
+      "id": "experience.validate.mixed.wall",
+      "machineSpecific": true,
+      "maximum": 0.4,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "experience.validate.small",
+      "failureBehavior": "fail",
+      "id": "experience.validate.small.maxrss",
+      "machineSpecific": true,
+      "maximum": 41943040,
+      "maximumFailedIterations": 0,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "experience.validate.small",
+      "failureBehavior": "fail",
+      "id": "experience.validate.small.wall",
+      "machineSpecific": true,
+      "maximum": 0.15,
+      "maximumFailedIterations": 0,
+      "metric": "time.elapsed.wall",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "seconds"
+    },
+    {
+      "benchmark": "reporting.audit.sarif",
+      "failureBehavior": "fail",
+      "id": "reporting.audit.sarif.maxrss",
+      "machineSpecific": true,
+      "maximum": 58720256,
+      "metric": "memory.maxrss.target",
+      "minimumMeasuredIterations": 5,
+      "requiredEnvironment": {
+        "buildConfiguration": "release",
+        "operatingSystem": "Linux"
+      },
+      "statistic": "median",
+      "unit": "bytes"
+    },
+    {
+      "benchmark": "reporting.audit.sarif",
+      "failureBehavior": "fail",
+      "id": "reporting.audit.sarif.wall",
+      "machineSpecific": true,
       "maximum": 2.0,
       "maximumFailedIterations": 0,
       "metric": "time.elapsed.wall",
@@ -326,6 +626,7 @@
       "benchmark": "sentinel.audit.repository",
       "failureBehavior": "fail",
       "id": "sentinel.audit.repository.maxrss",
+      "machineSpecific": true,
       "maximum": 50331648,
       "metric": "memory.maxrss.target",
       "minimumMeasuredIterations": 5,
@@ -337,39 +638,11 @@
       "unit": "bytes"
     },
     {
-      "benchmark": "reporting.audit.sarif",
+      "benchmark": "sentinel.audit.repository",
       "failureBehavior": "fail",
-      "id": "reporting.audit.sarif.wall",
+      "id": "sentinel.audit.repository.wall",
+      "machineSpecific": true,
       "maximum": 2.0,
-      "maximumFailedIterations": 0,
-      "metric": "time.elapsed.wall",
-      "minimumMeasuredIterations": 5,
-      "requiredEnvironment": {
-        "buildConfiguration": "release",
-        "operatingSystem": "Linux"
-      },
-      "statistic": "median",
-      "unit": "seconds"
-    },
-    {
-      "benchmark": "reporting.audit.sarif",
-      "failureBehavior": "fail",
-      "id": "reporting.audit.sarif.maxrss",
-      "maximum": 58720256,
-      "metric": "memory.maxrss.target",
-      "minimumMeasuredIterations": 5,
-      "requiredEnvironment": {
-        "buildConfiguration": "release",
-        "operatingSystem": "Linux"
-      },
-      "statistic": "median",
-      "unit": "bytes"
-    },
-    {
-      "benchmark": "verification.syntax.fixture",
-      "failureBehavior": "fail",
-      "id": "verification.syntax.fixture.wall",
-      "maximum": 5.0,
       "maximumFailedIterations": 0,
       "metric": "time.elapsed.wall",
       "minimumMeasuredIterations": 5,
@@ -384,6 +657,7 @@
       "benchmark": "verification.syntax.fixture",
       "failureBehavior": "fail",
       "id": "verification.syntax.fixture.maxrss",
+      "machineSpecific": true,
       "maximum": 134217728,
       "metric": "memory.maxrss.target",
       "minimumMeasuredIterations": 5,
@@ -395,10 +669,11 @@
       "unit": "bytes"
     },
     {
-      "benchmark": "discovery.inspect.synthetic",
+      "benchmark": "verification.syntax.fixture",
       "failureBehavior": "fail",
-      "id": "discovery.inspect.synthetic.wall",
-      "maximum": 4.0,
+      "id": "verification.syntax.fixture.wall",
+      "machineSpecific": true,
+      "maximum": 5.0,
       "maximumFailedIterations": 0,
       "metric": "time.elapsed.wall",
       "minimumMeasuredIterations": 5,
@@ -408,20 +683,6 @@
       },
       "statistic": "median",
       "unit": "seconds"
-    },
-    {
-      "benchmark": "discovery.inspect.synthetic",
-      "failureBehavior": "fail",
-      "id": "discovery.inspect.synthetic.maxrss",
-      "maximum": 50331648,
-      "metric": "memory.maxrss.target",
-      "minimumMeasuredIterations": 5,
-      "requiredEnvironment": {
-        "buildConfiguration": "release",
-        "operatingSystem": "Linux"
-      },
-      "statistic": "median",
-      "unit": "bytes"
     }
   ],
   "limits": {

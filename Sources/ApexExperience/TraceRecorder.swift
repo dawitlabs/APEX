@@ -142,7 +142,7 @@ public enum SyntheticTraceGenerator {
         }
     }
 
-    public static let defaultContractID = "synthetic.mixed"
+    public static let defaultContractID = "synthetic"
 
     /// Builds `scenarios` runs of a mixed interaction, image and playback
     /// scenario, each with about `eventsPerScenario` events.

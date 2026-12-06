@@ -25,6 +25,8 @@ extension Commands {
         var toleranceFraction: Double?
         var force: Bool
         var showMetrics: Bool
+        /// Enforce only the budgets the owner declared portable.
+        var sharedOnly: Bool
     }
 
     // MARK: list
@@ -233,9 +235,24 @@ extension Commands {
             if let explicit = options.baselinePath { return try store.load(at: URL(fileURLWithPath: explicit)) }
             return try store.loadBaseline()
         }()
-        let selected = options.benchmarks.isEmpty
+        var selected = options.benchmarks.isEmpty
             ? suite.budgets
             : suite.budgets.filter { options.benchmarks.contains($0.benchmark) }
+        if options.sharedOnly {
+            let machineSpecific = selected.filter(\.machineSpecific)
+            selected = selected.filter { !$0.machineSpecific }
+            guard !selected.isEmpty else {
+                terminal.failure(
+                    "--shared-only left no budget to enforce: all \(machineSpecific.count) selected budget(s) are declared machine-specific. A gate with no budget would pass whatever happened"
+                )
+                return .usageError
+            }
+            if !machineSpecific.isEmpty, !json {
+                terminal.note(
+                    "--shared-only skipped \(machineSpecific.count) machine-specific budget(s): \(machineSpecific.map(\.id).joined(separator: ", ")). They were not evaluated, so this gate establishes nothing about them."
+                )
+            }
+        }
         let report = BudgetEvaluator.evaluate(budgets: selected, run: current, baseline: baseline)
         try emit(try BenchmarkRenderer(style: .init(color: terminal.colorEnabled && options.output == nil, verbose: verbose))
             .render(report, as: options.format), to: options.output, label: options.format.rawValue)

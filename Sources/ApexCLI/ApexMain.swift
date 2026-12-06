@@ -19,7 +19,7 @@ struct ApexMain {
         "audit": ["no-baseline"],
         "rules": [],
         "baseline": ["force"],
-        "benchmark": ["allow-benchmark-execution", "no-save", "force", "metrics"],
+        "benchmark": ["allow-benchmark-execution", "no-save", "force", "metrics", "shared-only"],
         "experience": ["no-save", "metrics", "invariants", "redact"],
     ]
 
@@ -248,7 +248,8 @@ struct ApexMain {
                     statistic: try input.value("statistic").map { try StatisticKind.parse($0) },
                     toleranceFraction: try input.fraction("tolerance"),
                     force: input.boolean("force"),
-                    showMetrics: input.boolean("metrics")
+                    showMetrics: input.boolean("metrics"),
+                    sharedOnly: input.boolean("shared-only")
                 )
                 switch subcommand {
                 case "run":

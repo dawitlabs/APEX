@@ -452,6 +452,10 @@ enum Help {
       --tool <name>                 The external tool that produced an import
       --statistic <name>            Statistic to compare on; default median
       --tolerance <fraction>        Tolerance as a fraction; default 0.10
+      --shared-only                 On gate, enforce only the budgets not
+                                    declared machineSpecific: for a machine
+                                    whose speed the thresholds were not
+                                    derived on
       --force                       On accept, replace or accept a partial run
       --format <terminal|json|markdown>
       --output <path>               Write the report to a file
