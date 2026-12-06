@@ -21,6 +21,8 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0014](0014-performance-module-split.md) | Two performance targets, so the reporting layer still cannot run a process | Accepted |
 | [0015](0015-host-process-measurement-boundary.md) | What APEX measures, and what it refuses to pretend to measure | Accepted |
 | [0016](0016-interaction-evidence-module.md) | One module for interaction and media evidence, and why APEX records none of it | Accepted |
+| [0017](0017-design-module-architecture.md) | One module for design evidence, and why APEX judges no aesthetics | Accepted |
+| [0018](0018-visual-comparison-boundary.md) | Screenshot evidence without an image decoder | Accepted |
 
 ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
 when a second ecosystem actually arrived: it extends 0004 rather than reversing
