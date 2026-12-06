@@ -141,12 +141,18 @@ zero-test rule has a documented negative control in
 [building.md](Documentation/development/building.md#negative-controls); use the
 same approach for a new gate.
 
-## Skill
+## Skills
 
-`Skills/apex-verification/SKILL.md` is a reusable skill for discovering and
-verifying a Swift project with APEX. Its format was checked against the
-installed skill layout: `SKILL.md` with YAML frontmatter carrying `name` and
-`description`. Install it by copying the directory into `~/.claude/skills/`.
+Two, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
+`description`, which is the installed skill layout:
+
+- `Skills/apex-verification/` — discovering, verifying, auditing and
+  benchmarking a Swift or Kotlin project.
+- `Skills/apex-design/` — the design system: tokens, contrast, contracts,
+  exports and visual evidence, with the automated half kept separate from the
+  human one.
+
+Install either by copying the directory into `~/.claude/skills/`.
 
 ## Scope discipline
 
