@@ -211,6 +211,130 @@ jobs:
             changed-scope-treated-as-equivalent missing-metric-read-as-zero \
             violated-budget-reported-as-passing lost-coverage-called-improvement
 
+      # The layer graph is derived from Package.swift rather than hand-written,
+      # so a new target or dependency that nobody declared in .apex/config.json
+      # fails here. --check regenerates and diffs; it writes nothing. Its only
+      # input is the manifest, so committing its output does not invalidate it.
+      - name: The architecture policy matches the manifest
+        run: ./scripts/generate-architecture-policy.sh --check
+
+      # Interaction evidence. Every assertion here is deterministic: a trace is
+      # a list of integers, and verifying one involves no clock, no process and
+      # no timing. No wall-clock threshold, nothing device-dependent.
+      - name: Interaction evidence verifies, and the outcomes that are not a pass gate
+        run: |
+          set -euo pipefail
+          fixture=Fixtures/InteractionProject
+          .build/release/apex experience contracts --invariants > /dev/null
+
+          # A clean trace passes.
+          .build/release/apex experience validate "${fixture}" \
+            --file "${fixture}/traces/checkout-verified.json"
+
+          # A real violation gates.
+          if .build/release/apex experience validate "${fixture}" \
+               --file "${fixture}/traces/checkout-violations.json"; then
+            echo "a trace with a lifecycle violation exited 0"
+            exit 1
+          fi
+
+          # Two clock domains cannot be ordered against each other, so an
+          # invariant whose subject spans two must withhold its verdict rather
+          # than decide it from timestamps with unrelated origins.
+          if .build/release/apex experience validate "${fixture}" \
+               --file "${fixture}/traces/clock-domain-split.json"; then
+            echo "a scenario spanning two clock domains exited 0"
+            exit 1
+          fi
+          .build/release/apex experience validate "${fixture}" \
+            --file "${fixture}/traces/clock-domain-split.json" --format json \
+            | grep -q 'span 2 clock domains'
+
+          # A trace that contradicts itself establishes nothing, which is a
+          # different outcome from a violation and also not a pass.
+          .build/release/apex experience validate "${fixture}" \
+            --file "${fixture}/traces/structurally-defective.json" --format json \
+            | grep -q '"outcome" : "evidence_defective"'
+
+          # A schema version APEX does not know is refused, not partly read.
+          if .build/release/apex experience validate "${fixture}" \
+               --file "${fixture}/traces/unsupported-schema.json"; then
+            echo "an unsupported trace schema version was accepted"
+            exit 1
+          fi
+
+          # A synthetic trace cannot satisfy a contract requiring a recording.
+          .build/release/apex experience validate "${fixture}" \
+            --file "${fixture}/traces/synthetic-declared.json" --format json \
+            | grep -q 'evidence.provenance-insufficient'
+
+      # An owner identifier must not reach any output format, and --redact must
+      # say what it cost rather than passing quietly.
+      - name: Owner identifiers do not reach a report
+        run: |
+          set -euo pipefail
+          fixture=Fixtures/InteractionProject
+          trace="${fixture}/traces/account-owner-change.json"
+          secret="$(sed -n 's/.*"identifier" *: *"\([^"]*\)".*/\1/p' "${trace}" | head -1)"
+          test -n "${secret}"
+          for format in terminal json markdown; do
+            if .build/release/apex experience validate "${fixture}" --file "${trace}" \
+                 --format "${format}" 2>&1 | grep -qF "${secret}"; then
+              echo "an owner identifier appeared verbatim in ${format} output"
+              exit 1
+            fi
+          done
+          # --redact must cost something and say so: with the owners gone, every
+          # ownership invariant is inconclusive, which is not a pass.
+          .build/release/apex experience validate "${fixture}" --file "${trace}" \
+            --redact --format json | grep -q 'removed every owner identifier'
+          .build/release/apex experience validate "${fixture}" --file "${trace}" \
+            --redact --format json | grep -q '"outcome" : "inconclusive"'
+          if .build/release/apex experience validate "${fixture}" --file "${trace}" --redact; then
+            echo "--redact withheld every ownership verdict and still exited 0"
+            exit 1
+          fi
+
+      # The policy rules. The fixture project must fail its audit on a real
+      # interaction violation, and APEX's own repository must report both rules
+      # not_applicable, because it has no interactions. The second half is the
+      # one that would otherwise rot into a rule that fires on anything.
+      - name: The interaction rules gate, and do not fire on a project without interactions
+        run: |
+          set -euo pipefail
+          if .build/release/apex audit Fixtures/InteractionProject --no-baseline; then
+            echo "an interaction lifecycle violation did not fail the audit"
+            exit 1
+          fi
+          # Keys are sorted, so outcome precedes ruleID: -B1, not -A2.
+          .build/release/apex audit . --format json \
+            | grep -B1 '"ruleID" : "experience.lifecycle-violation"' \
+            | grep -q '"outcome" : "not_applicable"'
+
+      # A machine-specific budget must not be enforceable as a portable one,
+      # and a gate left with nothing to enforce is a usage error rather than a
+      # pass. All of this repository's budgets are machine-specific, so this
+      # must exit 2.
+      - name: A gate with no portable budget refuses
+        run: |
+          .build/release/apex benchmark gate . --shared-only; code=$?
+          if [ "${code}" -ne 2 ]; then
+            echo "gate --shared-only exited ${code} with no portable budget, expected 2"
+            exit 1
+          fi
+
+      # The interaction guards, broken on purpose. Eight ways a trace could be
+      # made to look clean, plus the spawner's signal state, which was a real
+      # defect found in this round.
+      - name: Interaction gates fail when broken
+        run: |
+          RUNNER=env ./scripts/mutation-tests.sh \
+            cancelled-interaction-commits superseded-generation-overwrites \
+            duplicate-terminal-accepted exclusive-overlap-ignored \
+            incomplete-trace-marked-successful missing-metric-treated-as-zero \
+            buffering-double-counted owner-identifier-leaks \
+            inherited-signal-state
+
       # The documentation examples must be reproducible from this binary. The
       # script regenerates them into a temporary directory, normalizes the
       # fields that differ between two identical runs, and diffs the result
