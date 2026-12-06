@@ -132,15 +132,88 @@ private func outcomeForMissingEvidence(_ problem: DesignEvidence.Problem) -> Rul
     }
 }
 
-/// Reports every design observation the auditor classified as a defect.
+/// What one design rule is: a descriptor, and the check whose defects it
+/// reports.
 ///
-/// Deliberately one rule over the defect-class checks rather than one rule per
-/// check: the fingerprint carries the check id, so a baseline is still precise,
-/// and a project that wants to gate on one class names the check in
-/// `ruleSettings` instead of needing a rule per class.
-public struct DesignTokenIntegrityRule: SentinelRule {
+/// One rule per check, not one rule over several, because a rule's remediation
+/// is part of its descriptor: a flow finding under a component rule would print
+/// "declare the missing state's tokens", which is advice about something else.
+/// The evaluation is written once, below, and each rule supplies only what it
+/// is about.
+public protocol DesignRuleSpec: Sendable {
+    static var descriptor: RuleDescriptor { get }
+    /// The check this rule reports. The auditor runs this one and skips the
+    /// rest, so an audit filtered to one rule does only that rule's work.
+    static var check: DesignCheckID { get }
+}
+
+/// The one evaluation body every design rule uses.
+public struct DesignCheckRule<Spec: DesignRuleSpec>: SentinelRule {
     public init() {}
 
+    public static var descriptor: RuleDescriptor { Spec.descriptor }
+
+    public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
+        component == nil
+    }
+
+    public func evaluate(context: RuleContext) -> RuleResult {
+        let evidence = DesignEvidence.shared(context: context)
+        if let problem = evidence.problem { return outcomeForMissingEvidence(problem) }
+        guard let report = evidence.report(checks: [Spec.check]),
+              let evaluation = report.evaluations.first(where: { $0.check == Spec.check }) else {
+            return .notApplicable("the design system produced nothing for \(Spec.check.rawValue) to examine")
+        }
+
+        var findings: [Finding] = []
+        for observation in evaluation.defects {
+            findings.append(finding(
+                context: context,
+                path: observation.source ?? DesignSystemDocument.defaultRelativePath,
+                token: "\(observation.check.rawValue)|\(observation.subject)",
+                message: observation.message,
+                locator: observation.subject,
+                evidence: observation.evidence,
+                severity: observation.severity,
+                extraLimitations: observation.limitations
+            ))
+        }
+        let unreadable = evidence.unreadable.map { "not read: \($0)" }
+
+        // The auditor's outcome is already the right one: a check that found
+        // nothing to look at is not_applicable there and here, and a check that
+        // did not run is not_executed in both places. The only thing this
+        // translates is an unreadable token document, which makes any clean
+        // result inconclusive.
+        var outcome = evaluation.outcome
+        if !unreadable.isEmpty, outcome == .passed {
+            outcome = .inconclusive
+        }
+        if outcome == .findings, findings.isEmpty {
+            // The check produced observations only. An observation is a note
+            // about a declared policy, not a finding: reporting it as one would
+            // make the distinction meaningless.
+            outcome = .passed
+        }
+        return RuleResult(
+            outcome: outcome,
+            findings: findings,
+            summary: evaluation.summary,
+            limitations: unreadable + evaluation.limitations,
+            inspectedPaths: evidence.inspectedPaths
+        )
+    }
+}
+
+// MARK: the rules
+
+private let tokenReferences = [
+    "Documentation/design/token-schema.md",
+    "https://www.designtokens.org/tr/2025.10/",
+]
+
+public enum UnresolvedTokenSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.tokenResolution
     public static let descriptor = RuleDescriptor(
         id: "design.unresolved-token",
         version: 1,
@@ -151,8 +224,8 @@ public struct DesignTokenIntegrityRule: SentinelRule {
         nothing declares, a reference cycle, an alias to a token of another \
         type, a value whose shape does not match its declared type, a unit this \
         build does not accept, and a colour in a space APEX will not convert \
-        from. A token the owner declared and APEX could not resolve is a \
-        confirmed defect in the document, not a judgement about the design.
+        from. A token the owner declared and APEX could not resolve is a defect \
+        in the document, not a judgement about the design.
         """,
         category: .configuration,
         scope: .project,
@@ -171,69 +244,43 @@ public struct DesignTokenIntegrityRule: SentinelRule {
         leaving it unresolved.
         """,
         requiresConfiguration: true,
-        references: [
-            "Documentation/design/token-schema.md",
-            "https://www.designtokens.org/tr/2025.10/",
-        ]
+        references: tokenReferences
     )
-
-    public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
-        component == nil
-    }
-
-    public func evaluate(context: RuleContext) -> RuleResult {
-        let evidence = DesignEvidence.shared(context: context)
-        if let problem = evidence.problem { return outcomeForMissingEvidence(problem) }
-        guard let report = evidence.report(checks: [.tokenResolution, .brandProtection]) else {
-            return .notApplicable("the design system produced no resolution to examine")
-        }
-        var findings: [Finding] = []
-        for observation in report.defects {
-            findings.append(finding(
-                context: context,
-                path: observation.source ?? DesignSystemDocument.defaultRelativePath,
-                token: "\(observation.check.rawValue)|\(observation.subject)",
-                message: observation.message,
-                locator: observation.subject,
-                evidence: observation.evidence,
-                severity: observation.severity,
-                extraLimitations: observation.limitations
-            ))
-        }
-        var limitations = evidence.unreadable.map { "not read: \($0)" }
-        if !findings.isEmpty {
-            limitations.append("Each finding names the token and the document that declared it.")
-        }
-        let outcome: RuleOutcome
-        if !evidence.unreadable.isEmpty {
-            outcome = .inconclusive
-        } else if findings.isEmpty {
-            outcome = .passed
-        } else {
-            outcome = .findings
-        }
-        return RuleResult(
-            outcome: outcome,
-            findings: findings,
-            summary: outcome == .passed
-                ? "\(report.resolution.resolvedCount) of \(report.resolution.declaredCount) declared tokens resolved"
-                : "\(findings.count) tokens did not resolve",
-            limitations: limitations,
-            inspectedPaths: evidence.inspectedPaths
-        )
-    }
 }
 
-/// Reports the declared colour pairs whose contrast falls below the standard
-/// the owner chose for them.
-///
-/// The ratio comes from `ApexExperience.ContrastCalculator`: there is one
-/// contrast implementation in APEX and this is a caller of it. The finding is a
-/// policy violation rather than a confirmed defect because the standard, the
-/// pairing and the font size are all the owner's declarations.
-public struct DesignContrastRule: SentinelRule {
-    public init() {}
+public enum BrandTokenSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.brandProtection
+    public static let descriptor = RuleDescriptor(
+        id: "design.brand-token",
+        version: 1,
+        title: "A protected brand token is missing",
+        description: """
+        Checks that every token the brand identity lists as protected resolves, \
+        in the base theme and in each declared theme. A theme that changes a \
+        protected token's value is recorded as an observation rather than a \
+        finding: an increased-contrast or dark theme has to change some of them.
+        """,
+        category: .configuration,
+        scope: .project,
+        defaultSeverity: .high,
+        defaultFindingCategory: .confirmedDefect,
+        evidenceQuality: .structured,
+        requiredEvidence: ".apex/design.json declaring a brand identity with at least one protected token",
+        limitations: [
+            "Brand preservation beyond token identity — whether the result still looks like the brand — is a judgement and is not evaluated here.",
+        ],
+        remediation: """
+        Restore the token, or take it off protectedTokens if it was deliberately \
+        retired. A protected token that no longer exists is a brand decision \
+        nobody recorded.
+        """,
+        requiresConfiguration: true,
+        references: ["Documentation/design/design-system.md"]
+    )
+}
 
+public enum ContrastViolationSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.colorContrast
     public static let descriptor = RuleDescriptor(
         id: "design.contrast-violation",
         version: 1,
@@ -243,7 +290,7 @@ public struct DesignContrastRule: SentinelRule {
         and in every theme the pair names, computes the WCAG 2.2 relative \
         luminance contrast ratio and compares it with the threshold the declared \
         standard gives. Reports the pairs below it, and the pairs that could not \
-        be evaluated at all — a translucent background, a font size in a unit \
+        be evaluated at all: a translucent background, a font size in a unit \
         WCAG's large-text rule is not written in, a token that is not a colour.
         """,
         category: .configuration,
@@ -269,148 +316,53 @@ public struct DesignContrastRule: SentinelRule {
             "Documentation/design/color.md",
         ]
     )
-
-    public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
-        component == nil
-    }
-
-    public func evaluate(context: RuleContext) -> RuleResult {
-        let evidence = DesignEvidence.shared(context: context)
-        if let problem = evidence.problem { return outcomeForMissingEvidence(problem) }
-        guard let report = evidence.report(checks: [.colorContrast]) else {
-            return .notApplicable("the design system produced no resolution to examine")
-        }
-        guard let evaluation = report.evaluations.first(where: { $0.check == .colorContrast }) else {
-            return .notApplicable("the contrast check did not run")
-        }
-        switch evaluation.outcome {
-        case .notApplicable:
-            return .notApplicable(evaluation.summary)
-        case .inconclusive:
-            return RuleResult(
-                outcome: .inconclusive,
-                summary: evaluation.summary,
-                limitations: evaluation.limitations,
-                inspectedPaths: evidence.inspectedPaths
-            )
-        default:
-            break
-        }
-        var findings: [Finding] = []
-        for observation in evaluation.defects {
-            findings.append(finding(
-                context: context,
-                path: DesignSystemDocument.defaultRelativePath,
-                token: "contrast|\(observation.subject)",
-                message: observation.message,
-                locator: observation.subject,
-                evidence: observation.evidence,
-                severity: observation.severity,
-                extraLimitations: observation.limitations
-            ))
-        }
-        return RuleResult(
-            outcome: findings.isEmpty ? .passed : .findings,
-            findings: findings,
-            summary: evaluation.summary,
-            limitations: evidence.unreadable.map { "not read: \($0)" },
-            inspectedPaths: evidence.inspectedPaths
-        )
-    }
 }
 
-/// Reports a component contract that does not declare a state it says it
-/// requires, and a component state naming a token that does not resolve.
-public struct DesignComponentContractRule: SentinelRule {
-    public init() {}
-
+public enum TypographyContractSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.typographyContracts
     public static let descriptor = RuleDescriptor(
-        id: "design.component-contract",
+        id: "design.typography-contract",
         version: 1,
-        title: "A component does not declare a state it requires",
+        title: "A typography contract is not satisfied by its token",
         description: """
-        Reads the component contracts in .apex/design.json and reports each \
-        required state with no declaration, each state slot naming a token that \
-        does not resolve, each motion slot naming a token that is not a \
-        duration, and each icon reference the registry does not declare. Only \
-        the states a contract lists as required are checked: a card with no \
-        pressed state is not a defect.
+        Checks each typography contract against the token it names: that the \
+        token exists and is a typography token, that its font size is in the \
+        unit the contract requires, that its line height is inside the declared \
+        bounds, and that a role declared to scale with the user's text size is \
+        in a unit that can.
         """,
         category: .configuration,
         scope: .project,
         defaultSeverity: .high,
-        defaultFindingCategory: .confirmedDefect,
+        defaultFindingCategory: .policyViolation,
         evidenceQuality: .structured,
-        requiredEvidence: ".apex/design.json declaring at least one component contract",
+        requiredEvidence: ".apex/design.json declaring at least one typography contract",
         limitations: [
-            "A declared state is not an implemented state. Whether the built component renders it, announces it to a screen reader or can be reached by keyboard needs the application and a device.",
-            "APEX reads no view code. A component implemented without its declared tokens is not visible here.",
+            "A valid typography token is not readable text. Rendered line length, hyphenation, the font's actual metrics, localized expansion and the font being installed at all are outside a token file.",
+            "APEX does not check that a declared family exists on any device, and Dynamic Type cannot be established from a point value: on Apple platforms scaling is a property of the text style the view uses.",
         ],
         remediation: """
-        Declare the missing state's tokens, or remove the state from \
-        requiredStates where the component genuinely does not have it.
+        Change the token, or change the contract. APEX ships no type scale and \
+        prescribes no line height: every bound reported here is one this project \
+        declared for itself.
         """,
         requiresConfiguration: true,
-        references: ["Documentation/design/components.md"]
+        references: ["Documentation/design/typography.md"]
     )
-
-    public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
-        component == nil
-    }
-
-    public func evaluate(context: RuleContext) -> RuleResult {
-        let evidence = DesignEvidence.shared(context: context)
-        if let problem = evidence.problem { return outcomeForMissingEvidence(problem) }
-        guard let report = evidence.report(checks: [.componentStates, .iconRegistry, .flowGraphs]) else {
-            return .notApplicable("the design system produced no resolution to examine")
-        }
-        let relevant = report.evaluations.filter {
-            $0.check == .componentStates || $0.check == .iconRegistry || $0.check == .flowGraphs
-        }
-        guard relevant.contains(where: { $0.outcome != .notApplicable }) else {
-            return .notApplicable("the design system declares no component, icon or flow contract")
-        }
-        var findings: [Finding] = []
-        for evaluation in relevant {
-            for observation in evaluation.defects {
-                findings.append(finding(
-                    context: context,
-                    path: DesignSystemDocument.defaultRelativePath,
-                    token: "\(observation.check.rawValue)|\(observation.subject)",
-                    message: observation.message,
-                    locator: observation.subject,
-                    evidence: observation.evidence,
-                    severity: observation.severity,
-                    extraLimitations: observation.limitations
-                ))
-            }
-        }
-        return RuleResult(
-            outcome: findings.isEmpty ? .passed : .findings,
-            findings: findings,
-            summary: relevant.map(\.summary).joined(separator: "; "),
-            limitations: evidence.unreadable.map { "not read: \($0)" },
-            inspectedPaths: evidence.inspectedPaths
-        )
-    }
 }
 
-/// Reports a dimension used by a contract for one platform but written in
-/// another platform's unit.
-public struct DesignPlatformUnitRule: SentinelRule {
-    public init() {}
-
+public enum IncompatibleUnitSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.platformUnits
     public static let descriptor = RuleDescriptor(
         id: "design.incompatible-unit",
         version: 1,
         title: "A declared dimension is in another platform's unit",
         description: """
-        Reports a typography contract for one platform whose token is sized in \
-        another platform's unit, and a touch target sized in a unit its declared \
-        standard is not written in. Apple points, Android dp, Android sp and CSS \
-        pixels are four different quantities; APEX converts between none of them, \
-        so a contract that mixes them is comparing numbers that do not mean the \
-        same thing.
+        Reports a contract for one platform whose dimension token is written in \
+        another platform's unit. Apple points, Android dp, Android sp and CSS \
+        pixels are four different quantities; APEX converts between none of \
+        them, so a contract that mixes them is comparing numbers that do not \
+        mean the same thing.
         """,
         category: .configuration,
         scope: .project,
@@ -430,55 +382,210 @@ public struct DesignPlatformUnitRule: SentinelRule {
         requiresConfiguration: true,
         references: ["Documentation/design/layout.md"]
     )
-
-    public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
-        component == nil
-    }
-
-    public func evaluate(context: RuleContext) -> RuleResult {
-        let evidence = DesignEvidence.shared(context: context)
-        if let problem = evidence.problem { return outcomeForMissingEvidence(problem) }
-        guard let report = evidence.report(checks: [.platformUnits, .typographyContracts, .touchTargets]) else {
-            return .notApplicable("the design system produced no resolution to examine")
-        }
-        let relevant = report.evaluations.filter {
-            $0.check == .platformUnits || $0.check == .typographyContracts || $0.check == .touchTargets
-        }
-        guard relevant.contains(where: { $0.outcome != .notApplicable }) else {
-            return .notApplicable("the design system declares no platform-bound contract")
-        }
-        var findings: [Finding] = []
-        for evaluation in relevant {
-            for observation in evaluation.defects {
-                findings.append(finding(
-                    context: context,
-                    path: DesignSystemDocument.defaultRelativePath,
-                    token: "\(observation.check.rawValue)|\(observation.subject)",
-                    message: observation.message,
-                    locator: observation.subject,
-                    evidence: observation.evidence,
-                    severity: observation.severity,
-                    extraLimitations: observation.limitations
-                ))
-            }
-        }
-        return RuleResult(
-            outcome: findings.isEmpty ? .passed : .findings,
-            findings: findings,
-            summary: relevant.map(\.summary).joined(separator: "; "),
-            limitations: evidence.unreadable.map { "not read: \($0)" },
-            inspectedPaths: evidence.inspectedPaths
-        )
-    }
 }
 
-/// Reports visual evidence a design system names and does not have, or has and
-/// is internally inconsistent.
-///
-/// This is the rule that stops a missing screenshot record reading as a pass.
-public struct DesignEvidenceIntegrityRule: SentinelRule {
-    public init() {}
+public enum TouchTargetSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.touchTargets
+    public static let descriptor = RuleDescriptor(
+        id: "design.touch-target",
+        version: 1,
+        title: "A declared touch target is below its declared standard",
+        description: """
+        Resolves the size tokens each declared touch target names and compares \
+        them with the minimum its declared standard gives: Apple's 44 pt, \
+        Material's 48 dp, WCAG 2.2's 24 or 44 CSS pixels, or a figure the \
+        project states itself. A target sized in a unit no standard is written \
+        in is reported as unevaluable rather than converted.
+        """,
+        category: .configuration,
+        scope: .project,
+        defaultSeverity: .high,
+        defaultFindingCategory: .policyViolation,
+        evidenceQuality: .derived,
+        requiredEvidence: ".apex/design.json declaring at least one touch target whose size tokens resolve",
+        limitations: [
+            "A declared size is not a hit area: a view's gesture region, its insets and anything overlapping it decide what a finger can reach, and none of that is in a token file.",
+            "Apple, Material and WCAG state their minima in units that do not convert. APEX compares each declaration only against the standard it names.",
+        ],
+        remediation: """
+        Enlarge the size tokens, or enlarge the hit area in the view without \
+        changing the visual size — which is the usual answer, and is not \
+        something a token file can record.
+        """,
+        requiresConfiguration: true,
+        references: [
+            "https://www.w3.org/TR/WCAG22/#target-size-minimum",
+            "Documentation/design/layout.md",
+        ]
+    )
+}
 
+public enum LayoutPolicySpec: DesignRuleSpec {
+    public static let check = DesignCheckID.spacingRhythm
+    public static let descriptor = RuleDescriptor(
+        id: "design.layout-policy",
+        version: 1,
+        title: "A required layout token is missing, or a spacing token cannot be compared with the declared rhythm",
+        description: """
+        Checks the layout policy: that every token the project lists as a \
+        required inset resolves, and that each spacing token is in the same unit \
+        as the declared rhythm's step. A spacing token off the grid is an \
+        observation rather than a finding — a deliberate optical correction is \
+        off-grid on purpose — so this rule reports only the missing tokens and \
+        the unit mismatches.
+        """,
+        category: .configuration,
+        scope: .project,
+        defaultSeverity: .high,
+        defaultFindingCategory: .confirmedDefect,
+        evidenceQuality: .structured,
+        requiredEvidence: ".apex/design.json declaring a spacing rhythm or a required inset token",
+        limitations: [
+            "Alignment, density, visual hierarchy and whether a layout actually breathes are not computable from spacing tokens. Overflow and clipping need rendered geometry, which APEX does not have.",
+            "APEX requires no grid. A four-point and an eight-point system are both correct, and so is neither.",
+        ],
+        remediation: """
+        Declare the missing token, or take it off requiredInsetTokens. For a unit \
+        mismatch, write the token in the rhythm's unit: a dp spacing token cannot \
+        be a multiple of a point step.
+        """,
+        requiresConfiguration: true,
+        references: ["Documentation/design/layout.md"]
+    )
+}
+
+public enum IconReferenceSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.iconRegistry
+    public static let descriptor = RuleDescriptor(
+        id: "design.icon-reference",
+        version: 1,
+        title: "An icon reference or declaration is incomplete",
+        description: """
+        Reports a component state showing an icon the registry does not declare, \
+        an icon declaring no accessibility label at all, and an icon naming an \
+        optical-size or stroke-width token that does not resolve. A platform with \
+        no symbol name declared is an observation, not a finding: APEX ships no \
+        symbol inventory.
+        """,
+        category: .configuration,
+        scope: .project,
+        defaultSeverity: .high,
+        defaultFindingCategory: .confirmedDefect,
+        evidenceQuality: .structured,
+        requiredEvidence: ".apex/design.json declaring an icon registry or a component that references an icon",
+        limitations: [
+            "Declared stroke widths being equal is not optical consistency, and differing widths are not inconsistency: optical weight depends on the drawing.",
+            "APEX does not know whether a named SF Symbol or Material Symbol exists: availability depends on the OS version, and a guessed table would be wrong on some device.",
+        ],
+        remediation: """
+        Add the icon to the registry, or change the reference. An icon that \
+        carries meaning needs an accessibility label; a decorative one is \
+        declared with an empty label rather than none, so that the decision is \
+        recorded.
+        """,
+        requiresConfiguration: true,
+        references: ["Documentation/design/iconography.md"]
+    )
+}
+
+public enum ComponentContractSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.componentStates
+    public static let descriptor = RuleDescriptor(
+        id: "design.component-contract",
+        version: 1,
+        title: "A component does not declare a state it requires",
+        description: """
+        Reads the component contracts in .apex/design.json and reports each \
+        required state with no declaration, each state slot naming a token that \
+        does not resolve, and each motion slot naming a token that is not a \
+        duration. Only the states a contract lists as required are checked: a \
+        card with no pressed state is not a defect.
+        """,
+        category: .configuration,
+        scope: .project,
+        defaultSeverity: .high,
+        defaultFindingCategory: .confirmedDefect,
+        evidenceQuality: .structured,
+        requiredEvidence: ".apex/design.json declaring at least one component contract",
+        limitations: [
+            "A declared state is not an implemented state. Whether the built component renders it, announces it to a screen reader or can be reached by keyboard needs the application and a device.",
+            "APEX reads no view code. A component implemented without its declared tokens is not visible here.",
+        ],
+        remediation: """
+        Declare the missing state's tokens, or remove the state from \
+        requiredStates where the component genuinely does not have it.
+        """,
+        requiresConfiguration: true,
+        references: ["Documentation/design/components.md"]
+    )
+}
+
+public enum FlowContractSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.flowGraphs
+    public static let descriptor = RuleDescriptor(
+        id: "design.flow-contract",
+        version: 1,
+        title: "A declared flow names a destination it does not declare, or lacks a recovery path it requires",
+        description: """
+        Checks each declared flow graph: that every entry point, transition and \
+        back destination names a declared destination, that every declared \
+        destination can be reached from an entry point, and that the destination \
+        kinds the flow says it requires are present.
+        """,
+        category: .configuration,
+        scope: .project,
+        defaultSeverity: .high,
+        defaultFindingCategory: .confirmedDefect,
+        evidenceQuality: .structured,
+        requiredEvidence: ".apex/design.json declaring at least one flow contract",
+        limitations: [
+            "A connected graph is not an intuitive application. Discoverability, cognitive load and task completion need users.",
+            "This graph is what the owner declared, not what the application does. APEX did not read the navigation code.",
+        ],
+        remediation: """
+        Declare the destination the flow names, remove the dangling reference, or \
+        add the recovery path the flow requires. A required kind the flow does \
+        not have is usually a screen nobody designed: an offline state, a \
+        failure, a confirmation.
+        """,
+        requiresConfiguration: true,
+        references: ["Documentation/design/ux-flows.md"]
+    )
+}
+
+public enum MotionPolicySpec: DesignRuleSpec {
+    public static let check = DesignCheckID.motionPolicy
+    public static let descriptor = RuleDescriptor(
+        id: "design.motion-policy",
+        version: 1,
+        title: "A motion declaration names the wrong kind of token, or exceeds its own nominal limit",
+        description: """
+        Checks each motion declaration: that its duration token resolves and is \
+        a duration, that its easing token is a cubic Bezier, and that the \
+        nominal duration is inside the maximum the declaration sets for itself.
+        """,
+        category: .configuration,
+        scope: .project,
+        defaultSeverity: .medium,
+        defaultFindingCategory: .policyViolation,
+        evidenceQuality: .structured,
+        requiredEvidence: ".apex/design.json declaring at least one motion declaration",
+        limitations: [
+            "Nominal, not measured: a duration token is the number in the file, not the time an animation took on a device. A measured figure comes from an ApexExperience trace.",
+            "No verdict here is about smoothness. A dropped frame is not visible in a duration token, and APEX ships no rule that a frame over any threshold was dropped.",
+        ],
+        remediation: """
+        Point the declaration at a duration token, or raise its own maximum. APEX \
+        prescribes no duration and no spring: one animation curve for every \
+        interface is a worse default than none.
+        """,
+        requiresConfiguration: true,
+        references: ["Documentation/design/motion.md"]
+    )
+}
+
+public enum MissingEvidenceSpec: DesignRuleSpec {
+    public static let check = DesignCheckID.visualEvidence
     public static let descriptor = RuleDescriptor(
         id: "design.missing-evidence",
         version: 1,
@@ -503,83 +610,29 @@ public struct DesignEvidenceIntegrityRule: SentinelRule {
         ],
         remediation: """
         Produce the record from the platform's own capture mechanism, or remove \
-        the path from .apex/design.json. Do not hand-write a capture record: a \
-        record that claims a capture nobody took is worse than none.
+        the path from .apex/design.json. Do not hand-write a capture record: one \
+        that claims a capture nobody took is worse than none.
         """,
         requiresConfiguration: true,
         references: ["Documentation/design/visual-regression.md"]
     )
-
-    public func claims(_ component: ProjectComponent?, inventory: ProjectInventory) -> Bool {
-        component == nil
-    }
-
-    public func evaluate(context: RuleContext) -> RuleResult {
-        let evidence = DesignEvidence.shared(context: context)
-        if let problem = evidence.problem { return outcomeForMissingEvidence(problem) }
-        guard let document = evidence.document else {
-            return .notApplicable("the design system produced nothing to examine")
-        }
-        guard !document.visualEvidence.isEmpty else {
-            return .notApplicable("the design system names no visual evidence record")
-        }
-        var findings: [Finding] = []
-        for detail in evidence.unreadable {
-            findings.append(finding(
-                context: context,
-                path: DesignSystemDocument.defaultRelativePath,
-                token: "evidence|\(detail)",
-                message: "declared visual evidence was not read: \(detail)",
-                locator: detail
-            ))
-        }
-        guard let report = evidence.report(checks: [.visualEvidence]),
-              let evaluation = report.evaluations.first(where: { $0.check == .visualEvidence }) else {
-            return RuleResult(
-                outcome: .notExecuted,
-                findings: findings,
-                summary: "\(document.visualEvidence.count) evidence records are declared and none was loaded",
-                limitations: ["Missing evidence is not a pass."],
-                inspectedPaths: evidence.inspectedPaths
-            )
-        }
-        for observation in evaluation.defects {
-            findings.append(finding(
-                context: context,
-                path: observation.source ?? DesignSystemDocument.defaultRelativePath,
-                token: "evidence|\(observation.subject)",
-                message: observation.message,
-                locator: observation.subject,
-                severity: observation.severity,
-                extraLimitations: observation.limitations
-            ))
-        }
-        if evaluation.outcome == .notExecuted {
-            return RuleResult(
-                outcome: .notExecuted,
-                findings: findings,
-                summary: evaluation.summary,
-                limitations: evaluation.limitations,
-                inspectedPaths: evidence.inspectedPaths
-            )
-        }
-        return RuleResult(
-            outcome: findings.isEmpty ? .passed : .findings,
-            findings: findings,
-            summary: evaluation.summary,
-            inspectedPaths: evidence.inspectedPaths
-        )
-    }
 }
 
 /// The design rules this build ships. Composed into the engine by the CLI,
 /// which is the one place that knows every module in the build.
 public enum DesignSentinelRules {
     public static let all: [any SentinelRule] = [
-        DesignTokenIntegrityRule(),
-        DesignContrastRule(),
-        DesignComponentContractRule(),
-        DesignPlatformUnitRule(),
-        DesignEvidenceIntegrityRule(),
+        DesignCheckRule<UnresolvedTokenSpec>(),
+        DesignCheckRule<BrandTokenSpec>(),
+        DesignCheckRule<ContrastViolationSpec>(),
+        DesignCheckRule<TypographyContractSpec>(),
+        DesignCheckRule<IncompatibleUnitSpec>(),
+        DesignCheckRule<TouchTargetSpec>(),
+        DesignCheckRule<LayoutPolicySpec>(),
+        DesignCheckRule<IconReferenceSpec>(),
+        DesignCheckRule<ComponentContractSpec>(),
+        DesignCheckRule<FlowContractSpec>(),
+        DesignCheckRule<MotionPolicySpec>(),
+        DesignCheckRule<MissingEvidenceSpec>(),
     ]
 }

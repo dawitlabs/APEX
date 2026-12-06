@@ -1,4 +1,5 @@
 import ApexCore
+import ApexDesign
 import ApexExperience
 import ApexKotlin
 import ApexPerformance
@@ -20,7 +21,7 @@ enum Adapters {
     /// adapters are, and the engine sorts them into a deterministic order.
     static let sentinel = RuleEngine(
         rules: UniversalRules.all + AppleSentinelRules.all + AndroidSentinelRules.all
-            + ExperienceSentinelRules.all
+            + ExperienceSentinelRules.all + DesignSentinelRules.all
     )
 
     /// Metric descriptors declared outside `ApexPerformance`, registered once
