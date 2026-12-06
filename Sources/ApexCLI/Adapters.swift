@@ -1,5 +1,6 @@
 import ApexCore
 import ApexDesign
+import ApexEcosystem
 import ApexExperience
 import ApexKotlin
 import ApexPerformance
@@ -21,7 +22,7 @@ enum Adapters {
     /// adapters are, and the engine sorts them into a deterministic order.
     static let sentinel = RuleEngine(
         rules: UniversalRules.all + AppleSentinelRules.all + AndroidSentinelRules.all
-            + ExperienceSentinelRules.all + DesignSentinelRules.all
+            + ExperienceSentinelRules.all + DesignSentinelRules.all + EcosystemSentinelRules.all
     )
 
     /// Metric descriptors declared outside `ApexPerformance`, registered once
@@ -35,6 +36,7 @@ enum Adapters {
     static func registerMetrics() {
         do {
             try MetricCatalogue.register(ExperienceMetricCatalogue.all)
+            try MetricCatalogue.register(IntelligenceMetricCatalogue.all)
         } catch {
             fatalError("the metric catalogues this build composes collide: \(error)")
         }

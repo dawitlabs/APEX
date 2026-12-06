@@ -10,8 +10,8 @@ let package = Package(
             name: "ApexKit",
             targets: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
-                "ApexExperience", "ApexDesign", "ApexReporting",
+                "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
+                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexReporting",
             ]
         ),
     ],
@@ -32,8 +32,14 @@ let package = Package(
         // Ecosystem adapters, and their ecosystem's Sentinel rules. Nothing
         // depends on them but the CLI, so neither reporting nor either engine
         // can acquire a Swift or Kotlin assumption.
-        .target(name: "ApexSwift", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel"]),
-        .target(name: "ApexKotlin", dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel"]),
+        .target(
+            name: "ApexSwift",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel", "ApexEcosystem"]
+        ),
+        .target(
+            name: "ApexKotlin",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel", "ApexEcosystem"]
+        ),
         // The performance domain: metrics, benchmark definitions, statistics,
         // environment identity, baselines, budgets, comparison and the
         // measurement exchange format. Like ApexSentinel it cannot execute
@@ -68,6 +74,20 @@ let package = Package(
             name: "ApexDesign",
             dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexExperience"]
         ),
+        // Native platform capability and on-device intelligence evidence: the
+        // capability vocabulary, both platform catalogues, the bounded property
+        // list and Android manifest readers, the capability policy and the
+        // model metadata document. Like ApexSentinel it depends on neither
+        // ApexVerification nor ApexBenchmark, so a capability can be detected
+        // and a model document validated by code that cannot spawn a process or
+        // reach a network
+        // ([ADR 0019](Documentation/decisions/0019-ecosystem-module-architecture.md)).
+        // It holds no check and no toolchain knowledge: a capability descriptor
+        // is data about a platform, not a compiler invocation.
+        .target(
+            name: "ApexEcosystem",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance"]
+        ),
         // Renders and compares evidence. Deliberately cannot execute anything:
         // it does not link either engine, either adapter or the benchmark
         // executor.
@@ -75,23 +95,23 @@ let package = Package(
             name: "ApexReporting",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance", "ApexExperience",
-                "ApexDesign",
+                "ApexDesign", "ApexEcosystem",
             ]
         ),
         .executableTarget(
             name: "ApexCLI",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
-                "ApexExperience", "ApexDesign", "ApexReporting",
+                "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
+                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexReporting",
             ]
         ),
         .testTarget(
             name: "ApexTests",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
-                "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
-                "ApexExperience", "ApexDesign", "ApexReporting",
+                "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
+                "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexReporting",
             ]
         ),
     ],

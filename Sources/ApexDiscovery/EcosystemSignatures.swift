@@ -63,7 +63,7 @@ public enum EcosystemSignatures {
     /// `Info.plist` is an input to a build that may override it, which every
     /// rule reading one states as a limitation.
     public static let configurationFileNames: Set<String> = [
-        "Info.plist", "network_security_config.xml",
+        "Info.plist", "network_security_config.xml", "PrivacyInfo.xcprivacy",
     ]
 
     /// Configuration documents matched by extension rather than exact name.
