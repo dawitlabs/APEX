@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "apexVersion": "0.1.0",
+  "generatedAt": "2026-12-06T09:00:00Z",
+  "candidateID": "ledger-1.4.0-rc1",
+  "stage": "internal_testing",
+  "platform": "portable",
+  "application": {
+    "identifier": "com.example.ledger",
+    "name": "Ledger",
+    "marketingVersion": "1.4.0",
+    "buildVersion": "412"
+  },
+  "source": {
+    "revision": "0000000000000000000000000000000000000000",
+    "branch": "main",
+    "dirty": false,
+    "provenance": "local_execution",
+    "dependencyLockDigests": {}
+  },
+  "build": {
+    "provenance": "local_execution",
+    "buildSystem": "swiftpm",
+    "configuration": "release",
+    "target": "Ledger",
+    "outcome": "passed",
+    "startedAt": "2026-12-06T08:58:00Z",
+    "durationSeconds": 31.4,
+    "producedArtifactDigest": "04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95",
+    "diagnostics": [],
+    "limitations": [
+      "This is a portable SwiftPM build on the host. It establishes nothing about compiling the same sources with Xcode for a device, which is a different toolchain, a different SDK and a different set of build settings."
+    ]
+  },
+  "tests": [
+    {
+      "provenance": "local_execution",
+      "framework": "swift-testing",
+      "source": "swift test --xunit-output",
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "destination": "host",
+      "sourceRevision": "0000000000000000000000000000000000000000",
+      "recordedAt": "2026-12-06T08:59:00Z",
+      "limitations": [
+        "These tests ran in a host process. Nothing here establishes behaviour on a device."
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "other",
+      "path": "artifacts/ledger-1.4.0.bin",
+      "byteCount": 30,
+      "digest": {
+        "algorithm": "sha256",
+        "state": "declared",
+        "declared": "04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95"
+      },
+      "identity": {
+        "identifier": "com.example.ledger",
+        "marketingVersion": "1.4.0",
+        "buildVersion": "412"
+      },
+      "observations": [
+        "A portable build product, not a packaged application. There is no bundle, no signature and no platform in it."
+      ],
+      "limitations": []
+    }
+  ],
+  "referencedEvidence": {},
+  "waivers": [],
+  "notes": [
+    "Authored for this repository as the certification demonstration. It is not derived from any product.",
+    "The digest here is declared. 'apex certify import' recomputes it, which is the only way it becomes matched."
+  ]
+}

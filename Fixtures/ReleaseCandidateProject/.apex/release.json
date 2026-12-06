@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "stages": {
+    "development": {
+      "requirements": [
+        {
+          "requirement": "native_tests_executed",
+          "mandatory": true,
+          "rationale": "A build nobody tested is not a build anyone can reason about, even on a developer's own machine."
+        },
+        {
+          "requirement": "no_failed_tests",
+          "mandatory": true,
+          "rationale": "A failing test is a known defect; shipping past one makes every later verdict worthless."
+        }
+      ]
+    },
+    "internal_testing": {
+      "requirements": [
+        {
+          "requirement": "native_tests_executed",
+          "mandatory": true,
+          "rationale": "Testers reporting a crash is not a substitute for a suite having run.",
+          "maximumEvidenceAgeHours": 168
+        },
+        {
+          "requirement": "no_failed_tests",
+          "mandatory": true,
+          "rationale": "A failing test is a known defect."
+        },
+        {
+          "requirement": "source_correspondence",
+          "mandatory": true,
+          "rationale": "Evidence from a different revision describes a different product."
+        },
+        {
+          "requirement": "artifact_digest_verified",
+          "mandatory": true,
+          "rationale": "Testers must receive the bytes that were verified, not bytes with the same name.",
+          "expectedValue": "04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95"
+        },
+        {
+          "requirement": "artifact_correspondence",
+          "mandatory": true,
+          "rationale": "A digest proves identity against an expectation; correspondence is what ties it to this build."
+        },
+        {
+          "requirement": "application_identifier",
+          "mandatory": true,
+          "rationale": "An internal build carrying the production identifier overwrites the production app on a tester's device.",
+          "expectedValue": "com.example.ledger"
+        },
+        {
+          "requirement": "waivers_reviewed",
+          "mandatory": true,
+          "rationale": "An expired exception that nobody noticed is the failure mode waivers create."
+        }
+      ]
+    },
+    "release_candidate": {
+      "requirements": [
+        {
+          "requirement": "native_compilation",
+          "mandatory": true,
+          "rationale": "A candidate that was not compiled by the release toolchain is not a candidate."
+        },
+        {
+          "requirement": "native_tests_executed",
+          "mandatory": true,
+          "rationale": "The suite must have run against this revision.",
+          "requireLocalExecution": true,
+          "maximumEvidenceAgeHours": 48
+        },
+        {
+          "requirement": "no_failed_tests",
+          "mandatory": true,
+          "rationale": "A failing test is a known defect."
+        },
+        {
+          "requirement": "security_rules",
+          "mandatory": true,
+          "rationale": "A release must not ship a finding from a rule the project chose to enforce.",
+          "values": ["supply.insecure-repository", "arch.forbidden-import", "arch.layer-cycle"]
+        },
+        {
+          "requirement": "artifact_digest_verified",
+          "mandatory": true,
+          "rationale": "The candidate's bytes are the subject of every other claim.",
+          "expectedValue": "04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95"
+        },
+        {
+          "requirement": "artifact_correspondence",
+          "mandatory": true,
+          "rationale": "The inspected artifact must be the one the build produced."
+        },
+        {
+          "requirement": "source_correspondence",
+          "mandatory": true,
+          "rationale": "A dirty tree means the artifact cannot be rebuilt from any recorded revision."
+        },
+        {
+          "requirement": "application_identifier",
+          "mandatory": true,
+          "rationale": "The identifier decides which installed application this replaces.",
+          "expectedValue": "com.example.ledger"
+        },
+        {
+          "requirement": "application_version",
+          "mandatory": true,
+          "rationale": "A candidate must carry the version the release is being cut for.",
+          "expectedValue": "1.4.0"
+        },
+        {
+          "requirement": "waivers_reviewed",
+          "mandatory": true,
+          "rationale": "An expired exception that nobody noticed is the failure mode waivers create."
+        }
+      ]
+    },
+    "production": {
+      "requirements": [
+        {
+          "requirement": "native_compilation",
+          "mandatory": true,
+          "rationale": "Production ships a natively compiled artifact and nothing else."
+        },
+        {
+          "requirement": "native_tests_executed",
+          "mandatory": true,
+          "rationale": "The suite must have run against this revision.",
+          "requireLocalExecution": true,
+          "maximumEvidenceAgeHours": 24
+        },
+        {
+          "requirement": "no_failed_tests",
+          "mandatory": true,
+          "rationale": "A failing test is a known defect."
+        },
+        {
+          "requirement": "physical_device_testing",
+          "mandatory": true,
+          "rationale": "A simulator has the host's CPU, the host's memory and no thermal or battery behaviour; nothing it reports is a device result."
+        },
+        {
+          "requirement": "signature_verified",
+          "mandatory": true,
+          "rationale": "An unverified signature is a file whose presence means a signing tool ran."
+        },
+        {
+          "requirement": "security_rules",
+          "mandatory": true,
+          "rationale": "A release must not ship a finding from a rule the project chose to enforce.",
+          "values": ["supply.insecure-repository", "arch.forbidden-import", "arch.layer-cycle"]
+        },
+        {
+          "requirement": "artifact_digest_verified",
+          "mandatory": true,
+          "rationale": "The production bytes are the subject of every other claim.",
+          "expectedValue": "04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95"
+        },
+        {
+          "requirement": "artifact_correspondence",
+          "mandatory": true,
+          "rationale": "The inspected artifact must be the one the build produced."
+        },
+        {
+          "requirement": "source_correspondence",
+          "mandatory": true,
+          "rationale": "A production artifact must be rebuildable from a recorded, clean revision."
+        },
+        {
+          "requirement": "application_identifier",
+          "mandatory": true,
+          "rationale": "The identifier decides which installed application this replaces.",
+          "expectedValue": "com.example.ledger"
+        },
+        {
+          "requirement": "application_version",
+          "mandatory": true,
+          "rationale": "Production must carry the version the release was cut for.",
+          "expectedValue": "1.4.0"
+        },
+        {
+          "requirement": "waivers_reviewed",
+          "mandatory": true,
+          "rationale": "An expired exception that nobody noticed is the failure mode waivers create."
+        }
+      ]
+    }
+  }
+}

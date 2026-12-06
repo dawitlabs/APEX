@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "apexVersion": "0.1.0",
+  "generatedAt": "2026-12-06T09:00:00Z",
+  "candidateID": "broken-ledger-2.0.0-rc1",
+  "stage": "release_candidate",
+  "platform": "apple",
+  "application": {
+    "identifier": "com.example.ledger.staging",
+    "name": "Ledger",
+    "marketingVersion": "1.3.9",
+    "buildVersion": "411"
+  },
+  "source": {
+    "revision": "1111111111111111111111111111111111111111",
+    "branch": "hotfix/ship-it",
+    "dirty": true,
+    "provenance": "declared",
+    "dependencyLockDigests": {}
+  },
+  "build": {
+    "provenance": "imported",
+    "buildSystem": "xcodebuild",
+    "configuration": "Debug",
+    "target": "Ledger",
+    "outcome": "not_executed",
+    "producedArtifactDigest": "9999999999999999999999999999999999999999999999999999999999999999",
+    "diagnostics": [],
+    "limitations": [
+      "This build record was supplied as a document. No build ran."
+    ]
+  },
+  "tests": [
+    {
+      "provenance": "imported",
+      "framework": "xctest",
+      "source": "results/last-known-good.xml",
+      "executed": 0,
+      "passed": 0,
+      "failed": 0,
+      "skipped": 146,
+      "destination": "platform=iOS Simulator,name=iPhone 16",
+      "sourceRevision": "2222222222222222222222222222222222222222",
+      "recordedAt": "2026-11-01T09:00:00Z",
+      "limitations": []
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "ipa",
+      "path": "artifacts/Ledger.ipa",
+      "digest": {
+        "algorithm": "sha256",
+        "state": "declared",
+        "declared": "8888888888888888888888888888888888888888888888888888888888888888"
+      },
+      "observations": [],
+      "limitations": []
+    }
+  ],
+  "signature": {
+    "provenance": "declared",
+    "state": "present",
+    "permissions": ["com.apple.developer.healthkit"],
+    "permissionSource": "source_file",
+    "provisioningProfilePresent": true,
+    "provisioningProfileInspected": false,
+    "distributionEligibility": "unknown",
+    "eligibilityScope": [],
+    "embedded": [],
+    "observations": [],
+    "limitations": []
+  },
+  "referencedEvidence": {},
+  "waivers": [
+    {
+      "requirement": "no_failed_tests",
+      "rationale": "accepted for the hotfix",
+      "approvedBy": "nobody",
+      "expiresAt": "2026-10-01T00:00:00Z",
+      "stages": ["release_candidate"]
+    }
+  ],
+  "notes": [
+    "A deliberately broken release candidate. Every way a candidate can fail a gate is represented here: a build that never ran, a skipped-only test record with zero executed, test evidence from another revision and months old, a simulator destination, a dirty tree, a declared-only digest that disagrees with the build's own, the wrong identifier, the wrong version, a declared signature with permissions read from a source file, and an expired waiver approved by nobody."
+  ]
+}
