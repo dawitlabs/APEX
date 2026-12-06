@@ -157,8 +157,24 @@ public enum XMLReader {
             return root
         }
 
-        /// Whitespace, comments, processing instructions. A DOCTYPE or any other
-        /// markup declaration is refused here rather than skipped.
+        /// Whitespace, comments, processing instructions, and a DOCTYPE with
+        /// no internal subset.
+        ///
+        /// A DOCTYPE used to be refused outright, which was stricter than the
+        /// security property needs and wrong in practice: every XML property
+        /// list Apple's tools write opens with
+        /// `<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ...>`, so
+        /// refusing the declaration meant refusing every real `Info.plist`,
+        /// `.entitlements` and `.xcprivacy` document. No fixture in this
+        /// repository carried the line, so nothing caught it until an artifact
+        /// built by Xcode was read.
+        ///
+        /// The property that matters is that **no DTD is ever resolved and no
+        /// entity is ever declared**. An external identifier is not resolved —
+        /// APEX reaches no network and reads no DTD file — so a DOCTYPE
+        /// without an internal subset can be skipped as the comment-shaped
+        /// thing it is. An internal subset, which is where `<!ENTITY>` lives
+        /// and with it both XXE and billion-laughs, is still refused.
         mutating func skipProlog() throws {
             while !atEnd {
                 if characters[index].isWhitespace {
@@ -175,10 +191,43 @@ public enum XMLReader {
                     continue
                 }
                 if matchesCaseInsensitive("<!DOCTYPE") {
-                    throw XMLReaderError.doctypeRefused
+                    try skipDoctype()
+                    continue
                 }
                 throw XMLReaderError.markupDeclarationRefused(peek(9))
             }
+        }
+
+        /// Steps over a DOCTYPE declaration, refusing one that opens an
+        /// internal subset. Nothing inside it is interpreted and nothing it
+        /// names is fetched.
+        mutating func skipDoctype() throws {
+            index += 9
+            var quote: Character?
+            while !atEnd {
+                let character = characters[index]
+                if let open = quote {
+                    if character == open { quote = nil }
+                    index += 1
+                    continue
+                }
+                switch character {
+                case "\"", "'":
+                    quote = character
+                case "[":
+                    // The internal subset: entity declarations live here, and
+                    // an entity is the one thing a bounded reader must not
+                    // accept.
+                    throw XMLReaderError.doctypeRefused
+                case ">":
+                    index += 1
+                    return
+                default:
+                    break
+                }
+                index += 1
+            }
+            throw XMLReaderError.malformed(reason: "unterminated DOCTYPE declaration")
         }
 
         mutating func parseElement(depth: Int) throws -> XMLNode {

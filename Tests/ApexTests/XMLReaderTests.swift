@@ -30,10 +30,51 @@ struct XMLReaderTests {
         #expect(root.children(named: "testcase").last?.text == "text")
     }
 
-    @Test("A DOCTYPE declaration is refused, whatever it contains")
-    func refusesDoctype() {
-        #expect(throws: XMLReaderError.doctypeRefused) {
-            try parse("<!DOCTYPE testsuite><testsuite name=\"A\"/>")
+    @Test("A DOCTYPE with no internal subset is stepped over, because nothing in it is resolved")
+    func skipsPlainDoctype() throws {
+        // Every XML property list Apple's tools write opens with exactly this
+        // declaration. Refusing it, which this reader used to do, meant
+        // refusing every real Info.plist, .entitlements and .xcprivacy
+        // document; no fixture carried the line, so nothing caught it until an
+        // artifact built by Xcode was read.
+        let root = try parse("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <testsuite name="A"/>
+        """)
+        #expect(root.name == "testsuite")
+        #expect(root.attributes["name"] == "A")
+        #expect(try parse("<!DOCTYPE testsuite><testsuite name=\"A\"/>").name == "testsuite")
+    }
+
+    @Test("A DOCTYPE opening an internal subset is still refused: that is where an entity would be declared")
+    func refusesInternalSubset() {
+        for document in [
+            "<!DOCTYPE testsuite [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><testsuite/>",
+            "<!DOCTYPE testsuite [<!ENTITY a \"aaaa\">]><testsuite/>",
+            "<!DOCTYPE testsuite SYSTEM \"local.dtd\" [<!ELEMENT testsuite ANY>]><testsuite/>",
+        ] {
+            #expect(throws: XMLReaderError.doctypeRefused, "accepted \(document)") {
+                try parse(document)
+            }
+        }
+    }
+
+    @Test("A '>' inside the DOCTYPE's quoted identifier does not end the declaration early")
+    func doctypeQuoting() throws {
+        let root = try parse("<!DOCTYPE plist PUBLIC \"a>b\" \"c>d\"><testsuite name=\"A\"/>")
+        #expect(root.name == "testsuite")
+        // And an unterminated declaration is malformed rather than silently
+        // swallowing the document.
+        #expect(throws: XMLReaderError.self) {
+            try parse("<!DOCTYPE plist PUBLIC \"unterminated")
+        }
+    }
+
+    @Test("An entity reference in the body is still refused, DOCTYPE or no DOCTYPE")
+    func refusesEntityReference() {
+        #expect(throws: XMLReaderError.self) {
+            try parse("<!DOCTYPE t><t>&secret;</t>")
         }
     }
 
