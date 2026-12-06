@@ -61,7 +61,7 @@ struct AuthorizationContractTests {
         }
         #expect(verification.outcome == .violations)
         #expect(violations(verification) == ["authorization.use-without-grant"])
-        #expect(verification.violations[0].severity == .critical)
+        #expect(verification.violations.first?.severity == .critical)
     }
 
     @Test("A use before its grant is a violation, not merely unordered")
@@ -110,7 +110,7 @@ struct AuthorizationContractTests {
             )
         }
         #expect(violations(verification) == ["authorization.grant-owner-mismatch"])
-        let detail = verification.violations[0].detail
+        let detail = verification.violations.first?.detail ?? ""
         #expect(!detail.contains("account-a@example.test"))
         #expect(!detail.contains("account-b@example.test"))
         #expect(detail.contains("account:"))

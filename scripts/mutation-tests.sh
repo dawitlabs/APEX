@@ -448,6 +448,103 @@ if selected design-missing-evidence-passes; then
         "A declared evidence record that could not be read is reported as a pass."
 fi
 
+if selected required-capability-missing-passes; then
+    mutate Sources/ApexEcosystem/EcosystemReport.swift \
+        '                                outcome = .evidenceMissing
+                                summary = "required, and nothing in the \(detection.sourceFileCount) source file(s) and \(detection.configurationFileCount) configuration document(s) in scope declares it"' \
+        '                                outcome = .satisfied
+                                summary = "required, and nothing in the \(detection.sourceFileCount) source file(s) and \(detection.configurationFileCount) configuration document(s) in scope declares it"'
+    check required-capability-missing-passes "EcosystemPolicyTests|EcosystemCLITests" \
+        "A capability the owner declared as required, with no evidence anywhere in the project, is reported as satisfied."
+fi
+
+if selected unknown-capability-reads-as-absent; then
+    mutate Sources/ApexEcosystem/EcosystemReport.swift \
+        'if descriptor == nil {
+                    outcome = .unknownCapability' \
+        'if descriptor == nil {
+                    outcome = .optionalAbsent'
+    check unknown-capability-reads-as-absent "EcosystemPolicyTests|EcosystemCLITests" \
+        "A capability id this build has no descriptor for is reported as absent rather than unknown, so a policy written for a newer APEX silently passes."
+fi
+
+if selected unreadable-scope-establishes-absence; then
+    mutate Sources/ApexEcosystem/EcosystemReport.swift \
+        '                            if detection.isIncomplete {
+                                outcome = .inconclusive' \
+        '                            if false {
+                                outcome = .inconclusive'
+    check unreadable-scope-establishes-absence "EcosystemPolicyTests" \
+        "A document APEX could not read no longer makes a required capability inconclusive, so an unreadable Info.plist establishes absence."
+fi
+
+if selected prohibited-capability-ignored; then
+    mutate Sources/ApexEcosystem/EcosystemReport.swift \
+        'case .evidenceMissing, .configurationEvidenceMissing, .prohibitedPresent,
+             .unknownCapability, .inconclusive:
+            return true' \
+        'case .evidenceMissing, .configurationEvidenceMissing,
+             .unknownCapability, .inconclusive:
+            return true
+        case .prohibitedPresent:
+            return false'
+    check prohibited-capability-ignored "EcosystemPolicyTests|EcosystemCLITests" \
+        "A capability the owner explicitly prohibited is present in the project and no longer fails the gate."
+fi
+
+if selected invalid-model-metadata-accepted; then
+    mutate Sources/ApexEcosystem/IntelligenceValidation.swift \
+        'case .artifactAbsent, .artifactIsDirectory, .inputSchemaMissing,
+             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared:
+            return true' \
+        'case .artifactSizeMismatch, .artifactAbsent, .artifactIsDirectory, .inputSchemaMissing,
+             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared:
+            return true'
+    check invalid-model-metadata-accepted "IntelligenceEvidenceTests|EcosystemCLITests" \
+        "A declared model artifact whose byte count does not match the file on disk is no longer a defect, so a document describing a different model validates."
+fi
+
+if selected unauthorized-use-accepted; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        '                let uses = group.all([.authorizationUsed])
+                guard !uses.isEmpty else { continue }
+                guard let grant = group.first(.authorizationGranted) else {' \
+        '                let uses = group.all([.authorizationUsed])
+                guard !uses.isEmpty, group.first(.authorizationGranted) != nil else { continue }
+                guard let grant = group.first(.authorizationGranted) else {'
+    check unauthorized-use-accepted "AuthorizationContractTests" \
+        "A deep link or notification action uses an authorization the scenario never records a grant for, and the invariant stays silent."
+fi
+
+if selected revoked-authorization-reusable; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        'guard let revocation = group.first(.authorizationRevoked) else { continue }' \
+        'guard group.first(.authorizationRevoked) == nil, let revocation = group.first(.authorizationGranted) else { continue }'
+    check revoked-authorization-reusable "AuthorizationContractTests" \
+        "A withdrawn consent is used afterwards and the revocation is no longer looked at."
+fi
+
+if selected cross-account-authorization-ignored; then
+    mutate Sources/ApexExperience/LifecycleVerifier.swift \
+        'for use in uses where use.resourceOwner?.identifier != nil
+                && use.resourceOwner?.identifier != granted {' \
+        'for use in uses where use.resourceOwner?.identifier != nil
+                && use.resourceOwner?.identifier == granted {'
+    check cross-account-authorization-ignored "AuthorizationContractTests" \
+        "One account's authorization is spent on another account's behalf and the owner comparison no longer notices."
+fi
+
+if selected report-markdown-escaping-bypassed; then
+    mutate Sources/ApexReporting/SafeText.swift \
+        'public static func markdown(_ raw: String) -> String {
+        var result = ""' \
+        'public static func markdown(_ raw: String) -> String {
+        if true { return plain(raw) }
+        var result = ""'
+    check report-markdown-escaping-bypassed "SafeTextTests|EcosystemCLITests" \
+        "Text out of the inspected project reaches a Markdown report unescaped, so a committed path can put a link, a table column or raw HTML into a report attached to a pull request."
+fi
+
 printf '\n'
 if [ "$FAILED" -gt 0 ]; then
     printf '%d of %d bypasses were NOT caught.\n' "$FAILED" "$((PASSED + FAILED))"

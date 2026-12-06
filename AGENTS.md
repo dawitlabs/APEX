@@ -395,9 +395,10 @@ outside a container.
 - A gate you have never seen fail is not a gate. Break what it watches, watch it
   go red, then restore the file **from a copy you made**, never with
   `git checkout -- <path>`, which throws away uncommitted work.
-  `./scripts/mutation-tests.sh` does this for thirty-one bypasses — six in
-  Sentinel, eight in the performance engine, eight in Experience, eight in
-  Design and one in the spawner — and it refuses to count a
+  `./scripts/mutation-tests.sh` does this for forty bypasses — six in
+  Sentinel, eight in the performance engine, eleven in Experience, eight in
+  Design, four in Ecosystem, one in the Markdown boundary and one in the
+  spawner — and it refuses to count a
   mutation that did not compile or a filter that selected no test: a zero-test
   mutation run is an invalid control, not a pass.
 

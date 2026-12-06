@@ -161,9 +161,10 @@ bounded and refuses anything outside the project root.
   tests, so `N tests passed` with four Kotlin toolchain tests excluded by
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
 - For a change to Sentinel, to the performance engine or to the design engine,
-  `./scripts/mutation-tests.sh` as well. It breaks each of thirty-one
-  guards — six in Sentinel, eight in Velocity and Efficiency, eight in
-  Experience, eight in Design, one in the spawner — and fails if the suite
+  `./scripts/mutation-tests.sh` as well. It breaks each of forty
+  guards — six in Sentinel, eight in Velocity and Efficiency, eleven in
+  Experience, eight in Design, four in Ecosystem, one in the Markdown
+  boundary and one in the spawner — and fails if the suite
   does not go red. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its
