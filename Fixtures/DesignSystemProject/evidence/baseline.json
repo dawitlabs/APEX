@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "producer": "synthetic-fixture",
+  "captures": [
+    {
+      "id": "ledger-light",
+      "screen": "ledger",
+      "state": "populated",
+      "environment": {
+        "platform": "apple",
+        "osVersion": "iOS 18.1",
+        "device": "iPhone 16 (simulator)",
+        "viewportWidth": 393,
+        "viewportHeight": 852,
+        "pixelDensity": 3,
+        "appearance": "light",
+        "textScale": 1,
+        "locale": "en-GB",
+        "layoutDirection": "ltr"
+      },
+      "mechanism": "synthetic",
+      "capturedAt": "2026-12-06T09:00:00Z",
+      "buildRevision": "fixture-0001",
+      "imageDigest": "9f2c3b1a4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8",
+      "maskedRegions": [
+        { "reason": "The status bar clock changes every minute.", "x": 0, "y": 0, "width": 393, "height": 44 }
+      ]
+    },
+    {
+      "id": "ledger-dark",
+      "screen": "ledger",
+      "state": "populated",
+      "environment": {
+        "platform": "apple",
+        "osVersion": "iOS 18.1",
+        "device": "iPhone 16 (simulator)",
+        "viewportWidth": 393,
+        "viewportHeight": 852,
+        "pixelDensity": 3,
+        "appearance": "dark",
+        "textScale": 1,
+        "locale": "en-GB",
+        "layoutDirection": "ltr"
+      },
+      "mechanism": "synthetic",
+      "capturedAt": "2026-12-06T09:00:01Z",
+      "buildRevision": "fixture-0001",
+      "imageDigest": "1122334455667788990011223344556677889900112233445566778899001122",
+      "maskedRegions": []
+    },
+    {
+      "id": "ledger-large-text",
+      "screen": "ledger",
+      "state": "populated",
+      "environment": {
+        "platform": "apple",
+        "osVersion": "iOS 18.1",
+        "device": "iPhone 16 (simulator)",
+        "viewportWidth": 393,
+        "viewportHeight": 852,
+        "pixelDensity": 3,
+        "appearance": "light",
+        "textScale": 1.6,
+        "locale": "en-GB",
+        "layoutDirection": "ltr"
+      },
+      "mechanism": "synthetic",
+      "capturedAt": "2026-12-06T09:00:02Z",
+      "buildRevision": "fixture-0001",
+      "imageDigest": "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899",
+      "maskedRegions": []
+    }
+  ]
+}

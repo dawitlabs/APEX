@@ -1,4 +1,5 @@
 import ApexCore
+import ApexDesign
 import ApexVerification
 
 enum Help {
@@ -14,6 +15,7 @@ enum Help {
         ("baseline", "Accept the findings a project has today, or inspect what was accepted"),
         ("benchmark", "Measure a declared workload, compare runs and enforce performance budgets"),
         ("experience", "Verify interaction and media traces against declared lifecycle contracts"),
+        ("design", "Validate a design system's tokens, contracts and declared accessibility"),
     ]
 
     /// The rule list is generated from the rules this build ships, for the same
@@ -541,6 +543,87 @@ enum Help {
       apex experience synthesize --output /tmp/trace.json --events 600 --seed 7
     """
 
+
+    static let design = """
+    apex design — validate a design system's tokens, contracts and declared
+    accessibility
+
+    USAGE
+      apex design [subcommand] [path] [options]
+
+    SUBCOMMANDS
+      inspect             What the project declares and what APEX can evaluate (default)
+      tokens validate     Parse the DTCG documents and report every diagnostic
+      tokens resolve      Resolve every alias and print the values with provenance
+      audit               Evaluate the design checks and report defects and observations
+      contrast            The declared colour pairs, or one pair given on the command line
+      export              Generate native constants from the resolved tokens
+      compare             Compare two visual evidence records, or two design reviews
+      report              The audit as a document, markdown by default
+
+    The design system is .apex/design.json. It names the DTCG token documents,
+    the themes, and the contracts the checks are evaluated against. Nothing is
+    checked that the project did not declare: APEX pairs no colours by itself,
+    requires no spacing grid, prescribes no type scale and ships no animation
+    duration.
+
+    CHECKS
+    \(DesignCheckID.allCases.map { "  \($0.rawValue.padded(to: 34))\($0.title)" }.joined(separator: "\n"))
+
+    OPTIONS
+      --file <path>       The design document, default .apex/design.json
+      --theme <id>        Resolve and check against this declared theme
+      --platform <name>   apple, android or portable, for a platform override
+      --check <ids>       Comma-separated check ids; the rest report as skipped
+      --target <names>    Export targets: swift, swiftui, kotlin, compose, json
+      --export-to <dir>   Project-relative directory to write the export into
+      --preview           With --export-to, print what would be written and write nothing
+      --baseline <path>   Baseline visual evidence record, for compare
+      --candidate <path>  Candidate visual evidence record, for compare
+      --pixel             Ask for a per-pixel comparison, which this build reports unsupported
+      --foreground <hex>  With --background, compute one contrast ratio and exit
+      --background <hex>  The other half of an ad-hoc contrast computation
+      --review <path>     A design review record, for report and compare
+      --compare-with <p>  The earlier review, for a before-and-after
+      --format <name>     terminal, json or markdown
+      --output <path>     Write the report to a file instead of stdout
+
+    WHAT THIS COMMAND DOES NOT DO
+      It renders nothing, opens no image, runs no simulator and runs no
+      assistive technology. Every verdict is about a declaration. A design
+      system that passes every check can still be hard to use: composition,
+      hierarchy, density, iconographic consistency and perceived responsiveness
+      are judgements, and the workflow for them is in
+      Documentation/design/visual-review.md.
+
+      The export writes Swift and Kotlin. Only the plain Swift target has ever
+      been compiled: this host has no Xcode, no iOS SDK, no SwiftUI, no kotlinc
+      and no JVM, and the SwiftUI, Compose and Kotlin output says so in its own
+      header.
+
+      'apex design compare' compares capture metadata and, where both captures
+      carry one, the SHA-256 of the image bytes. It decodes no image, so it
+      reports no difference percentage. A pixel difference is not a regression
+      and a pixel-identical capture is not evidence of good design.
+
+    EXIT CODES
+      0  every selected check completed and found no defect
+      1  a check found a defect, or a comparison was not possible
+      2  the invocation was wrong, or the project declares no design system
+
+    EXAMPLES
+      apex design inspect ./MyApp
+      apex design tokens validate ./MyApp
+      apex design tokens resolve ./MyApp --theme dark
+      apex design audit ./MyApp --format markdown --output design.md
+      apex design audit ./MyApp --check design.color.contrast
+      apex design contrast --foreground "#1A1A1A" --background "#FFFFFF"
+      apex design export ./MyApp --target swift --export-to Generated
+      apex design export ./MyApp --export-to Generated --preview
+      apex design compare ./MyApp --baseline evidence/before.json --candidate evidence/after.json
+      apex design report ./MyApp --review reviews/2026-12-06.json
+    """
+
     static func text(for command: String?) -> String? {
         switch command {
         case nil: return root
@@ -555,6 +638,7 @@ enum Help {
         case "baseline": return baseline
         case "benchmark": return benchmark
         case "experience": return experience
+        case "design": return design
         default: return nil
         }
     }

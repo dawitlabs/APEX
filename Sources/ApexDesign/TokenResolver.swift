@@ -375,3 +375,19 @@ extension DesignJSON {
         return TokenResolver.referenceTarget(text) != nil
     }
 }
+
+public extension ResolutionLimits {
+    /// A document may declare one bound and leave the rest at their defaults.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = ResolutionLimits.default
+        self.init(
+            maximumChainLength: try container.decodeIfPresent(Int.self, forKey: .maximumChainLength)
+                ?? defaults.maximumChainLength,
+            maximumValueDepth: try container.decodeIfPresent(Int.self, forKey: .maximumValueDepth)
+                ?? defaults.maximumValueDepth,
+            maximumTokens: try container.decodeIfPresent(Int.self, forKey: .maximumTokens)
+                ?? defaults.maximumTokens
+        )
+    }
+}

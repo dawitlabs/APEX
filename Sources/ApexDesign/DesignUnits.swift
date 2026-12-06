@@ -18,6 +18,15 @@ public enum DesignPlatform: String, Codable, Sendable, CaseIterable {
         case .portable: return "portable"
         }
     }
+
+    public static func parse(_ raw: String) throws -> DesignPlatform {
+        guard let platform = DesignPlatform(rawValue: raw.lowercased()) else {
+            throw ApexError.invalidArgument(
+                "unknown platform '\(raw)'. Available: \(DesignPlatform.allCases.map(\.rawValue).joined(separator: ", "))"
+            )
+        }
+        return platform
+    }
 }
 
 /// The unit a dimension is written in.

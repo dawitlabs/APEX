@@ -1,4 +1,5 @@
 import ApexCore
+import ApexDesign
 import ApexPerformance
 import ApexReporting
 import ApexSentinel
@@ -21,6 +22,7 @@ struct ApexMain {
         "baseline": ["force"],
         "benchmark": ["allow-benchmark-execution", "no-save", "force", "metrics", "shared-only"],
         "experience": ["no-save", "metrics", "invariants", "redact"],
+        "design": ["preview", "pixel"],
     ]
 
     private static let commandValues: [String: Set<String>] = [
@@ -38,6 +40,11 @@ struct ApexMain {
             "run", "baseline", "current", "file", "tool", "statistic", "tolerance",
         ],
         "experience": ["format", "output", "file", "producer", "scenarios", "events", "seed"],
+        "design": [
+            "format", "output", "file", "theme", "platform", "check", "target",
+            "export-to", "baseline", "candidate", "foreground", "background",
+            "review", "compare-with",
+        ],
     ]
 
     /// Commands whose first positional is a subcommand rather than a path, so
@@ -47,6 +54,15 @@ struct ApexMain {
         "baseline": ["create", "inspect"],
         "benchmark": ["list", "run", "import", "inspect", "compare", "gate", "accept"],
         "experience": ["contracts", "validate", "inspect", "measure", "accessibility", "synthesize"],
+        "design": ["inspect", "tokens", "audit", "contrast", "export", "compare", "report"],
+    ]
+
+    /// A subcommand that takes a subcommand of its own. One entry, because one
+    /// command group needs it: `apex design tokens validate` reads better than
+    /// a flag, and flattening it into `design-tokens` would be a fourth naming
+    /// convention.
+    private static let nestedSubcommands: [String: [String: Set<String>]] = [
+        "design": ["tokens": ["validate", "resolve"]],
     ]
 
     /// Splits a comma-separated option value, dropping empty entries.
@@ -130,6 +146,21 @@ struct ApexMain {
             }
             subcommand = first
             positionals = Array(positionals.dropFirst())
+
+            if let nested = nestedSubcommands[command]?[first] {
+                guard let action = positionals.first else {
+                    terminal.failure("apex \(command) \(first) needs an action: \(nested.sorted().joined(separator: ", "))")
+                    terminal.writeError("")
+                    terminal.writeError(Help.text(for: command) ?? Help.root)
+                    return .usageError
+                }
+                guard nested.contains(action) else {
+                    terminal.failure("unknown subcommand 'apex \(command) \(first) \(action)'. Available: \(nested.sorted().joined(separator: ", "))")
+                    return .usageError
+                }
+                subcommand = "\(first) \(action)"
+                positionals = Array(positionals.dropFirst())
+            }
         }
 
         guard positionals.count <= 1 else {
@@ -295,6 +326,44 @@ struct ApexMain {
                     return try commands.experienceSynthesize(path: path, options: options)
                 default:
                     return try commands.experienceContracts(path: path, options: options)
+                }
+            case "design":
+                let options = Commands.DesignOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    filePath: input.value("file"),
+                    theme: input.value("theme"),
+                    platform: try input.value("platform").map { try DesignPlatform.parse($0) },
+                    checks: try list(input.value("check")).map { Set(try $0.map(DesignCheckID.parse)) },
+                    targets: try list(input.value("target"))?.map(ExportTarget.parse) ?? [],
+                    exportDirectory: input.value("export-to"),
+                    preview: input.boolean("preview"),
+                    baseline: input.value("baseline"),
+                    candidate: input.value("candidate"),
+                    requirePixelComparison: input.boolean("pixel"),
+                    foreground: input.value("foreground"),
+                    background: input.value("background"),
+                    review: input.value("review"),
+                    compareWith: input.value("compare-with")
+                )
+                switch subcommand {
+                case "tokens validate":
+                    return try commands.designTokensValidate(path: path, options: options)
+                case "tokens resolve":
+                    return try commands.designTokensResolve(path: path, options: options)
+                case "audit":
+                    return try commands.designAudit(path: path, options: options)
+                case "contrast":
+                    return try commands.designContrast(path: path, options: options)
+                case "export":
+                    return try commands.designExport(path: path, options: options)
+                case "compare":
+                    return try commands.designCompare(path: path, options: options)
+                case "report":
+                    return try commands.designReport(path: path, options: options)
+                default:
+                    return try commands.designInspect(path: path, options: options)
                 }
             default:
                 terminal.failure(ApexError.unknownCommand(input.command ?? "").description)

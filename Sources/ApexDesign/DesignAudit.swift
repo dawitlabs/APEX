@@ -696,7 +696,11 @@ public struct DesignAuditor: Sendable {
             }
         }
         for declaration in document.layout.touchTargets.sorted(by: { $0.id < $1.id }) {
-            for id in [declaration.widthToken, declaration.heightToken] {
+            // A square target names the same token twice; reporting its unit
+            // twice would be one defect counted two ways.
+            var tokenIDs = [declaration.widthToken]
+            if declaration.heightToken != declaration.widthToken { tokenIDs.append(declaration.heightToken) }
+            for id in tokenIDs {
                 guard let token = base.token(id: id), case .dimension(let dimension) = token.value else { continue }
                 inspected += 1
                 guard let standardUnit = declaration.standard.unit, touchUnit(dimension.unit) != standardUnit else { continue }
@@ -1143,7 +1147,7 @@ public struct DesignAuditor: Sendable {
                     kind: .defect,
                     severity: .high,
                     subject: flow.id,
-                    message: "requires a '\(required.rawValue)' destination and declares none"
+                    message: "requires a destination of kind '\(required.rawValue)' and declares none"
                 ))
             }
         }

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "example.broken",
+  "name": "Broken",
+  "version": "0.0.1",
+  "brand": { "name": "Broken", "protectedTokens": ["ok.white", "ok.gone"] },
+  "tokenFiles": ["tokens/broken.json"],
+  "platforms": ["apple"],
+  "typography": [
+    { "id": "body", "token": "type.incomplete", "platform": "apple", "requiredFontSizeUnit": "pt" },
+    { "id": "not-typography", "token": "ok.white", "platform": "apple" }
+  ],
+  "colorPairs": [
+    { "id": "faint-on-white", "foregroundToken": "ok.faint", "backgroundToken": "ok.white", "purpose": "text" },
+    { "id": "missing-token", "foregroundToken": "ok.absent", "backgroundToken": "ok.white" },
+    { "id": "unknown-theme", "foregroundToken": "ok.faint", "backgroundToken": "ok.white", "themes": ["midnight"] }
+  ],
+  "layout": {
+    "rhythms": [{ "step": { "value": 8, "unit": "pt" }, "tokenPrefix": "space." }],
+    "touchTargets": [
+      { "id": "too-small", "widthToken": "space.six", "heightToken": "space.six", "standard": "apple_hig" },
+      { "id": "wrong-unit", "widthToken": "space.android", "heightToken": "space.android", "standard": "apple_hig" }
+    ],
+    "requiredInsetTokens": ["space.edge-not-declared"]
+  },
+  "icons": [{ "id": "icon.x", "semantic": "close", "opticalSizeToken": "space.gone" }],
+  "components": [
+    {
+      "id": "button",
+      "kind": "button",
+      "requiredStates": ["default", "pressed", "disabled"],
+      "states": [
+        {
+          "state": "default",
+          "tokens": { "background": "ok.white", "label": "ok.not-a-token" },
+          "icon": "not-registered",
+          "motionToken": "ok.white"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "checkout",
+      "entryPoints": ["start", "ghost"],
+      "requiredKinds": ["failure", "offline"],
+      "destinations": [
+        { "id": "start", "kind": "screen", "transitions": ["review", "nowhere"] },
+        { "id": "review", "kind": "screen", "back": "start" },
+        { "id": "orphan", "kind": "screen" }
+      ]
+    }
+  ],
+  "motion": [
+    { "id": "press", "durationToken": "ok.white", "easingToken": "ok.absent" },
+    { "id": "sheet", "durationToken": "space.six" }
+  ],
+  "visualEvidence": ["evidence/never-captured.json"]
+}

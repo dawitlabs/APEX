@@ -227,3 +227,36 @@ public struct ReviewComparison: Codable, Sendable, Equatable {
         )
     }
 }
+
+public extension ReviewObservation {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            dimension: try container.decode(ReviewDimension.self, forKey: .dimension),
+            verdict: try container.decode(ReviewVerdict.self, forKey: .verdict),
+            observation: try container.decode(String.self, forKey: .observation),
+            evidence: try container.decodeIfPresent([String].self, forKey: .evidence) ?? [],
+            rationale: try container.decodeIfPresent(String.self, forKey: .rationale),
+            recommendation: try container.decodeIfPresent(String.self, forKey: .recommendation)
+        )
+    }
+}
+
+public extension DesignReview {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            schemaVersion: try container.decode(Int.self, forKey: .schemaVersion),
+            id: try container.decode(String.self, forKey: .id),
+            subject: try container.decode(String.self, forKey: .subject),
+            reviewer: try container.decode(String.self, forKey: .reviewer),
+            reviewedAt: try container.decode(String.self, forKey: .reviewedAt),
+            revision: try container.decodeIfPresent(String.self, forKey: .revision),
+            evidenceRecords: try container.decodeIfPresent([String].self, forKey: .evidenceRecords) ?? [],
+            observations: try container.decodeIfPresent([ReviewObservation].self, forKey: .observations) ?? [],
+            comparedWith: try container.decodeIfPresent(String.self, forKey: .comparedWith),
+            decision: try container.decode(ReviewVerdict.self, forKey: .decision),
+            summary: try container.decodeIfPresent(String.self, forKey: .summary)
+        )
+    }
+}

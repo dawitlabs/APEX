@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "id": "example.ledger",
+  "name": "Ledger",
+  "version": "0.4.0",
+  "brand": {
+    "name": "Ledger",
+    "statement": "A quiet, dense, keyboard-first account book. Invented for this fixture; it is not a real product.",
+    "protectedTokens": ["color.signal.blue", "semantic.color.accent.default"],
+    "assets": ["evidence/brand-notes.md"]
+  },
+  "tokenFiles": ["tokens/primitives.json", "tokens/semantic.json"],
+  "platforms": ["apple"],
+  "themes": [
+    {
+      "id": "dark",
+      "title": "Night",
+      "appearance": "dark",
+      "overrides": {
+        "semantic.color.text.primary": "{color.night.ink}",
+        "semantic.color.surface.base": "{color.night.surface}",
+        "semantic.color.surface.sunken": "{color.night.raised}"
+      }
+    }
+  ],
+  "typography": [
+    {
+      "id": "screen-title",
+      "token": "semantic.type.title",
+      "platform": "apple",
+      "requiredFontSizeUnit": "pt",
+      "minimumLineHeight": 1.1,
+      "maximumLineHeight": 1.3
+    },
+    {
+      "id": "body-copy",
+      "token": "semantic.type.body",
+      "platform": "apple",
+      "requiredFontSizeUnit": "pt",
+      "minimumLineHeight": 1.4,
+      "scalesWithUserTextSize": true
+    }
+  ],
+  "colorPairs": [
+    {
+      "id": "body-on-base",
+      "description": "Body text on the default surface.",
+      "foregroundToken": "semantic.color.text.primary",
+      "backgroundToken": "semantic.color.surface.base",
+      "purpose": "text",
+      "standard": "wcag22_aa",
+      "themes": ["dark"]
+    },
+    {
+      "id": "secondary-on-base",
+      "foregroundToken": "semantic.color.text.secondary",
+      "backgroundToken": "semantic.color.surface.base",
+      "purpose": "text",
+      "standard": "wcag22_aa"
+    },
+    {
+      "id": "on-accent",
+      "foregroundToken": "semantic.color.text.on-accent",
+      "backgroundToken": "semantic.color.accent.default",
+      "purpose": "text",
+      "standard": "wcag22_aa"
+    },
+    {
+      "id": "border-on-base",
+      "foregroundToken": "semantic.color.border.subtle",
+      "backgroundToken": "semantic.color.surface.base",
+      "purpose": "non_text",
+      "standard": "wcag22_non_text"
+    }
+  ],
+  "layout": {
+    "rhythms": [
+      {
+        "step": { "value": 4, "unit": "pt" },
+        "tokenPrefix": "space.",
+        "allowedExceptions": []
+      }
+    ],
+    "touchTargets": [
+      {
+        "id": "primary-button",
+        "componentID": "button.primary",
+        "widthToken": "size.control.width",
+        "heightToken": "size.control.height",
+        "standard": "apple_hig"
+      }
+    ],
+    "requiredInsetTokens": ["size.inset.edge", "size.inset.safe-top"]
+  },
+  "icons": [
+    {
+      "id": "icon.check",
+      "semantic": "confirm",
+      "variants": ["outline", "filled"],
+      "platformNames": { "apple": "checkmark" },
+      "minimumOSVersions": { "apple": "iOS 13" },
+      "accessibilityLabel": "Confirmed",
+      "opticalSizeToken": "size.icon.medium",
+      "strokeWidthToken": "size.stroke.hairline"
+    },
+    {
+      "id": "icon.spinner",
+      "semantic": "working",
+      "variants": ["outline"],
+      "platformNames": { "apple": "arrow.triangle.2.circlepath" },
+      "accessibilityLabel": "",
+      "opticalSizeToken": "size.icon.medium",
+      "strokeWidthToken": "size.stroke.hairline"
+    }
+  ],
+  "components": [
+    {
+      "id": "button.primary",
+      "kind": "button",
+      "platforms": ["apple"],
+      "requiredStates": ["default", "pressed", "disabled", "loading"],
+      "stateOwnership": "The button owns pressed; the caller owns disabled and loading.",
+      "accessibilityLabel": "Set by the caller; the component has no label of its own.",
+      "states": [
+        {
+          "state": "default",
+          "tokens": {
+            "background": "semantic.color.accent.default",
+            "label": "semantic.color.text.on-accent",
+            "radius": "size.radius.small",
+            "height": "size.control.height"
+          }
+        },
+        {
+          "state": "pressed",
+          "tokens": {
+            "background": "semantic.color.accent.pressed",
+            "label": "semantic.color.text.on-accent"
+          },
+          "motionToken": "duration.instant",
+          "accessibilityValue": "No announcement: pressed is visual only."
+        },
+        {
+          "state": "disabled",
+          "tokens": {
+            "background": "semantic.color.surface.sunken",
+            "label": "semantic.color.text.disabled"
+          },
+          "accessibilityValue": "Dimmed, and announced as unavailable by the platform's own trait."
+        },
+        {
+          "state": "loading",
+          "tokens": {
+            "background": "semantic.color.accent.default",
+            "label": "semantic.color.text.on-accent"
+          },
+          "icon": "working",
+          "motionToken": "duration.quick",
+          "accessibilityValue": "Announced as busy."
+        }
+      ]
+    },
+    {
+      "id": "card.summary",
+      "kind": "card",
+      "platforms": ["apple"],
+      "requiredStates": ["default"],
+      "states": [
+        {
+          "state": "default",
+          "tokens": {
+            "background": "semantic.color.surface.base",
+            "border": "semantic.border.hairline",
+            "elevation": "semantic.elevation.raised",
+            "radius": "size.radius.large",
+            "padding": "space.400"
+          }
+        },
+        {
+          "state": "error",
+          "tokens": {
+            "background": "semantic.color.surface.base",
+            "border": "semantic.border.hairline",
+            "accent": "semantic.color.status.error"
+          }
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "record-expense",
+      "title": "Record an expense",
+      "entryPoints": ["ledger"],
+      "requiredKinds": ["loading", "failure", "offline", "confirmation"],
+      "destinations": [
+        { "id": "ledger", "title": "The ledger", "kind": "screen", "transitions": ["new-entry", "empty"] },
+        { "id": "empty", "title": "No entries yet", "kind": "empty", "transitions": ["new-entry"], "back": "ledger" },
+        { "id": "new-entry", "title": "New entry", "kind": "screen", "transitions": ["saving", "ledger"], "back": "ledger" },
+        { "id": "saving", "title": "Saving", "kind": "loading", "transitions": ["confirm", "save-failed", "offline-queue"] },
+        { "id": "confirm", "title": "Saved", "kind": "confirmation", "transitions": ["ledger"] },
+        { "id": "save-failed", "title": "Could not save", "kind": "failure", "transitions": ["new-entry", "saving"] },
+        { "id": "offline-queue", "title": "Queued offline", "kind": "offline", "transitions": ["ledger"] }
+      ]
+    }
+  ],
+  "motion": [
+    {
+      "id": "button-press",
+      "durationToken": "duration.instant",
+      "easingToken": "easing.standard",
+      "maximumNominalMilliseconds": 120,
+      "respectsReducedMotion": true
+    },
+    {
+      "id": "sheet-present",
+      "durationToken": "duration.settle",
+      "easingToken": "easing.overshoot",
+      "maximumNominalMilliseconds": 400,
+      "respectsReducedMotion": true,
+      "measuredScenarioID": "sheet-present"
+    }
+  ],
+  "visualEvidence": ["evidence/baseline.json"]
+}

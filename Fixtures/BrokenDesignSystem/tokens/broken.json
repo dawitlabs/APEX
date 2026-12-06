@@ -1,0 +1,60 @@
+{
+  "ok": {
+    "$type": "color",
+    "white": { "$value": "#FFFFFF" },
+    "faint": { "$value": "#C9CDD4" }
+  },
+  "cycle": {
+    "$type": "dimension",
+    "a": { "$value": "{cycle.b}" },
+    "b": { "$value": "{cycle.c}" },
+    "c": { "$value": "{cycle.a}" }
+  },
+  "dangling": {
+    "$type": "color",
+    "missing": { "$value": "{ok.nothing-here}" }
+  },
+  "mismatch": {
+    "$type": "duration",
+    "wrong": { "$value": "{cycle.a}" }
+  },
+  "unsupported": {
+    "$type": "gradient",
+    "sunrise": { "$value": [{ "color": "#FF0000", "position": 0 }] }
+  },
+  "unknown": {
+    "$type": "vibe",
+    "mood": { "$value": "bold" }
+  },
+  "space": {
+    "$type": "dimension",
+    "bare": { "$value": 16 },
+    "bad-unit": { "$value": { "value": 16, "unit": "em" } },
+    "six": { "$value": { "value": 6, "unit": "pt" } },
+    "android": { "$value": { "value": 16, "unit": "dp" } }
+  },
+  "wide": {
+    "$type": "color",
+    "p3": { "$value": { "colorSpace": "display-p3", "components": [1, 0.2, 0.1] } }
+  },
+  "no-type": {
+    "orphan": { "$value": "#123456" }
+  },
+  "no-value": {
+    "$type": "number",
+    "empty": { "$description": "declares nothing" }
+  },
+  "bad.name": {
+    "$type": "number",
+    "x": { "$value": 1 }
+  },
+  "type": {
+    "$type": "typography",
+    "incomplete": {
+      "$value": {
+        "fontFamily": "Inter",
+        "fontSize": { "value": 17, "unit": "pt" }
+      }
+    }
+  }
+}

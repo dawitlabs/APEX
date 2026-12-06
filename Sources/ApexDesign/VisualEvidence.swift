@@ -519,3 +519,44 @@ public enum PNGHeader {
         header.width <= maximumDimension && header.height <= maximumDimension
     }
 }
+
+public extension CaptureEnvironment {
+    /// A capture that does not say leaves the text scale at 1 and the layout
+    /// direction left-to-right. Every other field is required: a capture that
+    /// does not say what device or viewport it came from cannot be compared
+    /// with one that does.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            platform: try container.decode(DesignPlatform.self, forKey: .platform),
+            osVersion: try container.decode(String.self, forKey: .osVersion),
+            device: try container.decode(String.self, forKey: .device),
+            viewportWidth: try container.decode(Int.self, forKey: .viewportWidth),
+            viewportHeight: try container.decode(Int.self, forKey: .viewportHeight),
+            pixelDensity: try container.decode(Double.self, forKey: .pixelDensity),
+            appearance: try container.decode(CaptureAppearance.self, forKey: .appearance),
+            textScale: try container.decodeIfPresent(Double.self, forKey: .textScale) ?? 1,
+            locale: try container.decode(String.self, forKey: .locale),
+            layoutDirection: try container.decodeIfPresent(LayoutDirection.self, forKey: .layoutDirection) ?? .leftToRight
+        )
+    }
+}
+
+public extension ScreenshotCapture {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            screen: try container.decode(String.self, forKey: .screen),
+            component: try container.decodeIfPresent(String.self, forKey: .component),
+            state: try container.decodeIfPresent(String.self, forKey: .state),
+            environment: try container.decode(CaptureEnvironment.self, forKey: .environment),
+            mechanism: try container.decode(CaptureMechanism.self, forKey: .mechanism),
+            capturedAt: try container.decode(String.self, forKey: .capturedAt),
+            buildRevision: try container.decode(String.self, forKey: .buildRevision),
+            imagePath: try container.decodeIfPresent(String.self, forKey: .imagePath),
+            imageDigest: try container.decodeIfPresent(String.self, forKey: .imageDigest),
+            maskedRegions: try container.decodeIfPresent([MaskedRegion].self, forKey: .maskedRegions) ?? []
+        )
+    }
+}

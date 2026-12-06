@@ -1,0 +1,92 @@
+{
+  "semantic": {
+    "color": {
+      "$type": "color",
+      "text": {
+        "primary": { "$value": "{color.ink.900}", "$description": "Body and heading text." },
+        "secondary": { "$value": "{color.ink.600}" },
+        "disabled": { "$value": "{color.ink.300}" },
+        "on-accent": { "$value": "{color.paper.000}" }
+      },
+      "surface": {
+        "base": { "$value": "{color.paper.000}" },
+        "sunken": { "$value": "{color.paper.100}" }
+      },
+      "accent": {
+        "default": { "$value": "{color.signal.blue}" },
+        "pressed": { "$value": "{color.signal.blue}" }
+      },
+      "border": {
+        "subtle": { "$value": "{color.ink.450}" }
+      },
+      "status": {
+        "error": { "$value": "{color.signal.red}" },
+        "warning": { "$value": "{color.signal.amber}" },
+        "success": { "$value": "{color.signal.green}" }
+      }
+    },
+    "type": {
+      "$type": "typography",
+      "title": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontSize": "{size.type.title}",
+          "fontWeight": "{font.weight.bold}",
+          "letterSpacing": "{size.type.tracking-tight}",
+          "lineHeight": "{ratio.line-height-title}"
+        },
+        "$description": "Screen titles."
+      },
+      "body": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontSize": "{size.type.body}",
+          "fontWeight": "{font.weight.regular}",
+          "letterSpacing": "{size.type.tracking-none}",
+          "lineHeight": "{ratio.line-height-body}"
+        }
+      },
+      "caption": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontSize": "{size.type.caption}",
+          "fontWeight": "{font.weight.medium}",
+          "letterSpacing": "{size.type.tracking-none}",
+          "lineHeight": "{ratio.line-height-body}"
+        }
+      }
+    },
+    "elevation": {
+      "$type": "shadow",
+      "raised": {
+        "$value": [
+          {
+            "color": "#1011141F",
+            "offsetX": { "value": 0, "unit": "pt" },
+            "offsetY": { "value": 1, "unit": "pt" },
+            "blur": { "value": 2, "unit": "pt" },
+            "spread": { "value": 0, "unit": "pt" }
+          },
+          {
+            "color": "#10111414",
+            "offsetX": { "value": 0, "unit": "pt" },
+            "offsetY": { "value": 8, "unit": "pt" },
+            "blur": { "value": 24, "unit": "pt" },
+            "spread": { "value": -4, "unit": "pt" }
+          }
+        ],
+        "$description": "A card lifted off the base surface."
+      }
+    },
+    "border": {
+      "$type": "border",
+      "hairline": {
+        "$value": {
+          "color": "{semantic.color.border.subtle}",
+          "width": "{size.stroke.hairline}",
+          "style": "solid"
+        }
+      }
+    }
+  }
+}

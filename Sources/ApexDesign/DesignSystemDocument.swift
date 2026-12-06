@@ -624,3 +624,149 @@ public enum DesignPath {
         }
     }
 }
+
+// MARK: decoding with declared defaults
+//
+// Each of these is hand-written for one reason: a synthesized `Decodable`
+// requires every key, so a design document that leaves out an empty list would
+// be rejected rather than read. A missing collection means empty, a missing
+// enum means the documented default, and anything the owner did write is read
+// exactly as written.
+
+public extension DesignTheme {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            title: try container.decodeIfPresent(String.self, forKey: .title),
+            appearance: try container.decodeIfPresent(ThemeAppearance.self, forKey: .appearance) ?? .unspecified,
+            overrides: try container.decodeIfPresent([String: DesignJSON].self, forKey: .overrides) ?? [:],
+            platformOverrides: try container.decodeIfPresent(
+                [String: [String: DesignJSON]].self, forKey: .platformOverrides
+            ) ?? [:]
+        )
+    }
+}
+
+public extension BrandIdentity {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            name: try container.decode(String.self, forKey: .name),
+            statement: try container.decodeIfPresent(String.self, forKey: .statement),
+            protectedTokens: try container.decodeIfPresent([String].self, forKey: .protectedTokens) ?? [],
+            assets: try container.decodeIfPresent([String].self, forKey: .assets) ?? []
+        )
+    }
+}
+
+public extension SpacingRhythm {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            step: try container.decode(DimensionValue.self, forKey: .step),
+            tokenPrefix: try container.decode(String.self, forKey: .tokenPrefix),
+            allowedExceptions: try container.decodeIfPresent([String].self, forKey: .allowedExceptions) ?? []
+        )
+    }
+}
+
+public extension LayoutPolicy {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            rhythms: try container.decodeIfPresent([SpacingRhythm].self, forKey: .rhythms) ?? [],
+            touchTargets: try container.decodeIfPresent([TouchTargetDeclaration].self, forKey: .touchTargets) ?? [],
+            requiredInsetTokens: try container.decodeIfPresent([String].self, forKey: .requiredInsetTokens) ?? []
+        )
+    }
+}
+
+public extension DesignColorPair {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            description: try container.decodeIfPresent(String.self, forKey: .description),
+            foregroundToken: try container.decode(String.self, forKey: .foregroundToken),
+            backgroundToken: try container.decode(String.self, forKey: .backgroundToken),
+            purpose: try container.decodeIfPresent(ColorPairPurpose.self, forKey: .purpose) ?? .text,
+            standard: try container.decodeIfPresent(ContrastStandard.self, forKey: .standard) ?? .wcag22AA,
+            themes: try container.decodeIfPresent([String].self, forKey: .themes) ?? [],
+            fontSize: try container.decodeIfPresent(Double.self, forKey: .fontSize),
+            fontSizeUnit: try container.decodeIfPresent(FontSizeUnit.self, forKey: .fontSizeUnit),
+            bold: try container.decodeIfPresent(Bool.self, forKey: .bold) ?? false
+        )
+    }
+}
+
+public extension IconDeclaration {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            semantic: try container.decode(String.self, forKey: .semantic),
+            variants: try container.decodeIfPresent([IconVariant].self, forKey: .variants) ?? [.outline],
+            platformNames: try container.decodeIfPresent([String: String].self, forKey: .platformNames) ?? [:],
+            minimumOSVersions: try container.decodeIfPresent([String: String].self, forKey: .minimumOSVersions) ?? [:],
+            accessibilityLabel: try container.decodeIfPresent(String.self, forKey: .accessibilityLabel),
+            mirrorsInRightToLeft: try container.decodeIfPresent(Bool.self, forKey: .mirrorsInRightToLeft) ?? false,
+            opticalSizeToken: try container.decodeIfPresent(String.self, forKey: .opticalSizeToken),
+            strokeWidthToken: try container.decodeIfPresent(String.self, forKey: .strokeWidthToken)
+        )
+    }
+}
+
+public extension ComponentStateDeclaration {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            state: try container.decode(ComponentState.self, forKey: .state),
+            tokens: try container.decodeIfPresent([String: String].self, forKey: .tokens) ?? [:],
+            icon: try container.decodeIfPresent(String.self, forKey: .icon),
+            motionToken: try container.decodeIfPresent(String.self, forKey: .motionToken),
+            accessibilityValue: try container.decodeIfPresent(String.self, forKey: .accessibilityValue)
+        )
+    }
+}
+
+public extension ComponentContract {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            kind: try container.decode(String.self, forKey: .kind),
+            platforms: try container.decodeIfPresent([DesignPlatform].self, forKey: .platforms) ?? [],
+            requiredStates: try container.decodeIfPresent([ComponentState].self, forKey: .requiredStates) ?? [.default],
+            states: try container.decodeIfPresent([ComponentStateDeclaration].self, forKey: .states) ?? [],
+            stateOwnership: try container.decodeIfPresent(String.self, forKey: .stateOwnership),
+            accessibilityLabel: try container.decodeIfPresent(String.self, forKey: .accessibilityLabel)
+        )
+    }
+}
+
+public extension FlowDestination {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            title: try container.decodeIfPresent(String.self, forKey: .title),
+            kind: try container.decodeIfPresent(FlowDestinationKind.self, forKey: .kind) ?? .screen,
+            transitions: try container.decodeIfPresent([String].self, forKey: .transitions) ?? [],
+            back: try container.decodeIfPresent(String.self, forKey: .back)
+        )
+    }
+}
+
+public extension FlowContract {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            title: try container.decodeIfPresent(String.self, forKey: .title),
+            entryPoints: try container.decodeIfPresent([String].self, forKey: .entryPoints) ?? [],
+            destinations: try container.decodeIfPresent([FlowDestination].self, forKey: .destinations) ?? [],
+            requiredKinds: try container.decodeIfPresent([FlowDestinationKind].self, forKey: .requiredKinds) ?? []
+        )
+    }
+}
