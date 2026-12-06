@@ -165,6 +165,45 @@ on-device model evidence, and authorization as a lifecycle contract.
   Google Play compliance
   ([limitations.md](Documentation/ecosystem/limitations.md)).
 
+## Shipped — Certification
+
+The release gate. One question — is this build allowed out? — answered from
+evidence, by a module that cannot spawn a process
+([ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)).
+
+- `apex certify plan | inspect | import | gate | report`. `gate` is the only
+  one that judges; `report` renders the same verdict and exits 0.
+- A four-stage release policy with **no inheritance**, eighteen requirements,
+  and a mandatory requirement that needs a rationale. A stage with no
+  requirements cannot pass.
+- **Seven outcomes, five of which are not a pass**, with `unsupported` ("run
+  this on a machine that can") and `not_executed` ("run this") kept separate
+  and both failing a mandatory gate — so an Apple `production` gate cannot pass
+  on this host, which is the correct answer rather than a gap.
+- Waivers that are explicit, scoped, time-bounded, approved by a named party,
+  applied **after** a requirement is judged and only to a result that did not
+  pass, so the record always carries what the outcome would have been.
+- Artifact inspection for `.ipa`, `.xcarchive`, `.app`, `.apk` and `.aab` that
+  **extracts nothing, executes nothing and writes nothing**: thirteen archive
+  defects, four bounds, a local-header name check, and contents left unread on
+  an artifact whose entry names cannot be trusted.
+- **Three binary formats deliberately not decoded** — DEFLATE, binary property
+  lists, binary and protobuf `AndroidManifest.xml` — each with its consequence
+  stated and its owner tool named.
+- Eight signature distinctions, a `permissionSource` that is `not_read` when it
+  is not read, and no signing material touched at all.
+- Digests recomputed by the gate rather than trusted from the document, in six
+  states of which one establishes anything, and that one is content identity
+  rather than provenance.
+- **Terminal escape injection fixed**, by the type-level separation the
+  Markdown path always had rather than by a sanitizer at the output boundary.
+- Test accounting from the toolchain's own `--xunit-output`, so registered,
+  executed, skipped and failed are four numbers rather than one guess.
+- What Certification does **not** do: build, sign, submit, upload, extract,
+  execute, install, download, decode a binary manifest, read a signing key,
+  call a store API, or establish that an application works
+  ([limitations.md](Documentation/certification/limitations.md)).
+
 ## Next — the Swift concurrency check Round 04 proposed and did not build
 
 Round 04's write-up proposed verifying Swift 6 strict concurrency and it was

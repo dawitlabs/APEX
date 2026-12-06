@@ -12,6 +12,9 @@ On-device intelligence — BrokenEcosystemFixture (.apex/intelligence.json)
   tagger    [core_ml]
       artifact: Models/Tagger.onnx
       bytes: declared 4096, on disk 59
+      sha256: unavailable
+        declared not-a-digest
+        the declared digest is not 64 lowercase hex digits, so it is not a SHA-256 and nothing was compared against it
       metrics: intelligence.inference.accuracy, intelligence.inference.warm.latency
       defect high [artifact_size_mismatch]
         declaredByteCount is 4096 but the artifact is 59 bytes, so the document does not describe this file
@@ -39,7 +42,7 @@ On-device intelligence — BrokenEcosystemFixture (.apex/intelligence.json)
 8 defect(s), 3 detail(s) APEX could not check, across 1 declared model(s).
 
 - APEX parses no model artifact in any format. The declared inputs, outputs, shapes, data types and quantization are the owner's claims, and nothing here checks them against the bytes.
-- A declared SHA-256 is validated for shape only. APEX does not recompute it, so a digest that is well formed and wrong is indistinguishable here from one that is right.
+- A declared SHA-256 is validated for shape, and recomputed from the artifact's bytes where a hashing backend is available. A match establishes content identity against the declared digest; it does not establish that any particular publisher produced those bytes.
 - No model was loaded and no inference was run, on any device. Every performance figure for a model reaches APEX through 'apex benchmark import' and is labelled external_tool / mobile_application.
 - APEX reports no accuracy, precision, recall or F1 figure, and quantization is never described as having preserved accuracy. Model quality needs a labelled dataset and a task-specific evaluation method, and APEX has neither.
 

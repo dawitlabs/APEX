@@ -1,0 +1,60 @@
+# The same candidate at production, which fails — and must. physical_device_testing and signature_verified report unsupported because this host has no device and no signing toolchain, and a mandatory requirement with unsupported fails the gate rather than passing with a caveat.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex certify gate /workspace/Fixtures/ReleaseCandidateProject --stage production
+apex 0.1.0 — release certification
+Project:   Ledger
+Candidate: ledger-1.4.0-rc1
+Stage:     production
+Platform:  portable
+App:       com.example.ledger 1.4.0
+Policy:    .apex/release.json
+Verdict:   FAILED  (3 blocker(s), 0 waived, 12 requirement(s))
+
+Requirements
+  PASS         native_compilation  (mandatory)
+      swiftpm built Ledger in release and succeeded
+      evidence: local_execution
+  PASS         native_tests_executed  (mandatory)
+      2 test(s) executed across 1 record(s) (swift-testing)
+      evidence: local_execution
+  PASS         no_failed_tests  (mandatory)
+      every test record reports 0 failures
+      evidence: local_execution
+  FAIL         physical_device_testing  (mandatory)
+      every destination is a simulator, an emulator or the host: host
+  INCOMPLETE   signature_verified  (mandatory)
+      the candidate carries no signature evidence
+  NOT RUN      security_rules  (mandatory)
+      no audit report was read, so no rule is known to have run. Pass --audit-report with 'apex audit --json' output
+  PASS         artifact_digest_verified  (mandatory)
+      the artifact hashes to the expected 04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95
+      evidence: local_execution
+  PASS         artifact_correspondence  (mandatory)
+      the inspected artifact is the one the build produced (04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95)
+      evidence: local_execution
+  PASS         source_correspondence  (mandatory)
+      every record names revision <revision> and the tree was clean
+      evidence: local_execution
+  PASS         application_identifier  (mandatory)
+      the artifact's identifier is 'com.example.ledger'
+      evidence: local_execution
+  PASS         application_version  (mandatory)
+      the artifact's marketing version is '1.4.0'
+      evidence: local_execution
+  PASS         waivers_reviewed  (mandatory)
+      no waiver is in force
+      evidence: declared
+
+Limitations
+  - APEX certification is not approval by Apple or Google. It evaluates the engineering requirements this project declared in its own release policy, and nothing else. No store API was called and no review guideline was evaluated.
+  - A gate that passes using only portable evidence is not evidence of a certified native application. Native compilation, native test execution and signature verification are separate requirements, and a policy that does not declare them has not checked them.
+
+A production gate establishes that every requirement this policy declares mandatory for production was met by evidence APEX could read. It is not approval by Apple or Google, and APEX grants no approval of any kind.
+
+$ echo $?
+1

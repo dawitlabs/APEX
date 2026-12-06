@@ -25,7 +25,9 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0018](0018-visual-comparison-boundary.md) | Screenshot evidence without an image decoder | Accepted |
 | [0019](0019-ecosystem-module-architecture.md) | Ten evidence levels, one module, and no guessed platform facts | Accepted |
 | [0020](0020-intelligence-evidence-boundary.md) | On-device model evidence without a model parser | Accepted |
+| [0021](0021-certification-module-architecture.md) | A release gate over evidence, with no build service and no decoded binary | Accepted |
 
 ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
 when a second ecosystem actually arrived: it extends 0004 rather than reversing
 it, because a static registry is not a plugin system.
+

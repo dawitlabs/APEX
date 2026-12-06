@@ -5,8 +5,8 @@
 Dependencies run one way, with no cycles. A module exists only where it has an
 implemented responsibility.
 
-Thirteen targets, in thirteen declared layers. The graph below is not a
-description: it is declared in `.apex/config.json` as 13 layers and 105
+Fourteen targets, in fourteen declared layers. The graph below is not a
+description: it is declared in `.apex/config.json` as 14 layers and 125
 forbidden edges, derived from the manifest by
 `scripts/generate-architecture-policy.sh` rather than hand-written, and
 `arch.forbidden-import` and `arch.layer-cycle` are mandatory rules, so
@@ -16,6 +16,8 @@ forbidden edges, derived from the manifest by
 ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
                    │            ▲   ▲        ◀── ApexEcosystem ◀────────────────────┤
+                   │            │   │            ▲                                 │
+                   │            │   │       ◀── ApexCertification ◀────────────────┤
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
                    │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
                    │                  ▲                                            │
@@ -33,6 +35,7 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
 | `ApexExperience` | The interaction trace format, twenty-seven invariants, eighteen derived metrics, the contrast calculator, the accessibility evaluator, two rules | **How to run a process**, and what the application actually did |
 | `ApexDesign` | Design tokens and their resolution, the nine contract areas, twelve checks and rules, five export renderers, screenshot evidence, the review record | **How to run a process**, and how anything looks |
 | `ApexEcosystem` | Forty-one platform capability descriptors, the ten evidence levels, the bounded property-list and Android-manifest readers, the capability policy, the declared-model document, three rules | **How to run a process**, every platform version fact, and what a model contains |
+| `ApexCertification` | The release-candidate schema, the four-stage policy, eighteen requirements, seven outcomes, waivers, the ZIP central-directory reader, the Mach-O reader, the Apple and Android artifact inspectors, the native verification plan | **How to run a process**, DEFLATE, binary property lists, binary `AndroidManifest.xml`, and anything a store would decide |
 | `ApexPerformance` | Metrics, statistics, benchmark definitions and evidence, comparison, budgets, the evidence store, external import | **How to run a process** |
 | `ApexBenchmark` | `posix_spawn` plus a blocking `wait4`, the host environment readers, the benchmark runner | Reporting, and any particular language |
 | `ApexReporting` | Persisting run records, rendering them, comparing two of them, rendering findings and benchmark evidence | How checks work, and **how to run a process** |
@@ -43,7 +46,7 @@ reachable from reporting. Adding an ecosystem is a new target plus one line in
 `Sources/ApexCLI/Adapters.swift`. There is no plugin loader and no runtime
 registration ([ADR 0008](../decisions/0008-static-adapter-registry.md)).
 
-Five rules keep this honest:
+Six rules keep this honest:
 
 - **Reporting cannot execute anything.** `ApexReporting` depends on `ApexCore`,
   `ApexDiscovery`, `ApexSentinel` and `ApexPerformance`, and on none of
@@ -54,6 +57,16 @@ Five rules keep this honest:
   performance layer was deliberately split in two so that adding benchmark
   rendering did not give this away
   ([ADR 0014](../decisions/0014-performance-module-split.md)).
+
+- **The release gate cannot run a process.** `ApexCertification` depends on
+  `ApexCore`, `ApexDiscovery`, `ApexSentinel` and `ApexEcosystem`, and on
+  neither `ApexVerification` nor `ApexBenchmark`. So the module that decides
+  whether a build may ship cannot build it, test it, sign it or hash it: the
+  digests it judges are computed by the CLI and handed in as values, and the
+  other engines' results arrive as an `ExternalEvidenceSummary` the CLI fills
+  in from JSON reports the caller names. The gate is re-derivable anywhere from
+  the candidate plus the policy, which is the point
+  ([ADR 0021](../decisions/0021-certification-module-architecture.md)).
 
 - **Neither policy nor performance evidence can run a process.**
   `ApexSentinel` and `ApexPerformance` are both below the modules that execute:

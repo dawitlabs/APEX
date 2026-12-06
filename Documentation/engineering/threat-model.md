@@ -643,12 +643,56 @@ HTML without a sanitizer.
 JSON output is not escaped and does not need to be: `JSONEncoder` encodes a
 string as a string.
 
-**Terminal output is a separate problem this fix does not solve.** `SafeText`
-is applied on the Markdown path; the terminal renderers emit their own ANSI
-escape sequences for colour, and an injected escape in project text is
-indistinguishable at the output boundary from the renderer's own. The mitigation
-available today is `--json` or `--no-color` for untrusted input, and it is
-recorded as an outstanding defect rather than described as handled.
+### Terminal escape injection
+
+**Fixed in Round 07.** Earlier rounds recorded this as an open defect, on the
+reasoning that a sanitizer at the output boundary cannot tell an escape APEX
+wrote from one a project name carried in. That reasoning is correct about the
+output boundary and was the wrong conclusion: the answer is the same one the
+Markdown path has always used, which is to separate structure from value in the
+type system rather than at the end of a pipe.
+
+`TerminalLine` is that separation, and it is the exact analogue of
+`MarkdownLine`:
+
+- a string **literal** in a renderer's own source is structure;
+- every **interpolated** value goes through `SafeText.plain`, which strips C0
+  and C1 controls, DEL, line and paragraph separators, zero-width and invisible
+  characters, bidirectional overrides and isolates, and folds newlines and tabs
+  to spaces;
+- `TerminalLine(raw:)` is the one escape hatch, it is greppable, and it is how
+  APEX's own styling gets in;
+- `TerminalLine.styled(_:_:color:)` is the **only** function in the codebase
+  that emits an ANSI sequence, and it sanitizes its value **before** wrapping
+  it.
+
+That last point is what makes `--no-color` safe by construction rather than by
+accident: with colour off, `styled` emits the sanitized text and nothing else,
+so the coloured and uncoloured outputs differ only by APEX's own escapes.
+
+What this stops, each with a test: a colour sequence; cursor movement, home,
+clear-screen, clear-line, scroll and alternate-screen; a cursor-position query,
+which writes to the reading terminal's **stdin**; a carriage return
+overwriting a count APEX already printed; an embedded newline splitting one
+value into two report rows; an OSC 8 hyperlink; an OSC 52 clipboard write,
+which terminals that honour it perform without a prompt; an OSC 0 window-title
+change; a single-byte C1 CSI for a terminal in eight-bit mode; a
+right-to-left override reordering a rendered line; and zero-width characters
+hiding part of a value. Legitimate Unicode — accents, CJK, emoji, Ethiopic —
+is preserved.
+
+`scripts/mutation-tests.sh certification-terminal-escaping-bypassed` removes
+the sanitizer from the interpolation and fails if the suite stays green.
+
+JSON output is deliberately **not** sanitized: `JSONEncoder` escapes an escape
+byte as `\u001b`, so the document is faithful and a terminal printing it is
+still not driven by it. That is why `--json` remains the right answer for input
+that will be processed further.
+
+**What it does not fix.** A report is still untrusted content wherever it
+lands. A terminal emulator with a non-standard extension, a log viewer that
+re-interprets text, or a chat client that linkifies output is outside this
+boundary.
 
 ### Cross-account data in capability and authorization evidence
 
@@ -717,11 +761,65 @@ project.
 injection above: APEX guarantees that it does not introduce structure, not that
 the result is safe for every renderer.
 
-**Terminal output is not escaped.** An ANSI escape sequence in project text
-cannot be distinguished at the output boundary from the renderer's own colour
-codes. Use `--json` or `--no-color` for input you do not trust.
+**Sanitized terminal output is not a safe log.** APEX no longer lets project
+text introduce an escape sequence into its terminal output — see terminal
+escape injection above — but a report is still untrusted content wherever it
+lands, and a viewer with its own extensions is outside the boundary.
 
 **A capability inventory is not an integration guarantee.** A satisfied
 requirement means a signal was found in a file somebody committed. It is not
 evidence that the capability is in the built product, available on a device,
 granted by a user, or that any native code ran.
+
+**A certification pass is not store approval, and a digest is not provenance.**
+See [certification](#release-artifacts-as-attacker-adjacent-input) below and
+[Documentation/certification/limitations.md](../certification/limitations.md).
+
+### Release artifacts as attacker-adjacent input
+
+An artifact handed to `apex certify inspect` is the most attacker-adjacent
+input APEX reads: a ZIP file whose central directory, entry names, declared
+sizes, modes and offsets are all chosen by whoever built it.
+
+**Nothing is extracted, nothing is executed and nothing is written.** There is
+no `unzip`, no write to a path taken from an entry name, no symbolic link
+followed and no temporary directory. The reader parses the central directory
+and reads **stored** entries at bounded offsets. That removes path traversal,
+absolute-path writes, symlink writes and zip-bomb expansion *structurally*
+rather than by a check: a traversing name has nowhere to traverse to, and
+nothing is inflated.
+
+Thirteen archive defects are still reported, because a consumer of the report
+might extract the archive themselves, and because an archive whose entry names
+cannot be trusted is one whose bytes cannot be attributed to a name. An
+artifact carrying any of the twelve blocking defects is inventoried in full and
+its **contents are not read**, and the command exits non-zero.
+
+Four bounds cap the work: 2 GiB of archive, 16 MiB of central directory —
+the one allocation driven by the archive's own claim — 100,000 entries, and
+4 MiB per entry read. Every size and mode in the inventory is what the writer
+**declared**, so a ratio-based refusal catches an archive that admits its
+expansion and not one that understates it.
+
+Reading a stored entry re-reads the **local file header** at the offset the
+central directory gave and refuses when the two names disagree. That mismatch
+is the one way an archive could get APEX to attribute bytes to a name they do
+not belong to, and a test proves the refusal.
+
+Three binary formats are deliberately not decoded — DEFLATE, binary property
+lists, and binary or protobuf `AndroidManifest.xml` — because each would be a
+hand-rolled binary parser over exactly this input. The consequences are stated
+in the report rather than worked around, and the owner action is named:
+`plutil -convert xml1`, `aapt2 dump badging`.
+
+**No signing material is touched.** No private key is read, no certificate is
+created, no signing setting is changed, no store credential is requested,
+nothing is uploaded and nothing is submitted. A `_CodeSignature` directory, an
+`embedded.mobileprovision` and a `META-INF/*.RSA` are files whose presence
+means a signing tool ran; verification needs `codesign` or `apksigner`, and
+without those the state is `verification_unavailable`.
+
+**Paths in a release candidate are project-relative.** `Provenance.recordablePath`
+keeps an absolute path out of a document that gets attached to a pull request:
+a path outside the project is recorded as its file name alone, so a candidate
+written on one machine does not carry its author's filesystem layout.

@@ -386,6 +386,90 @@ And APEX has contacted no push service, sent no notification, read nobody's
 health data, started no simulator or emulator, and touched no device. Those are
 not mitigations. They are things it cannot do.
 
+## Using APEX's certification evidence
+
+`apex certify gate` answers one question — is this build allowed out? — and the
+answer is **always scoped to one stage and to the requirements the project
+itself declared for it.**
+
+**A pass is not approval.** No store API was called, no Apple or Google system
+was consulted, and nothing establishes that the application works. Write
+"passed the `internal_testing` gate on the project's own declared
+requirements", never "certified", "store ready" or "Apple approved".
+
+**Quote the outcome.** Seven exist and five are not a pass:
+
+| Outcome | Means | A mandatory requirement |
+| --- | --- | --- |
+| `passed` | the evidence satisfied it | passes |
+| `failed` | the evidence contradicted it | fails |
+| `incomplete` | partial evidence; something needed was missing | fails |
+| `unsupported` | run this on a machine that can | fails |
+| `not_executed` | run this | fails |
+| `inconclusive` | evidence was present and established neither way | fails |
+| `waived` | it did not pass, and somebody accepted that | passes |
+
+`unsupported` and `not_executed` are deliberately different answers, and
+neither is a limitation to route around. On this host an Apple or Android
+`production` gate **cannot** pass, because `physical_device_testing` and
+`signature_verified` need a device and a signing toolchain. That is the correct
+outcome. Do not make a gate green by passing `--stage development`, by
+dropping a requirement, by marking one advisory or by writing a waiver.
+
+**A waiver is not a pass.** It is applied after the requirement is judged and
+only to a result that did not pass, so the record always carries what the
+outcome would have been. Report the underlying outcome, the approver and the
+expiry, never "waived, so it passed".
+
+**A report nobody passed in is not a clean report.** A requirement naming
+Sentinel rules, design checks, accessibility evidence or capabilities reports
+`not_executed` when the matching `--*-report` was not given, and a rule absent
+from an audit report did not run. An absent finding count is not a count of
+zero.
+
+**Five distinctions about an artifact**, each of which has its own field
+because collapsing it is the characteristic mistake here:
+
+1. **Nothing is extracted and nothing is executed.** The reader parses the ZIP
+   central directory and reads stored entries at bounded offsets. Do not write
+   that APEX unzipped, inflated, extracted or ran anything, and do not add code
+   that does.
+2. **A digest match is content identity, not provenance.** Six states exist and
+   only `matched` establishes anything; `declared` establishes nothing about
+   the bytes. The gate recomputes every digest rather than trusting the
+   document — do not "optimise" that away.
+3. **A signature structure present is not a verified signature.** A
+   `_CodeSignature` directory, an `embedded.mobileprovision` and a
+   `META-INF/*.RSA` mean a signing tool ran. Verification needs `codesign` or
+   `apksigner`; without them the state is `verification_unavailable`. A signed
+   entitlement is not a source `.entitlements` entry, and `permissionSource`
+   carries which one you have: `signed_artifact`, `source_file` or `not_read`.
+4. **`not_read` is not "none".** An APK's permissions live in a binary manifest
+   APEX does not decode, so neither presence nor absence of any permission is
+   established. Never write "no permissions found" or "the app requests these
+   permissions" from an APK.
+5. **An architecture is not a platform.** An `arm64` slice may target a device,
+   a simulator or macOS, and only the load command says which. A simulator test
+   result is never described as a device measurement.
+
+**Three binary formats are deliberately not decoded** — DEFLATE, binary
+property lists, and binary or protobuf `AndroidManifest.xml`. Do not add a
+decoder for any of them, do not guess a field by scanning for strings, and do
+not report a figure APEX did not read. Each has a named owner tool
+(`plutil -convert xml1`, `aapt2 dump badging`) and that belongs in the report.
+
+**Nothing touches signing material.** No private key is read, no certificate
+created, no signing setting changed, no store credential requested, nothing
+uploaded, nothing submitted, nothing dispatched to a device farm, and nothing
+installed or downloaded to work around a missing tool. Those are not
+mitigations; they are things APEX does not do, and adding one is an ADR.
+
+Read
+[Documentation/certification/limitations.md](Documentation/certification/limitations.md)
+and
+[ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)
+before writing a sentence about what a certification establishes.
+
 ## Authorization
 
 Evaluating a manifest, building, running tests, or running a benchmark executes
@@ -556,13 +640,30 @@ source file gets counted twice.
   accumulates `MarkdownLine`, so interpolated project text is escaped and a
   literal in the renderer's own source is structure. `\(raw:)` is the
   deliberate escape hatch; if you reach for it, escape the values yourself.
+- Do not build a terminal report line from a `String` variable either. Every
+  terminal renderer accumulates `TerminalLine`, which runs each interpolated
+  value through `SafeText.plain`, and `TerminalLine.styled` is the only
+  function in the codebase that emits an ANSI sequence — applied to a value it
+  has already sanitized, which is what makes `--no-color` safe by construction
+  rather than by accident. Terminal ANSI injection was Round 06's open defect
+  and is fixed; do not reintroduce it by writing a `String` into
+  `Terminal.writeDocument`, and do not describe it as still open.
 - Do not claim a report is safe to render because it is escaped. APEX
-  guarantees only that it does not introduce Markdown or HTML structure, and
-  terminal ANSI injection is an open defect: `--json` or `--no-color` for input
-  you do not trust.
+  guarantees only that it does not introduce Markdown, HTML or terminal
+  structure; what a downstream renderer does is outside the boundary, so
+  `--json` for input you do not trust.
 - Do not overwrite a file in a project that does not carry APEX's generated
   header, and do not write a token file into a project except on an explicit
   export or migration.
 - Do not install a toolchain, pull an image, or make a network call to work
   around a missing capability. Report the blocker instead; that is the whole
   point of the `unsupported` outcome.
+- Do not call a build certified, signed, approved or store-ready, and do not
+  make a gate pass by changing its stage, dropping a requirement, marking one
+  advisory or writing a waiver
+  ([ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)).
+- Do not extract an archive, execute anything out of one, write a path taken
+  from an entry name, or add a DEFLATE, binary-plist or binary-manifest
+  decoder. Do not trust a declared digest instead of recomputing it.
+- Do not read a signing key, create a certificate, change a signing setting,
+  request a store credential, upload an artifact or submit anything.

@@ -1,0 +1,50 @@
+# Every way a release candidate can fail, in one fixture: a build that never ran, a test record with zero executed tests, a digest that does not match the bytes on disk, a dirty working tree, an expired waiver and a report nobody passed in. Each failure names its own reason. Exits 1.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex certify gate /workspace/Fixtures/BrokenReleaseCandidate --stage internal_testing
+apex 0.1.0 — release certification
+Project:   BrokenLedger
+Candidate: broken-ledger-2.0.0-rc1
+Stage:     internal_testing
+Platform:  apple
+App:       com.example.ledger.staging 1.3.9
+Policy:    .apex/release.json
+Verdict:   FAILED  (7 blocker(s), 0 waived, 7 requirement(s))
+
+Requirements
+  FAIL         native_tests_executed  (mandatory)
+      the newest test evidence was recorded 852.5 hours ago, over the 168-hour bound this requirement declares
+  INCONCLUSIVE no_failed_tests  (mandatory)
+      every test record reports 0 failures and none reports a test that ran, so no test existed to fail
+      evidence: imported
+  FAIL         source_correspondence  (mandatory)
+      the working tree was dirty when this evidence was recorded, so the artifact cannot be attributed to <revision>
+      evidence: declared
+  FAIL         artifact_digest_verified  (mandatory)
+      the artifact's digest does not match: the artifact's bytes hash to 5dad8e48466570effb34fe670f33e254a6be40783bcbec506ce7f13756871392, not to the declared 8888888888888888888888888888888888888888888888888888888888888888: this is not the file the declaration describes
+      evidence: local_execution
+  FAIL         artifact_correspondence  (mandatory)
+      the build produced 9999999999999999999999999999999999999999999999999999999999999999 and the inspected artifact is 5dad8e48466570effb34fe670f33e254a6be40783bcbec506ce7f13756871392: these are different files
+      evidence: imported
+  INCOMPLETE   application_identifier  (mandatory)
+      no identifier was read from an artifact, so the candidate's declared 'com.example.ledger.staging' was not confirmed against anything
+  FAIL         waivers_reviewed  (mandatory)
+      1 waiver(s) expired: no_failed_tests
+      evidence: declared
+
+Waivers not in force (1)
+  no_failed_tests: expired <timestamp> or declared for another stage
+
+Limitations
+  - APEX certification is not approval by Apple or Google. It evaluates the engineering requirements this project declared in its own release policy, and nothing else. No store API was called and no review guideline was evaluated.
+  - A gate that passes using only portable evidence is not evidence of a certified native application. Native compilation, native test execution and signature verification are separate requirements, and a policy that does not declare them has not checked them.
+  - Evidence marked imported reached APEX as a document. It carries no signature and no attestation, so it establishes what the document claims rather than that a run produced it.
+
+An internal-testing gate establishes the evidence a build going to named testers needs. It is not a production certification.
+
+$ echo $?
+1

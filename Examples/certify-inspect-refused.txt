@@ -1,0 +1,32 @@
+# An artifact APEX refuses to read, and why. The refusal is the answer: nothing was extracted, nothing was guessed, and the exit code is 1.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex certify inspect /workspace/Fixtures/ReleaseCandidateProject/artifacts/ledger-1.4.0.bin
+this artifact was not read in full: malformed_metadata: no ZIP end-of-central-directory signature in the last 30 bytes, so this is not a ZIP archive APEX can read
+apex 0.1.0 — artifact inspection
+Artifact: ledger-1.4.0.bin [other]
+Bytes:    30
+SHA-256:  computed via sha256sum
+          04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95
+Identity: not read from the artifact
+
+Refused
+  malformed_metadata: no ZIP end-of-central-directory signature in the last 30 bytes, so this is not a ZIP archive APEX can read
+
+Archive
+  entries:              0
+  declared uncompressed: 0 bytes
+  unsafe [malformed_metadata]
+    no ZIP end-of-central-directory signature in the last 30 bytes, so this is not a ZIP archive APEX can read
+
+Limitations
+  - Nothing was extracted and nothing was executed. APEX reads the central directory and, for stored entries only, bytes at a bounded offset; it writes no file and creates no temporary directory.
+  - APEX implements no DEFLATE decoder. A stored entry's bytes are read directly; a compressed entry's contents are reported as not read, naming the method, rather than decoded by hand.
+  - Every size, CRC and permission bit here is what the archive's writer declared. A ratio-based refusal catches an archive that admits its expansion and not one that understates it, because nothing was inflated to check.
+
+$ echo $?
+1

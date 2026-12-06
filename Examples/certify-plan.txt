@@ -1,0 +1,160 @@
+# What genuine native verification would take, and what this host can actually do. Seventeen steps, each with its blocker, its owner, its commands and whether it costs money. Nothing is installed and nothing is dispatched; the command always exits 0.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex certify plan /workspace/Fixtures/ReleaseCandidateProject
+apex 0.1.0 — native verification plan
+Project: Ledger
+Host:    Linux x86_64
+Steps:   2 available here, 16 blocked
+
+apple
+  blocked   apple.host  A macOS host
+      requires: macOS 14 or later on Apple hardware, or a hosted macOS runner
+      blocker:  this host is Linux x86_64. Xcode runs only on macOS, and no amount of configuration changes that
+      owner:    run the Apple lane on a Mac the owner controls, or on a hosted macOS runner. A hosted runner is billed per minute
+      cost:     paid service
+      $ sw_vers
+  blocked   apple.xcode  Xcode with the iOS SDK and a simulator runtime
+      requires: Xcode 16 or later, its command line tools, and one iOS simulator runtime
+      blocker:  no 'xcodebuild' on PATH
+      owner:    install Xcode from the App Store or developer.apple.com, then 'sudo xcode-select -s /Applications/Xcode.app'
+      download: about 12000 MB (estimate, not measured)
+      $ xcode-select -p
+      $ xcodebuild -version
+      $ xcodebuild -showsdks
+      $ xcrun simctl list runtimes
+  blocked   apple.scheme-discovery  The project's schemes, destinations and configurations
+      requires: Xcode, and the project or workspace
+      blocker:  no 'xcodebuild' on PATH, so no scheme list was obtained
+      owner:    run these and record the scheme, configuration and destination the release uses; APEX takes them as arguments rather than guessing
+      $ xcodebuild -list -json -project <project>.xcodeproj
+      $ xcodebuild -list -json -workspace <workspace>.xcworkspace
+      $ xcodebuild -showdestinations -scheme <scheme>
+  blocked   apple.cocoapods  Resolved CocoaPods dependencies, where the project uses them
+      requires: CocoaPods, and a committed Podfile.lock
+      blocker:  no 'pod' on PATH
+      owner:    run 'pod install' yourself. APEX does not install pods, does not resolve dependencies implicitly and does not migrate a CocoaPods project to SwiftPM: all three change the project
+      download: about 500 MB (estimate, not measured)
+      $ pod --version
+      $ pod install --repo-update
+      $ xcodebuild -workspace <name>.xcworkspace -scheme <scheme>
+  blocked   apple.build  Native compilation
+      requires: Xcode, a scheme and a destination
+      blocker:  no 'xcodebuild' on PATH, so nothing was compiled and the build requirement reports unsupported rather than passing
+      owner:    an Xcode build phase or project script is executable code the project controls; run this only on a project you trust, and APEX requires --allow-build before it will run one
+      $ xcodebuild build -scheme <scheme> -configuration Release -destination 'generic/platform=iOS' -resultBundlePath build.xcresult
+  blocked   apple.test  XCTest execution and a result bundle
+      requires: Xcode and a simulator runtime, or a provisioned device
+      blocker:  no 'xcodebuild' on PATH, so no test ran and no result bundle exists
+      owner:    capture the .xcresult and hand it to 'apex certify import'. APEX parses no XCResult format it has not run against a real bundle
+      $ xcodebuild test -scheme <scheme> -destination 'platform=iOS Simulator,name=iPhone 16' -resultBundlePath test.xcresult
+      $ xcrun xcresulttool get test-report summary --path test.xcresult --format json
+  blocked   apple.xcresulttool  Structured XCResult extraction
+      requires: xcrun xcresulttool, whose output format differs between Xcode versions
+      blocker:  no 'xcrun' on a macOS host, so no result bundle has ever been read by this build of APEX
+      owner:    record 'xcresulttool version' with the first bundle: the JSON APEX would parse is version-dependent, and APEX claims support for no format it has not seen
+      $ xcrun xcresulttool version
+      $ xcrun xcresulttool get test-report summary --path <bundle>.xcresult --format json
+      $ xcrun xcresulttool get test-report tests --path <bundle>.xcresult --format json
+  blocked   apple.signature  Signature and entitlement verification
+      requires: codesign and security, on macOS
+      blocker:  no 'codesign' on a macOS host, so signature verification reports unsupported and the presence of a _CodeSignature directory is all APEX can observe
+      owner:    run these on the signed artifact. APEX reads no private key, creates no certificate and changes no signing setting
+      needs signing material the owner holds
+      $ codesign --verify --deep --strict --verbose=2 <app>
+      $ codesign -d --entitlements :- <app>
+      $ codesign -dvv <app>
+      $ security cms -D -i <app>/embedded.mobileprovision
+  blocked   apple.device  Physical-device testing
+      requires: a provisioned iOS device, or a device farm
+      blocker:  APEX has no device and does not look for one. A simulator result is a simulator result and the gate's physicalDeviceTesting requirement will not accept it
+      owner:    run the suite on a device the owner holds, or on a device farm. A farm is billed per device-minute and an Apple Developer Program membership is 99 USD a year
+      cost:     paid service
+      needs a physical device
+      needs signing material the owner holds
+      $ xcrun devicectl list devices
+      $ xcodebuild test -scheme <scheme> -destination 'platform=iOS,id=<udid>'
+
+android
+  blocked   android.jdk  A JDK
+      requires: JDK 17 or 21
+      blocker:  no 'java' on PATH
+      owner:    install a JDK 17 or 21 build
+      download: about 200 MB (estimate, not measured)
+      $ java -version
+      $ javac -version
+  blocked   android.kotlinc  The Kotlin compiler
+      requires: kotlinc 2.x
+      blocker:  no 'kotlinc' on PATH. This is the blocker that keeps four Kotlin tests reporting as skipped and the Kotlin lane conditional
+      owner:    install the Kotlin compiler, or run the Kotlin lane in a container that ships it. APEX downloads no toolchain
+      download: about 120 MB (estimate, not measured)
+      $ kotlinc -version
+      $ kotlinc <sources> -d out
+  blocked   android.gradle  A Gradle distribution and the project's real task names
+      requires: Gradle, or the project's wrapper
+      blocker:  no 'gradle' on PATH, and APEX will not run a project's './gradlew' without authorization
+      owner:    list the real task names with 'gradle tasks --all' and name them explicitly. No two Android projects have the same variants, and APEX assumes none. A cached, skipped, up-to-date or NO-SOURCE task is not a fresh execution and APEX will not count one
+      download: about 150 MB (estimate, not measured)
+      $ gradle --version
+      $ gradle -q tasks --all
+      $ gradle :<module>:compile<Variant>Kotlin
+      $ gradle :<module>:test<Variant>UnitTest
+      $ gradle :<module>:assemble<Variant>
+      $ gradle :<module>:bundle<Variant>
+      $ gradle :<module>:connectedAndroidTest
+  blocked   android.sdk  Android SDK platform and build-tools
+      requires: an Android SDK with one platform and one build-tools release
+      blocker:  no 'aapt2' on PATH. Command-line tools alone are not enough: 'apkanalyzer' exits with 'Cannot locate latest build tools' until a build-tools package is installed
+      owner:    install the SDK packages yourself. This is the action that would let APEX read an application id, version code, version name and debuggable flag out of an APK's binary manifest, which it otherwise reports as not decoded
+      download: about 800 MB (estimate, not measured)
+      $ sdkmanager --list_installed
+      $ sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      $ aapt2 dump badging <apk>
+      $ apkanalyzer manifest print <apk>
+  blocked   android.signature  APK signature verification
+      requires: apksigner, from the Android SDK build-tools
+      blocker:  no 'apksigner' on PATH, so APK signature verification reports unsupported and only the presence of signing structures is observed
+      owner:    run this on the APK a device would install. An AAB is a separate operation: Play re-signs it, so verify the APKs bundletool generates rather than the bundle
+      needs signing material the owner holds
+      $ apksigner verify --verbose --print-certs <apk>
+  blocked   android.bundle  App bundle validation
+      requires: bundletool
+      blocker:  no 'bundletool' on PATH
+      o16 step(s) cannot run here. APEX installs nothing and dispatches nothing: each one names the owner action.
+wner:    validate the bundle and verify the generated APKs separately. Local inspection establishes nothing about Play acceptance
+      download: about 50 MB (estimate, not measured)
+      $ bundletool validate --bundle <aab>
+      $ bundletool build-apks --bundle <aab> --output out.apks --mode universal
+      $ apksigner verify --verbose out/universal.apk
+  blocked   android.device  Instrumentation tests on a device or emulator
+      requires: adb, and a device or an emulator image
+      blocker:  no 'adb' on PATH and no device
+      owner:    connect a device, or install a system image for the emulator. An emulator destination will not satisfy the gate's physicalDeviceTesting requirement
+      download: about 1500 MB (estimate, not measured)
+      needs a physical device
+      $ adb devices -l
+      $ gradle :<module>:connectedAndroidTest
+
+portable
+  available portable.digest  Artifact digest verification
+      requires: one of sha256sum, shasum or openssl
+      $ sha256sum <artifact>
+      $ shasum -a 256 <artifact>
+      $ openssl dgst -sha256 -r <artifact>
+  available portable.apkanalyzer-note  APK inspection without the SDK
+      requires: nothing: this is what APEX does on any host
+      owner:    the DEX inventory, ABI inventory, resource count, signing-structure presence and archive safety are read portably. The application id, version code, version name and debuggable flag are not, because they live in a binary manifest APEX does not decode
+      $ apex certify inspect <artifact> --json
+
+Limitations
+  - APEX dispatched nothing. It installs no toolchain, downloads no SDK, starts no hosted runner and submits nothing to any store. Every step here is for the owner to run.
+  - The commands here were written from vendor documentation and have not been validated against an installed toolchain, because this host has none. Treat each one as a starting point to check with 'xcodebuild -help' or 'gradle tasks' on a machine that has it, not as a verified invocation.
+  - Download sizes are order-of-magnitude estimates from vendor documentation, not measurements. Check the current figures before planning around them.
+  - A Gradle wrapper is a script and a jar the project controls, so running './gradlew' executes project code. APEX will not run one without explicit authorization, and a wrapper with no distributionSha256Sum downloads a distribution it does not verify.
+
+$ echo $?
+0

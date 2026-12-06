@@ -31,6 +31,7 @@ COMMANDS
   design    Validate a design system's tokens, contracts and declared accessibility
   ecosystem Inventory declared native platform capabilities and judge them against policy
   intelligenceValidate declared on-device model metadata and its imported measurements
+  certify   Inspect a built artifact and gate a release against a stage policy
 
 GLOBAL OPTIONS
   --json              Machine-readable output, free of terminal escape codes
@@ -68,6 +69,9 @@ EXAMPLES
   apex ecosystem inspect ./MyApp
   apex ecosystem validate ./MyApp
   apex intelligence validate ./MyApp
+  apex certify plan ./MyApp
+  apex certify inspect ./build/MyApp.ipa
+  apex certify gate ./MyApp --stage production
 
 'path' defaults to the current directory. Run 'apex <command> --help' for
 the options a command accepts.

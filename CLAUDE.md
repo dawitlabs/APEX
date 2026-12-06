@@ -54,7 +54,7 @@ That is expected. See
 
 ## The targets
 
-Thirteen. Six splits matter, and none is an adapter: `ApexReporting` does not
+Fourteen. Seven splits matter, and none is an adapter: `ApexReporting` does not
 depend on `ApexVerification` or `ApexBenchmark`, so the module that renders
 evidence cannot run a process; `ApexSentinel` does not either, so the engine
 that evaluates policy rules cannot run one; `ApexPerformance` does not, so
@@ -65,7 +65,9 @@ anything either; and `ApexDesign` does not, so a design system can be parsed,
 resolved, audited, exported and compared by code that cannot spawn anything
 either; and `ApexEcosystem` does not, so a platform capability can be detected,
 a policy evaluated and a model document validated by code that cannot spawn
-anything either. `ApexBenchmark` is the only module that spawns and reaps.
+anything either; and `ApexCertification` does not, so an artifact can be
+inspected and a release gated by code that cannot spawn anything either.
+`ApexBenchmark` is the only module that spawns and reaps.
 
 A rule's `RuleContext` carries no process runner at all. That is an
 architectural restriction, not an impossibility: Foundation is importable and
@@ -78,6 +80,8 @@ way round.
 ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
                    │            ▲   ▲        ◀── ApexEcosystem ◀────────────────────┤
+                   │            │   │            ▲                                 │
+                   │            │   │       ◀── ApexCertification ◀────────────────┤
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
                    │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
                    │                  ▲                                            │
@@ -85,7 +89,7 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
 ```
 
 This graph is enforced, not described: `.apex/config.json` declares it as
-thirteen layers and 105 forbidden edges — derived from the manifest by
+fourteen layers and 125 forbidden edges — derived from the manifest by
 `scripts/generate-architecture-policy.sh`, not hand-written —
 `arch.forbidden-import` and
 `arch.layer-cycle` are mandatory, and `apex audit` fails the gate on a
@@ -178,12 +182,17 @@ internally consistent — never the operating system's actual grant, which APEX
 does not read — and **a trace reporting local inference is not independent
 proof that nothing was transmitted.**
 
-Every Markdown renderer accumulates `MarkdownLine`, which cannot be built from
-a `String` variable: a literal in the renderer's own source is structure and
-every interpolated value is escaped. That is deliberate, it is why a report
-cannot be given a link by a committed file path, and it does **not** make a
-report safe to render downstream. Terminal ANSI injection is an open defect:
-`--json` or `--no-color` for untrusted input.
+Every Markdown renderer accumulates `MarkdownLine` and every terminal renderer
+accumulates `TerminalLine`, neither of which can be built from a `String`
+variable: a literal in the renderer's own source is structure and every
+interpolated value is sanitized. That is why a report cannot be given a link by
+a committed file path, and why an artifact's entry name cannot clear the
+reader's screen. `TerminalLine.styled` is the only function that emits an ANSI
+sequence, and it sanitizes first, which is what makes `--no-color` safe by
+construction. `\(raw:)` is the greppable escape hatch in both. None of this
+makes a report safe to render downstream, and `--json` is still the right
+answer for input that will be processed further. Terminal ANSI injection was
+Round 06's one open defect and is **fixed**: do not describe it as open.
 
 Nothing universal is shipped here and nothing should be added: no haptic
 strength score, no spring constants, no touch-target minimum, no rule that a
@@ -199,6 +208,38 @@ Do not add a score, a weighting or an aggregate to it, and do not ship a
 universal design value — no haptic strength, no spring constant, no
 touch-target minimum beyond the published standards, no type scale, no spacing
 step and no PNG decoder.
+
+`ApexCertification` answers the one question the other modules do not: is this
+build allowed out? It is a **gate over evidence**, not a build service. It
+depends on neither `ApexVerification` nor `ApexBenchmark`, so it cannot spawn a
+process; the digests it judges are computed by the CLI and handed in, and the
+other engines' results arrive as an `ExternalEvidenceSummary` the CLI fills in
+from JSON reports the caller names. Five things follow and getting any of them
+wrong is the characteristic mistake here. **A pass is not store approval**: it
+means the evidence satisfied the requirements the project itself declared for
+one stage, and no store API was called. **Five of the seven outcomes are not a
+pass**, and `unsupported` ("run this on a machine that can") and `not_executed`
+("run this") are deliberately separate — a mandatory requirement with either
+fails the gate, which on this host means an Apple or Android `production` gate
+**cannot** pass and that is the correct outcome, not a limitation to route
+around. **A waiver is not a pass**: it is applied after the requirement is
+judged and only to a result that did not pass, so the record always carries
+what the outcome would have been. **Nothing is extracted and nothing is
+executed**: the archive reader parses the central directory and reads stored
+entries at bounded offsets, which removes traversal, symlink writes and zip
+bombs structurally rather than by a check. And **three binary formats are
+deliberately not decoded** — DEFLATE, binary property lists, and binary or
+protobuf `AndroidManifest.xml` — so an APK yields no application id, no
+version, no permissions and no `android:debuggable`, and the report names
+`aapt2 dump badging` rather than guessing. Read
+[ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)
+and
+[Documentation/certification/limitations.md](Documentation/certification/limitations.md)
+before writing a sentence about what a certification establishes. APEX's own
+repository declares no `.apex/release.json`;
+`Fixtures/ReleaseCandidateProject` is the demonstration that passes
+`internal_testing` on portable evidence and fails `production`, and
+`Fixtures/BrokenReleaseCandidate` fails every requirement its stage declares.
 
 A check belongs in `ApexSwift` or `ApexKotlin`. So does an ecosystem-specific
 rule. Nothing in `ApexCore`, `ApexVerification`, `ApexSentinel`,
@@ -239,7 +280,7 @@ same approach for a new gate.
 
 ## Skills
 
-Three, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
+Four, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
 `description`, which is the installed skill layout:
 
 - `Skills/apex-verification/` — discovering, verifying, auditing and
@@ -250,6 +291,9 @@ Three, each a directory with `SKILL.md` carrying YAML frontmatter with `name` an
 - `Skills/apex-ecosystem/` — native platform capabilities, the ten evidence
   levels, the capability policy, declared on-device models, and authorization
   as the thing that actually judges privacy.
+- `Skills/apex-certification/` — the release gate: artifact inspection without
+  extraction, the seven outcomes, waivers, and the sentences that must not be
+  written about a pass.
 
 Install either by copying the directory into `~/.claude/skills/`.
 

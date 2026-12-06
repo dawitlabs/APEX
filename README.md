@@ -237,6 +237,7 @@ than guessing which application you meant.
 | `apex design` | Inspects, resolves, audits, exports and compares a design system | Never. It reads documents and renders nothing |
 | `apex ecosystem` | Lists the platform capability catalogue, detects what a project declares, and judges it against policy | Never. It reads files and builds nothing |
 | `apex intelligence` | Validates the on-device models a project declares | Never. It loads no model and runs no inference |
+| `apex certify` | Plans native verification, inspects an artifact, imports evidence, and gates a release against the project's own policy | Never. It extracts nothing and spawns nothing |
 
 Exit codes, the same everywhere:
 
@@ -1088,6 +1089,9 @@ On-device intelligence — BrokenEcosystemFixture (.apex/intelligence.json)
   tagger    [core_ml]
       artifact: Models/Tagger.onnx
       bytes: declared 4096, on disk 59
+      sha256: unavailable
+        declared not-a-digest
+        the declared digest is not 64 lowercase hex digits, so it is not a SHA-256 and nothing was compared against it
       metrics: intelligence.inference.accuracy, intelligence.inference.warm.latency
       defect high [artifact_size_mismatch]
         declaredByteCount is 4096 but the artifact is 59 bytes, so the document does not describe this file
@@ -1115,7 +1119,7 @@ On-device intelligence — BrokenEcosystemFixture (.apex/intelligence.json)
 8 defect(s), 3 detail(s) APEX could not check, across 1 declared model(s).
 
 - APEX parses no model artifact in any format. The declared inputs, outputs, shapes, data types and quantization are the owner's claims, and nothing here checks them against the bytes.
-- A declared SHA-256 is validated for shape only. APEX does not recompute it, so a digest that is well formed and wrong is indistinguishable here from one that is right.
+- A declared SHA-256 is validated for shape, and recomputed from the artifact's bytes where a hashing backend is available. A match establishes content identity against the declared digest; it does not establish that any particular publisher produced those bytes.
 - No model was loaded and no inference was run, on any device. Every performance figure for a model reaches APEX through 'apex benchmark import' and is labelled external_tool / mobile_application.
 - APEX reports no accuracy, precision, recall or F1 figure, and quantization is never described as having preserved accuracy. Model quality needs a labelled dataset and a task-specific evaluation method, and APEX has neither.
 
@@ -1221,6 +1225,130 @@ $ echo $?
 
 See [Documentation/intelligence/](Documentation/intelligence/model-evidence.md)
 and [limitations.md](Documentation/intelligence/limitations.md).
+
+## Release certification
+
+One question: **is this build allowed out?** Answered from evidence, with every
+outcome named — not by running a build and reading an exit code.
+
+```sh
+apex certify plan .                             # what native verification needs, and what this host can do
+apex certify inspect build/MyApp.ipa            # what is in the artifact
+apex certify import . --file junit.xml --save   # bring test results in, recomputing digests
+apex certify gate . --stage internal_testing    # judge it
+```
+
+`.apex/release.json` declares what each of four stages requires —
+`development`, `internal_testing`, `release_candidate`, `production` — and
+**nothing inherits**: a stage states its own requirements, from a list of
+eighteen, because a stage that inherits silently is a stage nobody can read.
+`.apex/release-candidate.json` is the evidence: one build, its tests, its
+artifacts, its signature, its source revision.
+
+### A pass is not approval
+
+It means the evidence satisfied the requirements **the project itself
+declared** for one stage. No store API was called, no Apple or Google system
+was consulted, and nothing establishes that the application works.
+
+Five of the seven outcomes are not a pass, and two of them are deliberately
+different answers:
+
+| Outcome | Means | A mandatory requirement |
+| --- | --- | --- |
+| `passed` | the evidence satisfied it | passes |
+| `failed` | the evidence contradicted it | fails |
+| `incomplete` | partial evidence; something needed was missing | fails |
+| `unsupported` | **run this on a machine that can** | fails |
+| `not_executed` | **run this** | fails |
+| `inconclusive` | evidence was present and established neither way | fails |
+| `waived` | it did not pass, and somebody accepted that | passes |
+
+So on a Linux host with no Xcode, no device and no signing tool, an Apple
+`production` gate **cannot** pass. That is the correct outcome, not a
+limitation to route around — and `apex certify plan` prints exactly what is
+missing, who has to do it, and which steps cost money.
+
+A **waiver is not a pass**. It is applied after the requirement is judged and
+only to a result that did not pass, so the record always carries what the
+outcome would have been, who approved it and when it expires. It needs a
+requirement its stage declares, a rationale, an approver and an expiry, or it
+is refused at load.
+
+A **report nobody passed in is not a clean report**. A requirement naming
+Sentinel rules, design checks, accessibility evidence or capabilities reports
+`not_executed` when the matching `--*-report` was not given, so a pipeline that
+forgets one fails the gate rather than quietly shipping.
+
+### Nothing is extracted and nothing is executed
+
+`apex certify inspect` reads an `.ipa`, `.xcarchive`, `.app`, `.apk` or `.aab`
+by parsing the ZIP central directory and reading **stored** entries at bounded
+offsets. There is no `unzip`, no write to a path taken from an entry name, no
+symbolic link followed and no temporary directory.
+
+That removes path traversal, absolute-path writes, symlink writes and zip-bomb
+expansion *structurally* rather than by a check. Thirteen archive defects are
+still reported, because a consumer of the report might extract the archive
+themselves — and an artifact carrying any of the twelve blocking ones is
+inventoried in full with its **contents not read**, because an archive whose
+entry names cannot be trusted is one whose bytes cannot be attributed to a
+name.
+
+Three binary formats are deliberately **not decoded**, each with a stated
+consequence and a named owner tool:
+
+| Not decoded | Consequence | Owner action |
+| --- | --- | --- |
+| DEFLATE | a compressed entry's bytes are not read | none; the method is reported |
+| binary property list | no identifier, name or version from an Apple bundle | `plutil -convert xml1` |
+| binary / protobuf `AndroidManifest.xml` | no application id, version code, version name, permissions or `android:debuggable` | `aapt2 dump badging` |
+
+The alternative is a hand-rolled parser over the most attacker-adjacent input
+APEX reads, producing a confident `android:debuggable` that can be wrong. A
+wrong one is exactly the kind of answer somebody ships on.
+
+### Eight distinctions in a signature
+
+A `_CodeSignature` directory is not a verified signature. A signed entitlement
+is not an entitlement in a source `.entitlements` file. A provisioning profile
+present is not one inspected, and its entitlements are a ceiling rather than
+the app's. Distribution eligibility is `unknown` unless something established
+it, and nothing local can.
+
+So the evidence model keeps each distinction, and `permissionSource` is the
+field that carries it: `signed_artifact` is authoritative for what ships,
+`source_file` is what somebody asked the build for, and `not_read` is neither
+— which is always the answer for an APK, because its permissions live in the
+manifest APEX does not decode.
+
+**No signing material is touched**: no private key read, no certificate
+created, no signing setting changed, no store credential requested, nothing
+uploaded, nothing submitted.
+
+### Digests, and what they do not establish
+
+The gate **recomputes every artifact digest** rather than trusting the
+document, because a gate that accepted a declared digest would accept whatever
+the document said the bytes were. Six states, and only one establishes
+anything: `absent`, `declared` (nothing computed, so nothing established),
+`computed`, `matched`, `mismatched`, `unavailable`.
+
+A match establishes **content identity against the declared digest**. It does
+not establish that any particular publisher produced those bytes.
+
+### The demonstrations
+
+| Fixture | Does |
+| --- | --- |
+| `Fixtures/ReleaseCandidateProject` | passes `internal_testing` on portable evidence, and fails `production` with three blockers: `physical_device_testing` **failed** (every destination is the host), `signature_verified` **incomplete** (the candidate carries no signature evidence), `security_rules` **not executed** (no audit report was passed in) |
+| `Fixtures/BrokenReleaseCandidate` | fails every requirement its stage declares, each for a different reason |
+
+APEX's own repository declares no `.apex/release.json`, so it has no gate to
+run against itself. Read
+[Documentation/certification/limitations.md](Documentation/certification/limitations.md)
+and [ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)
+before writing a sentence about what a certification establishes.
 
 ## Example output
 
@@ -1379,7 +1507,7 @@ Status:   PASSED  (3 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 establi
 
 Project inventory
   kinds:              android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
-  components:         13
+  components:         14
     gradle:Fixtures/AndroidLikeProject gradle_build (kotlin, 0 sources)
     gradle:Fixtures/AndroidLikeProject/app android_application (kotlin, 3 sources)
     gradle:Fixtures/AndroidLikeProject/core android_library (kotlin, 1 sources)
@@ -1388,15 +1516,16 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 173 sources)
+    swiftpm:.                          swift_package (swift, 198 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
+    swiftpm:Fixtures/ReleaseCandidateProject swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 135
-  test sources:       55  (files, not tests)
+  production sources: 155
+  test sources:       62  (files, not tests)
   unclassified:       6
-  manifests:          23
+  manifests:          24
 
 Environment capabilities
   missing                  android.build-tools
@@ -1423,15 +1552,15 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 167 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 167 discovered, 167 attempted, 167 passed, 0 failed, 0 skipped
+      All 192 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 192 discovered, 192 attempted, 192 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 14 of 167 discovered Swift files were type-checked; 153 were skipped with a reason recorded.
-      files: 167 discovered, 14 attempted, 14 passed, 0 failed, 153 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 15 of 192 discovered Swift files were type-checked; 177 were skipped with a reason recorded.
+      files: 192 discovered, 15 attempted, 15 passed, 0 failed, 177 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
-      Manifest declares 13 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+      Manifest declares 14 targets (ApexBenchmark, ApexCLI, ApexCertification, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
 
   NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
@@ -1439,7 +1568,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             44 test source files discovered (files, not tests)
+             50 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -1461,7 +1590,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-39 recorded limitations are hidden; run with --verbose or read the JSON report.
+40 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0
@@ -1625,6 +1754,327 @@ Four checks that passed in the baseline are absent from the current record,
 which is lost assurance. **Fewer failures is not an improvement when the checks
 that found those failures stopped running** — that sentence is the reason the
 command exists.
+
+### `apex certify gate` — a release judged at two stages
+
+<!-- apex:example certify-gate.txt -->
+```text
+$ /workspace/.build/debug/apex certify gate /workspace/Fixtures/ReleaseCandidateProject --stage internal_testing
+apex 0.1.0 — release certification
+Project:   Ledger
+Candidate: ledger-1.4.0-rc1
+Stage:     internal_testing
+Platform:  portable
+App:       com.example.ledger 1.4.0
+Policy:    .apex/release.json
+Verdict:   PASSED  (0 blocker(s), 0 waived, 7 requirement(s))
+
+Requirements
+  PASS         native_tests_executed  (mandatory)
+      2 test(s) executed across 1 record(s) (swift-testing)
+      evidence: local_execution
+  PASS         no_failed_tests  (mandatory)
+      every test record reports 0 failures
+      evidence: local_execution
+  PASS         source_correspondence  (mandatory)
+      every record names revision <revision> and the tree was clean
+      evidence: local_execution
+  PASS         artifact_digest_verified  (mandatory)
+      the artifact hashes to the expected 04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95
+      evidence: local_execution
+  PASS         artifact_correspondence  (mandatory)
+      the inspected artifact is the one the build produced (04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95)
+      evidence: local_execution
+  PASS         application_identifier  (mandatory)
+      the artifact's identifier is 'com.example.ledger'
+      evidence: local_execution
+  PASS         waivers_reviewed  (mandatory)
+      no waiver is in force
+      evidence: declared
+
+Limitations
+  - APEX certification is not approval by Apple or Google. It evaluates the engineering requirements this project declared in its own release policy, and nothing else. No store API was called and no review guideline was evaluated.
+  - A gate that passes using only portable evidence is not evidence of a certified native application. Native compilation, native test execution and signature verification are separate requirements, and a policy that does not declare them has not checked them.
+
+An internal-testing gate establishes the evidence a build going to named testers needs. It is not a production certification.
+
+$ echo $?
+0
+```
+<!-- /apex:example -->
+
+The same candidate at `production` fails, and must: `physical_device_testing`
+and `signature_verified` report `unsupported` on a host with no device and no
+signing toolchain, and a mandatory requirement with `unsupported` fails the
+gate rather than passing with a caveat.
+
+<!-- apex:example certify-gate-production.txt -->
+```text
+$ /workspace/.build/debug/apex certify gate /workspace/Fixtures/ReleaseCandidateProject --stage production
+apex 0.1.0 — release certification
+Project:   Ledger
+Candidate: ledger-1.4.0-rc1
+Stage:     production
+Platform:  portable
+App:       com.example.ledger 1.4.0
+Policy:    .apex/release.json
+Verdict:   FAILED  (3 blocker(s), 0 waived, 12 requirement(s))
+
+Requirements
+  PASS         native_compilation  (mandatory)
+      swiftpm built Ledger in release and succeeded
+      evidence: local_execution
+  PASS         native_tests_executed  (mandatory)
+      2 test(s) executed across 1 record(s) (swift-testing)
+      evidence: local_execution
+  PASS         no_failed_tests  (mandatory)
+      every test record reports 0 failures
+      evidence: local_execution
+  FAIL         physical_device_testing  (mandatory)
+      every destination is a simulator, an emulator or the host: host
+  INCOMPLETE   signature_verified  (mandatory)
+      the candidate carries no signature evidence
+  NOT RUN      security_rules  (mandatory)
+      no audit report was read, so no rule is known to have run. Pass --audit-report with 'apex audit --json' output
+  PASS         artifact_digest_verified  (mandatory)
+      the artifact hashes to the expected 04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95
+      evidence: local_execution
+  PASS         artifact_correspondence  (mandatory)
+      the inspected artifact is the one the build produced (04f18074d9ebf1a66e26d1b436168b149a6e99993a86b3af3e1b875971626b95)
+      evidence: local_execution
+  PASS         source_correspondence  (mandatory)
+      every record names revision <revision> and the tree was clean
+      evidence: local_execution
+  PASS         application_identifier  (mandatory)
+      the artifact's identifier is 'com.example.ledger'
+      evidence: local_execution
+  PASS         application_version  (mandatory)
+      the artifact's marketing version is '1.4.0'
+      evidence: local_execution
+  PASS         waivers_reviewed  (mandatory)
+      no waiver is in force
+      evidence: declared
+
+Limitations
+  - APEX certification is not approval by Apple or Google. It evaluates the engineering requirements this project declared in its own release policy, and nothing else. No store API was called and no review guideline was evaluated.
+  - A gate that passes using only portable evidence is not evidence of a certified native application. Native compilation, native test execution and signature verification are separate requirements, and a policy that does not declare them has not checked them.
+
+A production gate establishes that every requirement this policy declares mandatory for production was met by evidence APEX could read. It is not approval by Apple or Google, and APEX grants no approval of any kind.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+### `apex certify gate` on a candidate that is wrong in every way
+
+<!-- apex:example certify-gate-broken.txt -->
+```text
+$ /workspace/.build/debug/apex certify gate /workspace/Fixtures/BrokenReleaseCandidate --stage internal_testing
+apex 0.1.0 — release certification
+Project:   BrokenLedger
+Candidate: broken-ledger-2.0.0-rc1
+Stage:     internal_testing
+Platform:  apple
+App:       com.example.ledger.staging 1.3.9
+Policy:    .apex/release.json
+Verdict:   FAILED  (7 blocker(s), 0 waived, 7 requirement(s))
+
+Requirements
+  FAIL         native_tests_executed  (mandatory)
+      the newest test evidence was recorded 852.5 hours ago, over the 168-hour bound this requirement declares
+  INCONCLUSIVE no_failed_tests  (mandatory)
+      every test record reports 0 failures and none reports a test that ran, so no test existed to fail
+      evidence: imported
+  FAIL         source_correspondence  (mandatory)
+      the working tree was dirty when this evidence was recorded, so the artifact cannot be attributed to <revision>
+      evidence: declared
+  FAIL         artifact_digest_verified  (mandatory)
+      the artifact's digest does not match: the artifact's bytes hash to 5dad8e48466570effb34fe670f33e254a6be40783bcbec506ce7f13756871392, not to the declared 8888888888888888888888888888888888888888888888888888888888888888: this is not the file the declaration describes
+      evidence: local_execution
+  FAIL         artifact_correspondence  (mandatory)
+      the build produced 9999999999999999999999999999999999999999999999999999999999999999 and the inspected artifact is 5dad8e48466570effb34fe670f33e254a6be40783bcbec506ce7f13756871392: these are different files
+      evidence: imported
+  INCOMPLETE   application_identifier  (mandatory)
+      no identifier was read from an artifact, so the candidate's declared 'com.example.ledger.staging' was not confirmed against anything
+  FAIL         waivers_reviewed  (mandatory)
+      1 waiver(s) expired: no_failed_tests
+      evidence: declared
+
+Waivers not in force (1)
+  no_failed_tests: expired <timestamp> or declared for another stage
+
+Limitations
+  - APEX certification is not approval by Apple or Google. It evaluates the engineering requirements this project declared in its own release policy, and nothing else. No store API was called and no review guideline was evaluated.
+  - A gate that passes using only portable evidence is not evidence of a certified native application. Native compilation, native test execution and signature verification are separate requirements, and a policy that does not declare them has not checked them.
+  - Evidence marked imported reached APEX as a document. It carries no signature and no attestation, so it establishes what the document claims rather than that a run produced it.
+
+An internal-testing gate establishes the evidence a build going to named testers needs. It is not a production certification.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+### `apex certify plan` — what native verification would actually take
+
+<!-- apex:example certify-plan.txt -->
+```text
+$ /workspace/.build/debug/apex certify plan /workspace/Fixtures/ReleaseCandidateProject
+apex 0.1.0 — native verification plan
+Project: Ledger
+Host:    Linux x86_64
+Steps:   2 available here, 16 blocked
+
+apple
+  blocked   apple.host  A macOS host
+      requires: macOS 14 or later on Apple hardware, or a hosted macOS runner
+      blocker:  this host is Linux x86_64. Xcode runs only on macOS, and no amount of configuration changes that
+      owner:    run the Apple lane on a Mac the owner controls, or on a hosted macOS runner. A hosted runner is billed per minute
+      cost:     paid service
+      $ sw_vers
+  blocked   apple.xcode  Xcode with the iOS SDK and a simulator runtime
+      requires: Xcode 16 or later, its command line tools, and one iOS simulator runtime
+      blocker:  no 'xcodebuild' on PATH
+      owner:    install Xcode from the App Store or developer.apple.com, then 'sudo xcode-select -s /Applications/Xcode.app'
+      download: about 12000 MB (estimate, not measured)
+      $ xcode-select -p
+      $ xcodebuild -version
+      $ xcodebuild -showsdks
+      $ xcrun simctl list runtimes
+  blocked   apple.scheme-discovery  The project's schemes, destinations and configurations
+      requires: Xcode, and the project or workspace
+      blocker:  no 'xcodebuild' on PATH, so no scheme list was obtained
+      owner:    run these and record the scheme, configuration and destination the release uses; APEX takes them as arguments rather than guessing
+      $ xcodebuild -list -json -project <project>.xcodeproj
+      $ xcodebuild -list -json -workspace <workspace>.xcworkspace
+      $ xcodebuild -showdestinations -scheme <scheme>
+  blocked   apple.cocoapods  Resolved CocoaPods dependencies, where the project uses them
+      requires: CocoaPods, and a committed Podfile.lock
+      blocker:  no 'pod' on PATH
+      owner:    run 'pod install' yourself. APEX does not install pods, does not resolve dependencies implicitly and does not migrate a CocoaPods project to SwiftPM: all three change the project
+      download: about 500 MB (estimate, not measured)
+      $ pod --version
+      $ pod install --repo-update
+      $ xcodebuild -workspace <name>.xcworkspace -scheme <scheme>
+  blocked   apple.build  Native compilation
+      requires: Xcode, a scheme and a destination
+      blocker:  no 'xcodebuild' on PATH, so nothing was compiled and the build requirement reports unsupported rather than passing
+      owner:    an Xcode build phase or project script is executable code the project controls; run this only on a project you trust, and APEX requires --allow-build before it will run one
+      $ xcodebuild build -scheme <scheme> -configuration Release -destination 'generic/platform=iOS' -resultBundlePath build.xcresult
+  blocked   apple.test  XCTest execution and a result bundle
+      requires: Xcode and a simulator runtime, or a provisioned device
+      blocker:  no 'xcodebuild' on PATH, so no test ran and no result bundle exists
+      owner:    capture the .xcresult and hand it to 'apex certify import'. APEX parses no XCResult format it has not run against a real bundle
+      $ xcodebuild test -scheme <scheme> -destination 'platform=iOS Simulator,name=iPhone 16' -resultBundlePath test.xcresult
+      $ xcrun xcresulttool get test-report summary --path test.xcresult --format json
+  blocked   apple.xcresulttool  Structured XCResult extraction
+      requires: xcrun xcresulttool, whose output format differs between Xcode versions
+      blocker:  no 'xcrun' on a macOS host, so no result bundle has ever been read by this build of APEX
+      owner:    record 'xcresulttool version' with the first bundle: the JSON APEX would parse is version-dependent, and APEX claims support for no format it has not seen
+      $ xcrun xcresulttool version
+      $ xcrun xcresulttool get test-report summary --path <bundle>.xcresult --format json
+      $ xcrun xcresulttool get test-report tests --path <bundle>.xcresult --format json
+  blocked   apple.signature  Signature and entitlement verification
+      requires: codesign and security, on macOS
+      blocker:  no 'codesign' on a macOS host, so signature verification reports unsupported and the presence of a _CodeSignature directory is all APEX can observe
+      owner:    run these on the signed artifact. APEX reads no private key, creates no certificate and changes no signing setting
+      needs signing material the owner holds
+      $ codesign --verify --deep --strict --verbose=2 <app>
+      $ codesign -d --entitlements :- <app>
+      $ codesign -dvv <app>
+      $ security cms -D -i <app>/embedded.mobileprovision
+  blocked   apple.device  Physical-device testing
+      requires: a provisioned iOS device, or a device farm
+      blocker:  APEX has no device and does not look for one. A simulator result is a simulator result and the gate's physicalDeviceTesting requirement will not accept it
+      owner:    run the suite on a device the owner holds, or on a device farm. A farm is billed per device-minute and an Apple Developer Program membership is 99 USD a year
+      cost:     paid service
+      needs a physical device
+      needs signing material the owner holds
+      $ xcrun devicectl list devices
+      $ xcodebuild test -scheme <scheme> -destination 'platform=iOS,id=<udid>'
+
+android
+  blocked   android.jdk  A JDK
+      requires: JDK 17 or 21
+      blocker:  no 'java' on PATH
+      owner:    install a JDK 17 or 21 build
+      download: about 200 MB (estimate, not measured)
+      $ java -version
+      $ javac -version
+  blocked   android.kotlinc  The Kotlin compiler
+      requires: kotlinc 2.x
+      blocker:  no 'kotlinc' on PATH. This is the blocker that keeps four Kotlin tests reporting as skipped and the Kotlin lane conditional
+      owner:    install the Kotlin compiler, or run the Kotlin lane in a container that ships it. APEX downloads no toolchain
+      download: about 120 MB (estimate, not measured)
+      $ kotlinc -version
+      $ kotlinc <sources> -d out
+  blocked   android.gradle  A Gradle distribution and the project's real task names
+      requires: Gradle, or the project's wrapper
+      blocker:  no 'gradle' on PATH, and APEX will not run a project's './gradlew' without authorization
+      owner:    list the real task names with 'gradle tasks --all' and name them explicitly. No two Android projects have the same variants, and APEX assumes none. A cached, skipped, up-to-date or NO-SOURCE task is not a fresh execution and APEX will not count one
+      download: about 150 MB (estimate, not measured)
+      $ gradle --version
+      $ gradle -q tasks --all
+      $ gradle :<module>:compile<Variant>Kotlin
+      $ gradle :<module>:test<Variant>UnitTest
+      $ gradle :<module>:assemble<Variant>
+      $ gradle :<module>:bundle<Variant>
+      $ gradle :<module>:connectedAndroidTest
+  blocked   android.sdk  Android SDK platform and build-tools
+      requires: an Android SDK with one platform and one build-tools release
+      blocker:  no 'aapt2' on PATH. Command-line tools alone are not enough: 'apkanalyzer' exits with 'Cannot locate latest build tools' until a build-tools package is installed
+      owner:    install the SDK packages yourself. This is the action that would let APEX read an application id, version code, version name and debuggable flag out of an APK's binary manifest, which it otherwise reports as not decoded
+      download: about 800 MB (estimate, not measured)
+      $ sdkmanager --list_installed
+      $ sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      $ aapt2 dump badging <apk>
+      $ apkanalyzer manifest print <apk>
+  blocked   android.signature  APK signature verification
+      requires: apksigner, from the Android SDK build-tools
+      blocker:  no 'apksigner' on PATH, so APK signature verification reports unsupported and only the presence of signing structures is observed
+      owner:    run this on the APK a device would install. An AAB is a separate operation: Play re-signs it, so verify the APKs bundletool generates rather than the bundle
+      needs signing material the owner holds
+      $ apksigner verify --verbose --print-certs <apk>
+  blocked   android.bundle  App bundle validation
+      requires: bundletool
+      blocker:  no 'bundletool' on PATH
+      o16 step(s) cannot run here. APEX installs nothing and dispatches nothing: each one names the owner action.
+wner:    validate the bundle and verify the generated APKs separately. Local inspection establishes nothing about Play acceptance
+      download: about 50 MB (estimate, not measured)
+      $ bundletool validate --bundle <aab>
+      $ bundletool build-apks --bundle <aab> --output out.apks --mode universal
+      $ apksigner verify --verbose out/universal.apk
+  blocked   android.device  Instrumentation tests on a device or emulator
+      requires: adb, and a device or an emulator image
+      blocker:  no 'adb' on PATH and no device
+      owner:    connect a device, or install a system image for the emulator. An emulator destination will not satisfy the gate's physicalDeviceTesting requirement
+      download: about 1500 MB (estimate, not measured)
+      needs a physical device
+      $ adb devices -l
+      $ gradle :<module>:connectedAndroidTest
+
+portable
+  available portable.digest  Artifact digest verification
+      requires: one of sha256sum, shasum or openssl
+      $ sha256sum <artifact>
+      $ shasum -a 256 <artifact>
+      $ openssl dgst -sha256 -r <artifact>
+  available portable.apkanalyzer-note  APK inspection without the SDK
+      requires: nothing: this is what APEX does on any host
+      owner:    the DEX inventory, ABI inventory, resource count, signing-structure presence and archive safety are read portably. The application id, version code, version name and debuggable flag are not, because they live in a binary manifest APEX does not decode
+      $ apex certify inspect <artifact> --json
+
+Limitations
+  - APEX dispatched nothing. It installs no toolchain, downloads no SDK, starts no hosted runner and submits nothing to any store. Every step here is for the owner to run.
+  - The commands here were written from vendor documentation and have not been validated against an installed toolchain, because this host has none. Treat each one as a starting point to check with 'xcodebuild -help' or 'gradle tasks' on a machine that has it, not as a verified invocation.
+  - Download sizes are order-of-magnitude estimates from vendor documentation, not measurements. Check the current figures before planning around them.
+  - A Gradle wrapper is a script and a jar the project controls, so running './gradlew' executes project code. APEX will not run one without explicit authorization, and a wrapper with no distributionSha256Sum downloads a distribution it does not verify.
+
+$ echo $?
+0
+```
+<!-- /apex:example -->
 
 ### `apex report --format json`
 
@@ -1806,7 +2256,8 @@ it to a public issue.
 | [Design](Documentation/design/README.md) | Eighteen pages and six playbooks: the token schema, the DTCG subset, the nine contract areas, native exports, screenshot evidence, the human visual review, what resolution cost, and every limitation on one page |
 | [Ecosystem](Documentation/ecosystem/README.md) | The ten evidence levels, the capability policy, both platform catalogues, the support matrix, seven integration playbooks, and every limitation on one page |
 | [Intelligence](Documentation/intelligence/model-evidence.md) | The declared-model document, the eight imported metrics, the fourteen problem codes, and what a declaration does not establish |
-| [Decisions](Documentation/decisions/) | Twenty ADRs, including why there are no dependencies, no score, no plugin system, no platform version figures and no model parser |
+| [Certification](Documentation/certification/README.md) | Six pages: the five subcommands, the release policy and its eighteen requirements, the candidate schema, the Apple and Android lanes, artifact inspection and the archive safety model, CI integration, and every limitation on one page |
+| [Decisions](Documentation/decisions/) | Twenty-one ADRs, including why there are no dependencies, no score, no plugin system, no platform version figures, no model parser and no decoded binary manifest |
 | [Building](Documentation/development/building.md) | Native and container workflows, the test suite, negative controls, the mutation table |
 | [AGENTS.md](AGENTS.md) | Engineering contract for AI coding agents |
 

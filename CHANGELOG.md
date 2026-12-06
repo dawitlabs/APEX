@@ -10,13 +10,111 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Six rounds of work, all unreleased: the universal foundation that made APEX
+Seven rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
 Velocity and Efficiency, the measurement engine beside both, APEX
 Experience, which reads interaction evidence APEX did not record, APEX
-Design, which reads the design system a project declares, and APEX Ecosystem
+Design, which reads the design system a project declares, APEX Ecosystem
 and Intelligence, which read what a project declares about its native
-platform integrations and its on-device models.
+platform integrations and its on-device models, and APEX Certification, which
+judges whether a build is allowed out.
+
+### Added — APEX Certification
+
+A release gate over evidence. It answers one question — is this build allowed
+out? — and it is not a build service.
+
+- One new target, `ApexCertification`, depending on `ApexCore`,
+  `ApexDiscovery`, `ApexSentinel` and `ApexEcosystem` — and on neither
+  `ApexVerification` nor `ApexBenchmark`, so an artifact is inspected and a
+  release gated by code that cannot spawn a process. Fourteen targets now, and
+  `.apex/config.json` declares fourteen layers and 125 forbidden edges, both
+  derived from the manifest rather than hand-written
+  ([ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)).
+- `apex certify plan|inspect|import|gate|report`. `gate` is the only one that
+  judges; `report` renders the same verdict and exits 0.
+- A versioned release-candidate schema: one build, its tests, its artifacts,
+  its signature, its runtime composition, its source revision. Every default
+  is the weakest reading rather than the convenient one — an omitted build
+  outcome is `not_executed`, an omitted digest is `absent`, an omitted
+  signature state is `verification_unavailable` — so an absence never decodes
+  into a pass.
+- A release policy with four stages and **no inheritance**: `development`,
+  `internal_testing`, `release_candidate`, `production`, each declaring its own
+  requirements from a list of eighteen. A mandatory requirement needs a
+  rationale, and a stage with no requirements cannot pass.
+- Seven certification outcomes, five of which are not a pass. `unsupported`
+  ("run this on a machine that can") and `not_executed` ("run this") are
+  deliberately separate, and both fail a mandatory gate — so on a host without
+  Xcode, a device and a signing tool, an Apple `production` gate cannot pass.
+- Explicit, scoped, time-bounded waivers, applied **after** a requirement is
+  judged and only to a result that did not pass, so the record always carries
+  what the outcome would have been, who approved it and when it expires. A
+  waiver for a requirement its stage does not declare, or scoped to another
+  stage, is refused at load.
+- Artifact inspection for `.ipa`, `.xcarchive`, `.app`, `.apk` and `.aab`,
+  which **extracts nothing, executes nothing and writes nothing**: the reader
+  parses the ZIP central directory and reads stored entries at bounded offsets,
+  which removes traversal, symlink writes and zip bombs structurally rather
+  than by a check. Thirteen archive defects are reported anyway, and an
+  artifact carrying any of the twelve blocking ones is inventoried in full with
+  its contents not read.
+- A Mach-O reader for architectures, file type, platform and minimum OS
+  version, which reads no symbol, no code-signature blob and no entitlement.
+  An architecture is not a platform.
+- Eight signature distinctions kept separately, with `permissionSource`
+  (`signed_artifact` / `source_file` / `not_read`) carrying the one that
+  matters most. No private key is read, no certificate created, no signing
+  setting changed, no store credential requested, nothing uploaded and nothing
+  submitted.
+- Three binary formats deliberately not decoded — DEFLATE, binary property
+  lists, and binary or protobuf `AndroidManifest.xml` — each with a stated
+  consequence and a named owner tool (`plutil -convert xml1`,
+  `aapt2 dump badging`), rather than a guessed parser producing a confident
+  `android:debuggable` that can be wrong.
+- `apex certify plan`'s seventeen native verification steps, each with its
+  blocker, its owner action, its commands, an estimated download size and
+  whether it costs money. Nothing is installed, downloaded or dispatched.
+- Build provenance: lockfile digests, a source revision, a dirty-tree flag that
+  is not `false` when it is absent, and project-relative paths so a candidate
+  attached to a pull request does not carry its author's filesystem layout.
+- `Fixtures/ReleaseCandidateProject`, which passes `internal_testing` on
+  portable evidence and fails `production`, and
+  `Fixtures/BrokenReleaseCandidate`, which fails every requirement its stage
+  declares, each for a different reason.
+- Six documentation pages under `Documentation/certification/`, a fourth skill
+  in `Skills/apex-certification/`, and ten new mutation controls on the ways
+  somebody could make the gate approve a release it has no evidence for.
+
+### Fixed
+
+- **Terminal escape injection**, recorded in Round 06 as an open defect on the
+  reasoning that a sanitizer at the output boundary cannot tell an escape APEX
+  wrote from one a project name carried in. That reasoning was right about the
+  output boundary and wrong about the conclusion: `TerminalLine` moves the
+  separation into the type system, exactly as `MarkdownLine` always did. A
+  literal in a renderer's own source is structure, every interpolated value
+  goes through `SafeText.plain`, and `TerminalLine.styled` is the only function
+  in the codebase that emits an ANSI sequence — applied to a value it has
+  already sanitized, which is what makes `--no-color` safe by construction. A
+  project name can no longer clear the screen, move the cursor over a count,
+  query the cursor position, write the clipboard, open a hyperlink, retitle the
+  window or reorder a line.
+- **`XMLReader` refused every real Apple property list.** A `<!DOCTYPE>`
+  declaration — which Apple's own plist DTD line is — was not skipped, so
+  parsing failed on a document shape that is the norm rather than the
+  exception. A DOCTYPE with no internal subset is now skipped; one with an
+  internal subset (`[`) is still refused, because that is where `<!ENTITY>`
+  lives and the XXE and billion-laughs refusals depend on it. Latent since
+  Round 06, because no fixture carried the declaration; three now do.
+- **Test accounting.** `scripts/test-accounting.sh` reconciles registered,
+  executed, skipped, failed and errored counts from the toolchain's own
+  `--xunit-output`, naming the source of each, rather than from a transcript
+  where XCTest prints `Executed N tests` three times per suite.
+- A certification gate that trusted a declared artifact digest, accepted a
+  test record reporting zero executed tests, and reported "no report was read"
+  as `incomplete` rather than `not_executed`. All three are now the honest
+  answer, each with a mutation control.
 
 ### Added — APEX Ecosystem and Intelligence
 
