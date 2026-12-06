@@ -160,7 +160,24 @@ public enum BenchmarkSpawner {
         // Its own process group, so a timeout can signal the workload and
         // every descendant it started without touching APEX itself.
         posix_spawnattr_setpgroup(&attributes, 0)
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP))
+        // An empty signal mask and default dispositions, because both are
+        // inherited across exec and APEX's own are not the environment the
+        // workload would meet in production. Without this, a workload that
+        // waits for a child it spawned hangs until the watchdog kills it: the
+        // inherited mask leaves it unable to see the child finish, and the
+        // iteration is reported as a timeout rather than as the measurement it
+        // should have been. Found by benchmarking two shell scripts that
+        // differ only in whether they wait.
+        var emptyMask = sigset_t()
+        sigemptyset(&emptyMask)
+        posix_spawnattr_setsigmask(&attributes, &emptyMask)
+        var defaulted = sigset_t()
+        sigfillset(&defaulted)
+        posix_spawnattr_setsigdefault(&attributes, &defaulted)
+        posix_spawnattr_setflags(
+            &attributes,
+            Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF)
+        )
 
         let argv = CStringArray([executablePath] + arguments)
         let envp = CStringArray(environment.keys.sorted().map { "\($0)=\(environment[$0] ?? "")" })

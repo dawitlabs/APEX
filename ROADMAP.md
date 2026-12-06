@@ -70,6 +70,40 @@ Two engines beside verification. Neither runs a project's build.
   separate. Those are written down as boundaries, not as gaps to be filled with
   plausible numbers.
 
+## Shipped — Experience
+
+Interaction, media and accessibility verification, and the first evidence APEX
+does not produce itself.
+
+- One module, `ApexExperience`, reading a versioned interaction trace that a
+  project's own instrumentation wrote. Twenty-four opt-in invariants over
+  lifecycle, ownership, haptics, motion, images and playback; eighteen derived
+  metrics labelled `trace_derived`; WCAG 2.2 contrast arithmetic and four
+  touch-target standards in four units
+  ([ADR 0016](Documentation/decisions/0016-interaction-evidence-module.md)).
+- `apex experience contracts | validate | inspect | measure | accessibility |
+  synthesize`, plus `PerformanceBudget.machineSpecific` and
+  `apex benchmark gate --shared-only`.
+- What Experience does **not** do: record anything, link into an application,
+  observe a frame, feel a haptic, hear a sound, parse a native trace format,
+  read an image or a recording, or claim what a screen reader announces. Those
+  are boundaries, and the native accessibility workflows are reported as
+  unexecuted rather than passed.
+
+## Next — the Swift concurrency check Round 04 proposed and did not build
+
+Round 04's write-up proposed verifying Swift 6 strict concurrency and it was
+never implemented: a grep of `Sources/` finds no concurrency check and no
+concurrency rule, only an `@preconcurrency import` prefix in the import parser.
+It stays listed here rather than being quietly dropped.
+
+[ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)
+already records why the lexical route was refused — a concurrency escape hatch
+cannot be identified without types. The honest version is a check that runs
+`swiftc -strict-concurrency=complete` and reports its diagnostics, which is the
+compiler-first position [ADR 0003](Documentation/decisions/0003-compiler-first-analysis.md)
+takes everywhere else.
+
 ## Next — execute the Kotlin path
 
 The single most valuable thing left, because it is the one claim this project

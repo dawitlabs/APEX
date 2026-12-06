@@ -26,10 +26,47 @@ What is measured, and how:
 | Quantity | Method | Scope recorded |
 | --- | --- | --- |
 | Elapsed wall clock | `clock_gettime(CLOCK_MONOTONIC)` around `posix_spawn` and a blocking `wait4` | the target process |
-| User and system CPU time | `wait4`'s `rusage`, per child | the target process and its reaped descendants |
+| User and system CPU time | `wait4`'s `rusage`, per child | the target process and the descendants **it** waited for |
 | Peak resident set size | `ru_maxrss` from the same `rusage`, kilobytes on Linux | the largest single process in the tree, **not** a tree total |
 | Page faults, context switches, block I/O | the same `rusage` fields | as above |
 | Captured output size | bytes written to the iteration's stdout and stderr files | the target process |
+
+### What "its reaped descendants" means, measured
+
+`wait4`'s `rusage` for one child covers that child **plus the descendants that
+child itself waited for**. A descendant the workload never reaps contributes
+nothing, and this was measured rather than taken from the manual page: two
+shell scripts differing only in whether they wait for an identical `awk` burn,
+five iterations each, on 2026-12-06.
+
+| Workload | `cpu.total.target` median | Wall median |
+| --- | --- | --- |
+| spawns `awk`, then `wait`s for it | 41.859 ms | 42.614 ms |
+| spawns the same `awk`, then exits | 1.543 ms | 4.548 ms |
+
+About 40 ms of real CPU work is invisible in the second row. The kernel charged
+it to a process nobody waited for, and `rusage` has nowhere to put it.
+
+Two consequences for anyone writing a benchmark:
+
+- **A workload that backgrounds its work and exits measures almost nothing.** A
+  build script ending in `&`, a test runner that detaches, a `nohup`: the wall
+  clock is honest and the CPU figure is not.
+- **Wall clock and CPU can disagree wildly, and that is information.** A CPU
+  total far below the elapsed time means either the workload waited on I/O or it
+  left descendants unreaped. The benchmark's own output is the place to find out
+  which.
+
+This also fixed a defect found while measuring it. APEX set the child's process
+group and nothing else, so the child inherited APEX's signal mask and
+dispositions across `exec` — and a workload that waited for its own child never
+saw it finish. Every iteration ran to the watchdog and was reported as
+`timed_out`, which is indistinguishable from a slow workload. The spawner now
+sets an empty mask and default dispositions, which is also the right answer
+independently: a measurement should be of a process in the environment the
+workload would actually meet. The negative control is in
+`BenchmarkExecutionTests` and in `scripts/mutation-tests.sh` as
+`inherited-signal-state`.
 
 Three consequences are written into the metric descriptors rather than left to a
 reader:

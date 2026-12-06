@@ -228,6 +228,7 @@ than guessing which application you meant.
 | `apex rules` | Lists the rules, or explains one in full | No |
 | `apex baseline` | Accepts the findings a project has today, or inspects what was accepted | No |
 | `apex benchmark` | Declares, measures, compares and budgets performance | Only with `--allow-benchmark-execution` |
+| `apex experience` | Validates, inspects and measures interaction evidence you provide | Never. It reads a trace and runs nothing |
 
 Exit codes, the same everywhere:
 
@@ -374,9 +375,56 @@ Three properties matter more than the measurements:
 
 APEX ships **no budgets for your project**, and never writes one. A threshold
 that did not come from a measurement on the machine that will enforce it is a
-guess. This repository's own sixteen budgets were derived from two measured
-runs, and the derivation is written down in
+guess. This repository's own twenty-six budgets were derived from measured
+runs, and every derivation is written down in
 [measurements.md](Documentation/performance/measurements.md#how-the-budgets-were-derived).
+
+A budget can also declare `"machineSpecific": true`, which says the threshold
+is a fact about one machine rather than about the program, and
+`apex benchmark gate --shared-only` then enforces only the rest. All
+twenty-six of this repository's are machine-specific — they are wall-clock and
+resident-set figures from one laptop — so `--shared-only` here refuses rather
+than passing vacuously. The flag exists for a project that has a budget which
+travels.
+
+## Interaction, media and accessibility
+
+A fourth kind of evidence, and the first APEX does not produce itself. Your
+instrumentation writes a versioned trace; APEX reads it and holds it to
+contracts you declare. **Your application links nothing of APEX's.**
+
+```sh
+apex experience contracts --invariants       # what can be declared, and what each needs
+apex experience validate . --file traces/checkout.json
+apex experience measure . --file traces/checkout.json   # an ordinary benchmark run
+apex experience synthesize --output /tmp/t.json         # a reproducible trace to try it with
+```
+
+Twenty-four invariants over the lifecycle — a gesture that commits after being
+cancelled, an operation completing at a superseded generation, two holders of an
+exclusive resource, a playback session started by a stale readiness callback —
+plus eighteen derived metrics and WCAG 2.2 contrast arithmetic.
+
+Four properties matter more than the invariants:
+
+- **APEX recorded nothing.** Every import rewrites the effective provenance to
+  `imported` and keeps the producer's claim. A trace establishes what it
+  reports, and nothing about what it omits.
+- **An emitted event is not proof of physical output.** A haptic event is a
+  request the application recorded, a readiness callback is a callback, and
+  neither is evidence that an actuator moved or a frame was displayed.
+- **Every invariant is opt-in, and five outcomes are not a pass.** A scenario no
+  contract claims, a contract that declares nothing, and an invariant the events
+  cannot decide are all reported as such, and all exit non-zero. The dangerous
+  failure is a green gate that is green because nothing was checked.
+- **Nothing universal is shipped.** No haptic strength score, no spring
+  constants, no touch-target minimum, and no rule that a frame over 16.67 ms was
+  dropped — refresh rates vary, and Apple, Material and WCAG disagree on target
+  size in units that do not convert.
+
+See [Documentation/experience/](Documentation/experience/README.md), and
+[limitations.md](Documentation/experience/limitations.md) for every boundary on
+one page.
 
 Nothing in APEX measures an iOS, macOS or Android application, a device, a
 frame, a battery or a thermal state. Those integrations are designed and written
@@ -955,11 +1003,12 @@ it to a public issue.
 | [Architecture](Documentation/architecture/overview.md) | Module graph, data flow, the process-execution seam |
 | [Planned modules](Documentation/architecture/modules.md) | The ten engineering capabilities and their evidence boundaries |
 | [Adapter development](Documentation/guides/adapter-development.md) | How to add an ecosystem, written from the two that exist |
-| [Sentinel](Documentation/sentinel/README.md) | The thirteen policy rules, the eight outcomes, severity versus evidence quality, and what an audit does not establish |
+| [Sentinel](Documentation/sentinel/README.md) | The fifteen policy rules, the eight outcomes, severity versus evidence quality, and what an audit does not establish |
 | [Sentinel adoption](Documentation/sentinel/adoption.md) | Baselines, suppressions and gating a policy in CI without hiding anything |
 | [Sentinel threat model](Documentation/sentinel/threat-model.md) | What APEX does with your files, how secrets are kept out of every output, and where the enforcement lives |
 | [Velocity and Efficiency](Documentation/performance/README.md) | Benchmarking: the metric catalogue, the statistics, comparison and budgets, what was measured, and the Apple and Android boundaries |
-| [Decisions](Documentation/decisions/) | Fifteen ADRs, including why there are no dependencies, no score and no plugin system |
+| [Experience](Documentation/experience/README.md) | Fourteen pages: the trace format, the twenty-four invariants, instrumentation, the derived metrics, haptics, motion, gestures, rendering, images, playback, audio and camera, accessibility, accounts, and every limitation on one page |
+| [Decisions](Documentation/decisions/) | Sixteen ADRs, including why there are no dependencies, no score and no plugin system |
 | [Building](Documentation/development/building.md) | Native and container workflows, the test suite, negative controls, the mutation table |
 | [AGENTS.md](AGENTS.md) | Engineering contract for AI coding agents |
 

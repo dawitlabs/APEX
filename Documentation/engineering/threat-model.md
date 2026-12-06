@@ -357,6 +357,87 @@ bundle can contain file paths, user data and application state; keeping one,
 and deciding where it goes, is the owner's decision and not something a
 measurement tool should do for them.
 
+### A hostile interaction trace
+
+An interaction trace is a document from outside the project, usually written by
+instrumentation and sometimes by whoever can reach the machine that writes it.
+It is the newest untrusted input in APEX and it is treated as one.
+
+**Resource exhaustion.** Six limits are checked before the document is
+trusted: 16 MiB of bytes, 1 000 scenarios, 200 000 events per scenario, 500 000
+events in total, 16 clocks per scenario and 256 characters of identifier.
+The byte limit is the one that bounds memory, because the whole document is
+decoded before anything is verified, at a measured cost of about 1.2 KiB an
+event. A breach of any count or the byte limit refuses the document; an
+over-long identifier is reported as a structural defect instead, because it
+cannot exhaust anything.
+
+**Command execution.** None. A trace's notes, producer name, failure reasons
+and identifiers are strings that get printed. APEX never expands them as a
+template, never resolves them as a path and never passes them to a shell.
+`ApexExperience` cannot spawn a process at all: it depends on neither
+`ApexVerification` nor `ApexBenchmark`, and `arch.forbidden-import` gates that
+over 73 forbidden edges.
+
+**Path traversal.** A trace is read either through the project-confined
+`ProjectFileReader` every Sentinel rule uses, or from a path the operator
+passed on the command line. A trace cannot name another file for APEX to open:
+a producer's `artifactPath` is recorded as text and never resolved, and there
+is no include, import or reference mechanism in the format.
+
+**Forged provenance.** A document can claim it was recorded. Import always
+rewrites the effective provenance to `imported` and keeps the claim separately,
+so a contract requiring a recording is satisfied by the claim and APEX says in
+every report that it read a file rather than instrumenting anything. The
+FNV-1a digest recorded over the document's bytes detects an accidental change,
+**not a deliberate one**: it is not a MAC, and an attacker who can rewrite the
+trace can rewrite the digest.
+
+**A gate passing on absent evidence.** The dangerous failure here is not a
+violation, it is a green audit that is green because nothing was checked.
+Five outcomes that are not a pass exist for this reason — `violations`,
+`inconclusive`, `not_applicable`, `no_invariant_declared`,
+`evidence_defective` — and all five exit non-zero. A missing trace, a
+contract declaring no invariant, a scenario no contract claims and provenance
+weaker than required are all reported by `experience.evidence-incomplete`.
+A required metric the events cannot yield is a high-severity violation, so a
+scenario cannot pass because nobody measured it.
+
+**A repaired trace reading as a clean one.** An out-of-order event, a
+duplicate id and an unterminated interval are reported. None of them is
+sorted, dropped or closed. Silently sorting an ordering violation away would
+convert evidence of a broken producer into a clean recording.
+
+### Account identifiers and personal data in interaction evidence
+
+A trace is likelier to carry personal data than anything else APEX reads: an
+owner identifier is often an account id, and a scenario title describes what a
+user was doing.
+
+**Owner identifiers never reach a report.** Every owner is printed as
+`<scope>:<12 hex>`, an FNV-1a 64-bit hash over the scope and identifier
+together. It is stable, distinct, scope-bound, and contains no part of the
+identifier in any format; terminal, JSON and Markdown output are each checked
+for the raw value in the test suite. FNV-1a is not cryptographic, so the token
+is a control against the ordinary accident — an account id pasted into a CI
+log, an issue or a shared report — and not against an attacker who already
+holds the identifier set and can test guesses against it.
+
+**`--redact` is the stronger control** for a document leaving the machine: it
+strips every identifier before verification. The consequence is stated rather
+than hidden, in every format including JSON — every ownership invariant then
+reports inconclusive. A tool that appeared to both remove the owners and verify
+ownership would be lying about one of them.
+
+**Nothing identifies a device.** `ScenarioEnvironment` records platform,
+version, device class, build mode, refresh rate and two accessibility
+preferences. There is no field for a device identifier, an advertising
+identifier, a serial number or an installation id.
+
+**No media is read.** APEX does not access the camera or microphone, and does
+not open an image, a video or a recording. Every fixture in this repository is
+synthetic or hand-written, and none contains commercial user data.
+
 ## What is not a boundary
 
 **The subprocess runner is not a sandbox.** It bounds output, applies timeouts,

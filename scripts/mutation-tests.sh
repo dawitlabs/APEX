@@ -341,6 +341,17 @@ if selected owner-identifier-leaks; then
         "An account identifier is printed verbatim in a portable report instead of as a token."
 fi
 
+if selected inherited-signal-state; then
+    mutate Sources/ApexBenchmark/SpawnedProcess.swift \
+        'posix_spawnattr_setflags(
+            &attributes,
+            Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF)
+        )' \
+        'posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP))'
+    check inherited-signal-state "BenchmarkExecution" \
+        "A workload inherits APEX's signal mask, so one that waits for its own child hangs until the watchdog kills it and the iteration is reported as a timeout."
+fi
+
 printf '\n'
 if [ "$FAILED" -gt 0 ]; then
     printf '%d of %d bypasses were NOT caught.\n' "$FAILED" "$((PASSED + FAILED))"

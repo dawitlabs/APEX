@@ -10,9 +10,72 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Three rounds of work, all unreleased: the universal foundation that made APEX
-more than a Swift tool, APEX Sentinel, the policy engine built on it, and APEX
-Velocity and Efficiency, the measurement engine beside both.
+Four rounds of work, all unreleased: the universal foundation that made APEX
+more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
+Velocity and Efficiency, the measurement engine beside both, and APEX
+Experience, which reads interaction evidence APEX did not record.
+
+### Added — APEX Experience
+
+Interaction, media and accessibility verification. A fourth kind of evidence,
+and the first APEX does not produce itself: `apex verify` runs a project's
+tools, `apex audit` reads its files, `apex benchmark` measures a command APEX
+starts, and `apex experience` reads a trace somebody else's instrumentation
+wrote.
+
+- One new target, `ApexExperience`, not eight. Touch, motion, gesture,
+  rendering, image, media, audio and accessibility concerns share one evidence
+  model and one lifecycle, because a gesture that commits after cancellation, a
+  decode that finishes after its request is superseded and a playback session
+  started by a stale readiness callback are the same defect in three costumes.
+  It depends on neither `ApexVerification` nor `ApexBenchmark`, so a trace is
+  imported, bounded, validated, measured and judged by code that cannot spawn a
+  process ([ADR 0016](Documentation/decisions/0016-interaction-evidence-module.md)).
+- A versioned interaction trace format, schema 1, additive. Event identity,
+  declared clocks with kinds, interaction, operation and resource identity,
+  generation counters, lifecycle phases, visibility, environment and producer
+  provenance.
+- Twenty-four invariants, every one opt-in. Seven lifecycle, four ownership,
+  three haptic, two motion, three image, three playback and two evidence
+  invariants. A project that declares nothing gets no verdicts.
+- Five outcomes that are not a pass, all exiting non-zero: `violations`,
+  `inconclusive`, `not_applicable`, `no_invariant_declared` and
+  `evidence_defective`. The dangerous failure is a green gate that is green
+  because nothing was checked, and `experience.evidence-incomplete` is the rule
+  that reports it.
+- Eighteen derived metrics, all labelled `trace_derived` / `interaction_trace`,
+  so `PerformanceComparator` refuses to compare one with a host-process
+  measurement. Both values are new in `ApexPerformance` for exactly that
+  reason.
+- Accessibility evaluation with WCAG 2.2's own arithmetic: relative luminance,
+  contrast ratio, source-over compositing for a translucent foreground, and
+  refusal rather than a guess for a translucent background. Four touch-target
+  standards in four units, with no conversion between them, and native
+  workflows reported as **unexecuted** rather than passed.
+- Owner identifiers printed only as a scope-bound hash token, plus `--redact`,
+  which strips them before verification and says in every format that every
+  ownership invariant is therefore inconclusive.
+- `apex experience contracts | validate | inspect | measure | accessibility |
+  synthesize`. No `compare` and no `gate`: `measure` writes an ordinary
+  `BenchmarkRun` with source `imported_external`, so `apex benchmark
+  compare|gate|accept` work on trace-derived numbers unchanged.
+- Two Sentinel rules, thirteen becoming fifteen rather than forty. Both require
+  configuration, and both report `not_applicable` on APEX's own repository,
+  which has no interactions.
+- `PerformanceBudget.machineSpecific` and `apex benchmark gate --shared-only`,
+  which separates a threshold that is a fact about one machine from one that is
+  a fact about the program. All 26 of this repository's own budgets are
+  machine-specific, so `--shared-only` here refuses rather than passing
+  vacuously.
+- `scripts/generate-architecture-policy.sh`, which derives the layer graph —
+  now eleven layers and 73 forbidden edges — from `swift package dump-package`
+  instead of a hand-written list, with a `--check` gate.
+- Eight more mutation controls, 22 in total: a cancelled interaction
+  committing, a superseded generation overwriting, a duplicate terminal event
+  accepted, an exclusive overlap ignored, an incomplete trace marked
+  successful, a missing metric treated as zero, buffering intervals
+  double-counted, and an owner identifier leaking through a report. Two of
+  them did not fire first time and found a real gap in each guard.
 
 ### Added — APEX Velocity and Efficiency
 

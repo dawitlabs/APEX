@@ -96,6 +96,46 @@ struct BenchmarkExecutionTests {
         #expect(run.source == .executedByApex)
     }
 
+    @Test("A workload that waits for a child it spawned is measured, not timed out")
+    func workloadThatWaitsForItsOwnChild() throws {
+        // The negative control for the signal state APEX hands a workload. A
+        // mask or disposition inherited from APEX crosses exec, and with
+        // SIGCHLD inherited blocked this script never sees its child finish:
+        // the iteration ran to the watchdog and was reported as a timeout,
+        // which looks exactly like a slow workload. Four seconds is far above
+        // what the script needs and far below the ten-second timeout, so a
+        // regression here fails as a timeout rather than as flake.
+        let directory = try TemporaryDirectory()
+        let scratch = try directory.makeDirectory("scratch")
+        let script = directory.url.appendingPathComponent("waits.sh")
+        try """
+        #!/bin/sh
+        sleep 0.2 &
+        wait "$!"
+        """.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o755], ofItemAtPath: script.path
+        )
+
+        let run = BenchmarkRunner().run(request(
+            root: directory.url,
+            definitions: [definition(
+                executable: "./waits.sh", measured: 2, timeoutSeconds: 10
+            )],
+            scratch: scratch
+        ))
+        let result = try #require(run.results.first)
+        #expect(result.outcome == .measured)
+        #expect(result.completedMeasuredIterations == 2)
+        #expect(result.failedMeasuredIterations == 0)
+        for iteration in result.iterations {
+            #expect(iteration.outcome != .timedOut, "the workload waited for its own child and was killed")
+        }
+        let elapsed = try #require(result.statistics(for: MetricCatalogue.elapsedWallClock.id))
+        let median = try #require(elapsed.median)
+        #expect(median < 4.0, "measured \(median)s; a timeout would be near 10s")
+    }
+
     @Test("The kernel's resource accounting is read back for the process it belongs to")
     func resourceAccounting() throws {
         let directory = try TemporaryDirectory()
