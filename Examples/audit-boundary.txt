@@ -10,7 +10,7 @@ apex 0.1.0 — policy audit
 Project:  Boundary (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   55236288321aa765
-Status:   FAILED  (2 new findings, 3 rules clean, 4 incomplete)
+Status:   FAILED  (2 new findings, 3 rules clean, 7 incomplete)
 
 Findings
   HIGH         1
@@ -76,10 +76,16 @@ Rules
       .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
   N/A           design.unresolved-token
       .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  SKIP          ecosystem.prohibited-capability-present
+      Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing
+      Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
   N/A           experience.evidence-incomplete
       no .apex/experience.json, so no interaction evidence is declared
   N/A           experience.lifecycle-violation
       no .apex/experience.json, so no interaction contract is declared and nothing was evaluated
+  SKIP          intelligence.model-metadata-invalid
+      Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   N/A           policy.expired-suppression
       No suppressions are declared.
   SKIP          policy.missing-verification
@@ -101,6 +107,9 @@ Rules
 
 Incomplete analysis
   These rules did not establish that their defect is absent.
+  SKIP          ecosystem.prohibited-capability-present — Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing — Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
+  SKIP          intelligence.model-metadata-invalid — Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
   SKIP          supply.gradle-wrapper-checksum — Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
   SKIP          supply.missing-lockfile — Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.  (2 components)
@@ -109,7 +118,7 @@ Why this audit did not pass
   - 1 new finding at or above the 'high' threshold
 
 Cost
-  28 rule evaluations over 2 source files in scope
+  31 rule evaluations over 2 source files in scope
   read 4 files, 249 bytes, in <duration>
 
 $ echo $?

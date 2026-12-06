@@ -17,7 +17,7 @@ apex 0.1.0 — policy audit
 Project:  Boundary (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   55236288321aa765
-Status:   PASSED  (0 new findings, 3 rules clean, 4 incomplete)
+Status:   PASSED  (0 new findings, 3 rules clean, 7 incomplete)
 
 Findings
   HIGH         1  (0 new, 1 accepted or suppressed)
@@ -33,6 +33,12 @@ Rules
   CLEAN         arch.layer-cycle
       The 2 declared layers form an acyclic graph over 2 sources.
       inspected 2 files
+  SKIP          ecosystem.prohibited-capability-present
+      Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing
+      Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
+  SKIP          intelligence.model-metadata-invalid
+      Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   SKIP          policy.missing-verification
       Not enabled: list check ids in sentinel.requiredVerificationChecks.
   CLEAN         supply.credential-in-url [gradle:.]
@@ -53,14 +59,17 @@ Rules
 
 Incomplete analysis
   These rules did not establish that their defect is absent.
+  SKIP          ecosystem.prohibited-capability-present — Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing — Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
+  SKIP          intelligence.model-metadata-invalid — Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
   SKIP          supply.gradle-wrapper-checksum — Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
   SKIP          supply.missing-lockfile — Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.  (2 components)
 
-78 recorded limitations are hidden; run with --verbose or read the JSON report.
+92 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 Cost
-  28 rule evaluations over 2 source files in scope
+  31 rule evaluations over 2 source files in scope
   read 4 files, 249 bytes, in <duration>
 
 $ echo $?
@@ -70,7 +79,7 @@ apex 0.1.0 — policy audit
 Project:  Boundary (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   55236288321aa765
-Status:   FAILED  (1 new finding, 3 rules clean, 4 incomplete)
+Status:   FAILED  (1 new finding, 3 rules clean, 7 incomplete)
 
 Findings
   HIGH         2  (1 new, 1 accepted or suppressed)
@@ -93,6 +102,12 @@ Rules
   CLEAN         arch.layer-cycle
       The 2 declared layers form an acyclic graph over 3 sources.
       inspected 3 files
+  SKIP          ecosystem.prohibited-capability-present
+      Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing
+      Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
+  SKIP          intelligence.model-metadata-invalid
+      Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   SKIP          policy.missing-verification
       Not enabled: list check ids in sentinel.requiredVerificationChecks.
   CLEAN         supply.credential-in-url [gradle:.]
@@ -113,6 +128,9 @@ Rules
 
 Incomplete analysis
   These rules did not establish that their defect is absent.
+  SKIP          ecosystem.prohibited-capability-present — Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing — Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
+  SKIP          intelligence.model-metadata-invalid — Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
   SKIP          supply.gradle-wrapper-checksum — Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
   SKIP          supply.missing-lockfile — Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.  (2 components)
@@ -120,10 +138,10 @@ Incomplete analysis
 Why this audit did not pass
   - 1 new finding at or above the 'high' threshold
 
-78 recorded limitations are hidden; run with --verbose or read the JSON report.
+92 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 Cost
-  28 rule evaluations over 3 source files in scope
+  31 rule evaluations over 3 source files in scope
   read 5 files, 301 bytes, in <duration>
 
 $ echo $?

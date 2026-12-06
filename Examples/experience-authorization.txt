@@ -1,0 +1,79 @@
+# The authorization contract: a grant used and then withdrawn is verified; a route with no grant, a withdrawn consent spent afterwards and one account's grant used for another are three critical violations, with both account identifiers hashed.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-verified.json
+apex 0.1.0 — interaction trace verification
+Trace:      authorization-verified-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/authorization-verified.json (4373 bytes)
+Digest:     fnv1a:69a46e087198324a
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+2 scenario run(s), 8 event(s): 2 verified
+
+VERIFIED  authorization.health-sync — A health write is granted, used, revoked, and not used again
+    4 invariant(s) of contract 'authorization' evaluated and held
+    events 4 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+
+VERIFIED  authorization.regrant — A revoked scope is granted again before being used
+    4 invariant(s) of contract 'authorization' evaluated and held
+    events 4 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+
+Limitations
+  - A fixture. These events describe no real session, no real account and no real health record.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-violations.json
+apex 0.1.0 — interaction trace verification
+Trace:      authorization-violations-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/authorization-violations.json (4597 bytes)
+Digest:     fnv1a:52317f099c2b3ddc
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+3 scenario run(s), 6 event(s): 3 violations
+
+VIOLATIONS  authorization.deep-link — A deep link reaches protected state with no grant in the scenario
+    1 violation(s) of contract 'authorization' across 4 evaluated invariant(s)
+    events 1 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+    ✗ critical authorization.use-without-grant [route:account-settings]
+      'route:account-settings' was used 1 time(s) and the scenario records no grant for it
+      events: auth.d-e1
+    ? authorization.grant-owner-mismatch [route:account-settings]
+      no grant for 'route:account-settings' names an owner, so there is nothing to compare a use against
+
+VIOLATIONS  authorization.after-revocation — A withdrawn health permission is used afterwards
+    1 violation(s) of contract 'authorization' across 4 evaluated invariant(s)
+    events 3 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+    ✗ critical authorization.use-after-revocation [health.read.steps]
+      'health.read.steps' was revoked and then used 1 time(s) with no grant in between
+      events: auth.a-e2, auth.a-e3
+
+VIOLATIONS  authorization.cross-account — A notification spends one account's grant for another
+    1 violation(s) of contract 'authorization' across 4 evaluated invariant(s)
+    events 2 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+    ✗ critical authorization.grant-owner-mismatch [health.read.steps]
+      'health.read.steps' was granted to account:1c8f262020cc and used by account:0e4fa19167c4
+      events: auth.x-e1, auth.x-e2
+
+Limitations
+  - A fixture. These events describe no real session, no real account and no real health record.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1

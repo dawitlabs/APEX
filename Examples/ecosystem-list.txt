@@ -1,0 +1,63 @@
+# Three of the forty-one capabilities this build can detect, with what detects each one and the one evidence level a file read can reach. No minimum OS version appears anywhere, on purpose.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex ecosystem list --capability apple.healthkit,android.workmanager --verbose
+Apple platforms (1)
+
+  apple.healthkit
+    HealthKit
+    Reads and writes the user's health and fitness records in the system's own store, with per-type authorization.
+    detects: source import 'HealthKit', source import 'HealthKitUI', Info.plist key 'NSHealthShareUsageDescription', Info.plist key 'NSHealthUpdateUsageDescription', entitlement 'com.apple.developer.healthkit', privacy manifest key 'NSPrivacyTrackingDomains'
+    reaches: source_declaration, configuration_declaration
+    entitlements: com.apple.developer.healthkit
+    authorization: Health share (NSHealthShareUsageDescription), Health update (NSHealthUpdateUsageDescription)
+    lifecycle: Read and write authorization are separate and granted per data type. Holding one says nothing about the other.
+    lifecycle: The platform deliberately does not tell an application that read authorization was denied, so an empty result and a refusal are indistinguishable. Code that treats no samples as no data is wrong.
+    lifecycle: Imported samples must be deduplicated by their own identity; re-running a sync without that duplicates the user's records.
+    lifecycle: A sync checkpoint must be account-scoped, or switching accounts replays one person's health data into another's.
+    privacy: Health records are special-category personal data. They must not be logged, must not leave the device without explicit consent, and must be deleted when the user asks.
+    privacy: Revocation is silent: the application must re-check authorization rather than cache a grant.
+    verify: On a device, grant read for one type only, and confirm the application does not claim the others.
+    verify: Revoke authorization in the Health app and confirm the application stops reading and says so.
+    verify: Run the same sync twice and confirm no sample is duplicated.
+    - APEX reads no health record, holds none, and requires none: every fixture here is synthetic and describes no person.
+    - APEX cannot distinguish the application's belief about its authorization from the system's actual authorization state, because only the device knows the second.
+    - Nothing APEX reports is a statement about health, medical or regulatory compliance.
+    - APEX states no minimum OS version, API level or SDK requirement for this capability. Those change with every platform release and a figure APEX has not read from the vendor's own documentation would be a guess. Read the reference.
+    - A framework named in source text is not evidence that the integration works. It is not evidence that the code path is reached, that the call succeeded, or that the feature is enabled in the shipped product.
+    - A key in a source Info.plist is not the key in the Info.plist that ships. A build setting, an xcconfig, a build phase, or a plist merged in from a dependency can add, change or remove it, and APEX evaluates no build.
+    - An entitlements property list in a repository is not the entitlement set of the signed application. Entitlements are granted by a provisioning profile and embedded at signing time; APEX inspects no profile, no certificate and no built product.
+    - Declaring a permission is not holding it. The user grants authorization at runtime and may revoke it at any time, and nothing APEX reads describes what any user granted.
+    - APEX has executed no Apple or Android code, started no simulator and touched no device. Nothing in this observation is evidence that the integration runs.
+    see: https://developer.apple.com/documentation/healthkit
+
+Android (1)
+
+  android.workmanager
+    WorkManager
+    Schedules deferrable, guaranteed background work with constraints, retries and chaining, surviving process death and reboot.
+    detects: source import 'androidx.work'
+    reaches: source_declaration
+    lifecycle: Work is guaranteed to run eventually, never at a time. Nothing about the schedule is promised.
+    lifecycle: A worker is retried, so it must be idempotent; a worker that posts a request without an idempotency key duplicates it.
+    lifecycle: A worker can be stopped at any point and must checkpoinAPEX states no minimum OS version for any capability here. Those change every platform release, and a figure APEX had not read from the vendor's documentation would be a guess; each descriptor carries the vendor's page instead.
+t or roll back rather than leave half-written state.
+    lifecycle: Unique work with the wrong existing-work policy either duplicates or silently discards the new request.
+    lifecycle: Work enqueued under one account can run after the account switched, so it must re-check ownership before writing.
+    privacy: Input and output data are persisted to the work database in plain form, so a token or a personal identifier passed as input is written to disk.
+    verify: Kill the process mid-worker on a device and confirm no partial state survives.
+    verify: Force a retry and confirm the operation happens once.
+    verify: Switch accounts with work in flight and confirm it does not write to the new account.
+    - APEX states no minimum OS version, API level or SDK requirement for this capability. Those change with every platform release and a figure APEX has not read from the vendor's own documentation would be a guess. Read the reference.
+    - A framework named in source text is not evidence that the integration works. It is not evidence that the code path is reached, that the call succeeded, or that the feature is enabled in the shipped product.
+    - APEX has executed no Apple or Android code, started no simulator and touched no device. Nothing in this observation is evidence that the integration runs.
+    see: https://developer.android.com/topic/libraries/architecture/workmanager
+
+Listing a capability does not detect it. 'apex ecosystem inspect' reads the project; 'apex ecosystem validate' judges it against .apex/capabilities.json.
+
+$ echo $?
+0

@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex rules list
-APEX 0.1.0 — 27 Sentinel rules
+APEX 0.1.0 — 30 Sentinel rules
 
 architecture
   arch.forbidden-import                 HIGH     any     lexical  (needs configuration)
@@ -25,6 +25,10 @@ security
     App Transport Security is not disabled wholesale
   supply.credential-in-url              CRITICAL any     lexical
     Repository URLs carry no embedded credentials
+
+privacy
+  ecosystem.prohibited-capability-presentHIGH     any     derived  (needs configuration)
+    No prohibited native capability is declared
 
 supply chain
   supply.gradle-wrapper-checksum        MEDIUM   kotlin  structured  (needs configuration)
@@ -61,10 +65,14 @@ configuration
     A typography contract is not satisfied by its token
   design.unresolved-token               HIGH     any     structured  (needs configuration)
     A declared design token does not resolve
+  ecosystem.required-capability-missing HIGH     any     derived  (needs configuration)
+    Every required native capability has evidence
   experience.evidence-incomplete        MEDIUM   any     structured  (needs configuration)
     Declared interaction evidence is missing, malformed or weaker than required
   experience.lifecycle-violation        HIGH     any     structured  (needs configuration)
     An interaction trace breaks a declared lifecycle contract
+  intelligence.model-metadata-invalid   HIGH     any     structured  (needs configuration)
+    Declared model metadata describes the artifact it names
   policy.expired-suppression            MEDIUM   any     declared
     Suppressions are current and scoped
   policy.missing-verification           HIGH     any     declared  (needs configuration)

@@ -1,0 +1,128 @@
+# The same two engines as audit rules. Three findings against the broken fixture, and the two capability rules skip entirely on a project that declares no policy rather than passing it.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex audit /workspace/Fixtures/BrokenEcosystemProject --no-baseline
+apex 0.1.0 — policy audit
+Project:  BrokenEcosystemFixture (<project>)
+Run:      <run-id> at <timestamp>
+Policy:   359f604bc5f8ec35
+Status:   FAILED  (14 new findings, 0 rules clean, 3 incomplete)
+
+Findings
+  HIGH         8
+  MEDIUM       6
+
+New findings
+  HIGH  ecosystem.prohibited-capability-present  Resources/Info.plist
+      'apple.core-location' is prohibited by .apex/capabilities.json, and this file declares 'NSLocationWhenInUseUsageDescription' = <string>.
+      at: Info.plist key
+      evidence: declared rationale: The product deliberately collects no location, and this repository both imports Core Location and declares its usage string.
+      basis: derived, policy violation
+      fix: Remove the integration, or change the declaration if the prohibition no longer reflects a decision anybody is holding to.
+  HIGH  ecosystem.prohibited-capability-present  Sources/Features.swift:1
+      'apple.core-location' is prohibited by .apex/capabilities.json, and this file imports 'CoreLocation'.
+      at: source import
+      evidence: declared rationale: The product deliberately collects no location, and this repository both imports Core Location and declares its usage string.
+      basis: derived, policy violation
+      fix: Remove the integration, or change the declaration if the prohibition no longer reflects a decision anybody is holding to.
+  HIGH  ecosystem.prohibited-capability-present  Sources/Features.swift:3
+      'apple.storekit' is prohibited by .apex/capabilities.json, and this file imports 'StoreKit'.
+      at: source import
+      evidence: declared rationale: There is no in-app purchase in this product.
+      basis: derived, policy violation
+      fix: Remove the integration, or change the declaration if the prohibition no longer reflects a decision anybody is holding to.
+  HIGH  ecosystem.required-capability-missing  .apex/capabilities.json
+      'apple.user-notifications' is required: required with configuration evidence, and only a source declaration was found in 1 observation(s). A framework import is not a configured capability.
+      at: declarations[apple.user-notifications]
+      evidence: declared rationale: A session summary is delivered by notification, so the push entitlement has to be configured and not only imported.
+      basis: derived, policy violation
+      fix: Either add the integration the declaration requires, or change the declaration: a capability the product does not actually need should be optional or absent from the policy rather than required and unmet.
+  HIGH  ecosystem.required-capability-missing  .apex/capabilities.json
+      'apple.healthkit' is required: required, and nothing in the 1 source file(s) and 1 configuration document(s) in scope declares it.
+      at: declarations[apple.healthkit]
+      evidence: declared rationale: The product claims to write sessions back as workouts, and nothing in the repository integrates HealthKit at all.
+      basis: derived, policy violation
+      fix: Either add the integration the declaration requires, or change the declaration: a capability the product does not actually need should be optional or absent from the policy rather than required and unmet.
+  HIGH  intelligence.model-metadata-invalid  Models/Tagger.onnx
+      model 'tagger': declaredSHA256 is not a 64-character hexadecimal digest, so it identifies nothing
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+  HIGH  intelligence.model-metadata-invalid  Models/Tagger.onnx
+      model 'tagger': declaredByteCount is 4096 but the artifact is 59 bytes, so the document does not describe this file
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+  HIGH  intelligence.model-metadata-invalid  Models/Tagger.onnx
+      model 'tagger': the artifact is declared core_ml but its extension is '.onnx', which is not one of .mlmodel, .mlpackage. '.onnx' is the convention for onnx.
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+  MEDIUM  ecosystem.required-capability-missing  .apex/capabilities.json
+      'apple.future-framework' is required: this build of APEX has no descriptor for 'apple.future-framework', so it looked for nothing and established nothing. Run 'apex ecosystem list' for the catalogue it does ship.
+      at: declarations[apple.future-framework]
+      evidence: declared rationale: A capability id no build of APEX knows, so it stays unknown rather than being reported as absent.
+      basis: derived, configuration observation
+      fix: Either add the integration the declaration requires, or change the declaration: a capability the product does not actually need should be optional or absent from the policy rather than required and unmet.
+  MEDIUM  intelligence.model-metadata-invalid  .apex/intelligence.json
+      model 'tagger': the model declares no runtime identity, so a measurement cannot say what executed it
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+  MEDIUM  intelligence.model-metadata-invalid  .apex/intelligence.json
+      model 'tagger': the model prohibits 1 processing boundary(ies) but declares no fallback, so nothing states what happens when the permitted path is unavailable
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+  MEDIUM  intelligence.model-metadata-invalid  .apex/intelligence.json
+      model 'tagger': the model declares no version, so no result can be attributed to a particular model
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+  MEDIUM  intelligence.model-metadata-invalid  .apex/intelligence.json
+      model 'tagger': workload 'warm' requires 'intelligence.inference.accuracy', which is not an intelligence metric. Run 'apex intelligence inspect --metrics' for the catalogue
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+  MEDIUM  intelligence.model-metadata-invalid  evidence/warm-inference.json
+      model 'tagger': workload 'warm' names the measurement record 'evidence/warm-inference.json', which is not there, so the workload is declared and unmeasured
+      at: models[tagger]
+      basis: structured, confirmed defect
+      fix: Correct the declaration to match the artifact, or regenerate the artifact. Where APEX could not check something — an absent artifact, a compiled model directory — the report says so rather than passing it.
+
+Rules
+  SKIP          arch.forbidden-import
+      No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          arch.layer-cycle
+      No architecture declared: set sentinel.architecture.layers to enable this rule.
+  FINDINGS      ecosystem.prohibited-capability-present
+      3 observation(s) of 2 prohibited capability(ies).
+  FINDINGS      ecosystem.required-capability-missing
+      3 of 3 required capability(ies) have no acceptable evidence in scope.
+  FINDINGS      intelligence.model-metadata-invalid
+      8 metadata defect(s) across 1 declared model(s).
+  SKIP          policy.missing-verification
+      Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  24 rules had nothing in scope to inspect; run with --verbose to list them.
+
+Incomplete analysis
+  These rules did not establish that their defect is absent.
+  SKIP          arch.forbidden-import — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          arch.layer-cycle — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
+
+Why this audit did not pass
+  - 8 new findings at or above the 'high' threshold
+
+93 recorded limitations are hidden; run with --verbose or read the JSON report.
+
+Cost
+  30 rule evaluations over 1 source files in scope
+  read 4 files, 2845 bytes, in <duration>
+
+$ echo $?
+1

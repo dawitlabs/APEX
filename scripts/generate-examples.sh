@@ -345,6 +345,49 @@ capture design-compare.txt "${APEX}" design compare "${DESIGN}" --baseline evide
 heading design-help.txt "The design help, generated from the binary."
 capture design-help.txt "${APEX}" --help design
 
+# -----------------------------------------------------------------------------
+# Ecosystem and intelligence. APEX's own repository declares no capability
+# policy, so the subjects are three fixtures: two that pass and one written to
+# fail every way a policy can be failed.
+ECO_APPLE="${REPO}/Fixtures/EcosystemAppleProject"
+ECO_ANDROID="${REPO}/Fixtures/EcosystemAndroidProject"
+ECO_BROKEN="${REPO}/Fixtures/BrokenEcosystemProject"
+
+heading ecosystem-list.txt "Three of the forty-one capabilities this build can detect, with what detects each one and the one evidence level a file read can reach. No minimum OS version appears anywhere, on purpose."
+capture ecosystem-list.txt "${APEX}" ecosystem list --capability apple.healthkit,android.workmanager --verbose
+
+heading ecosystem-inspect.txt "What an Apple project declares: five capabilities, each with the file and line behind it. Inspection judges nothing and exits 0."
+capture ecosystem-inspect.txt "${APEX}" ecosystem inspect "${ECO_APPLE}"
+
+heading ecosystem-validate.txt "The same project against its own policy. Five required capabilities satisfied, two prohibited ones absent, one optional one present. A satisfied requirement means a signal was found in a file somebody committed, and the limitations say what that is not."
+capture ecosystem-validate.txt "${APEX}" ecosystem validate "${ECO_APPLE}"
+
+heading ecosystem-validate-android.txt "An Android project, where WorkManager, Health Connect and App Links have no Apple equivalent and are not described as though they did."
+capture ecosystem-validate-android.txt "${APEX}" ecosystem validate "${ECO_ANDROID}"
+
+heading ecosystem-validate-broken.txt "Every way a capability policy can fail, in one fixture: a required capability nothing declares, one with an import and no configuration key, two prohibited ones that are present, and a capability id this build does not know, which stays unknown rather than reading as absent. Exits 1."
+capture ecosystem-validate-broken.txt "${APEX}" ecosystem validate "${ECO_BROKEN}"
+
+heading intelligence-metrics.txt "The eight imported metrics a model workload may require. Every one is external_tool / mobile_application, and there is deliberately no accuracy, precision or recall metric."
+capture intelligence-metrics.txt "${APEX}" intelligence inspect --metrics
+
+heading intelligence-validate.txt "One declared model whose artifact is on disk at the declared size. The byte count is the only thing about the artifact APEX checks; the schema, the shapes and the quantization are the owner's claims."
+capture intelligence-validate.txt "${APEX}" intelligence validate "${ECO_APPLE}"
+
+heading intelligence-validate-broken.txt "A model document that is wrong in eight ways, with the three details APEX could not check kept separate from them. Exits 1."
+capture intelligence-validate-broken.txt "${APEX}" intelligence validate "${ECO_BROKEN}"
+
+heading ecosystem-audit.txt "The same two engines as audit rules. Three findings against the broken fixture, and the two capability rules skip entirely on a project that declares no policy rather than passing it."
+capture ecosystem-audit.txt "${APEX}" audit "${ECO_BROKEN}" --no-baseline
+
+heading ecosystem-help.txt "The ecosystem and intelligence help, generated from the binary."
+capture ecosystem-help.txt "${APEX}" --help ecosystem
+capture ecosystem-help.txt "${APEX}" --help intelligence
+
+heading experience-authorization.txt "The authorization contract: a grant used and then withdrawn is verified; a route with no grant, a withdrawn consent spent afterwards and one account's grant used for another are three critical violations, with both account identifiers hashed."
+capture experience-authorization.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/authorization-verified.json"
+capture experience-authorization.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/authorization-violations.json"
+
 GENERATED=(
     audit-baseline.txt audit-boundary.txt audit-sarif.json rules.txt
     doctor-linux.txt inspect-apex.txt inspect-mixed-repository.txt
@@ -355,6 +398,11 @@ GENERATED=(
     experience-redaction.txt experience-accessibility.txt experience-help.txt
     design-inspect.txt design-audit.txt design-audit-broken.txt
     design-contrast.txt design-export.txt design-compare.txt design-help.txt
+    ecosystem-list.txt ecosystem-inspect.txt ecosystem-validate.txt
+    ecosystem-validate-android.txt ecosystem-validate-broken.txt
+    ecosystem-audit.txt ecosystem-help.txt
+    intelligence-metrics.txt intelligence-validate.txt
+    intelligence-validate-broken.txt experience-authorization.txt
 )
 for file in "${GENERATED[@]}"; do normalize "${file}"; done
 

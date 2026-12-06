@@ -1,0 +1,24 @@
+# One declared model whose artifact is on disk at the declared size. The byte count is the only thing about the artifact APEX checks; the schema, the shapes and the quantization are the owner's claims.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex intelligence validate /workspace/Fixtures/EcosystemAppleProject
+On-device intelligence — EcosystemAppleFixture (.apex/intelligence.json)
+
+  session-tagger  2.1.0  [core_ml]
+      artifact: Models/SessionTagger.mlmodel
+      bytes: declared 132, on disk 132
+      metrics: intelligence.inference.first.latency, intelligence.inference.peak.memory, intelligence.inference.warm.latency, intelligence.model.load.latency
+
+0 defect(s), 0 detail(s) APEX could not check, across 1 declared model(s).
+
+- APEX parses no model artifact in any format. The declared inputs, outputs, shapes, data types and quantization are the owner's claims, and nothing here checks them against the bytes.
+- A declared SHA-256 is validated for shape only. APEX does not recompute it, so a digest that is well formed and wrong is indistinguishable here from one that is right.
+- No model was loaded and no inference was run, on any device. Every performance figure for a model reaches APEX through 'apex benchmark import' and is labelled external_tool / mobile_application.
+- APEX reports no accuracy, precision, recall or F1 figure, and quantization is never described as having preserved accuracy. Model quality needs a labelled dataset and a task-specific evaluation method, and APEX has neither.
+
+$ echo $?
+0

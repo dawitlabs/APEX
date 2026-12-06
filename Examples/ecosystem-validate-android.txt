@@ -1,0 +1,57 @@
+# An Android project, where WorkManager, Health Connect and App Links have no Apple equivalent and are not described as though they did.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex ecosystem validate /workspace/Fixtures/EcosystemAndroidProject
+Capability inventory — EcosystemAndroidFixture
+
+  android.app-links  [configuration_declaration]
+      app/src/main/AndroidManifest.xml — declares an intent filter for 'android.intent.action.VIEW'
+  android.biometric  [configuration_declaration, source_declaration]
+      app/src/main/AndroidManifest.xml — declares <uses-permission android:name="android.permission.USE_BIOMETRIC">
+      app/src/main/kotlin/com/example/sessions/SessionSync.kt:3 — imports 'androidx.biometric.BiometricManager'
+  android.credential-manager  [source_declaration]
+      app/src/main/kotlin/com/example/sessions/SessionSync.kt:4 — imports 'androidx.credentials.CredentialManager'
+  android.foreground-service  [configuration_declaration]
+      app/src/main/AndroidManifest.xml — declares <uses-permission android:name="android.permission.FOREGROUND_SERVICE">
+      app/src/main/AndroidManifest.xml — declares <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC">
+  android.health-connect  [configuration_declaration, source_declaration]
+      app/src/main/AndroidManifest.xml — declares an intent filter for 'androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE'
+      app/src/main/AndroidManifest.xml — declares <uses-permission android:name="android.permission.health.READ_STEPS">
+      app/src/main/AndroidManifest.xml — declares <uses-permission android:name="android.permission.health.WRITE_STEPS">
+      app/src/main/kotlin/com/example/sessions/SessionSync.kt:5 — imports 'androidx.health.connect.client.HealthConnectClient'
+  android.notifications  [configuration_declaration]
+      app/src/main/AndroidManifest.xml — declares an intent filter for 'com.google.firebase.MESSAGING_EVENT'
+      app/src/main/AndroidManifest.xml — declares <uses-permission android:name="android.permission.POST_NOTIFICATIONS">
+  android.workmanager  [source_declaration]
+      app/src/main/kotlin/com/example/sessions/SessionSync.kt:6 — imports 'androidx.work.CoroutineWorker'
+      app/src/main/kotlin/com/example/sessions/SessionSync.kt:7 — imports 'androidx.work.WorkManager'
+
+Policy — .apex/capabilities.json
+
+  SATISFIED       android.app-links (required)
+      1 observation(s) at configuration_declaration
+  PRESENT         android.biometric (optional)
+      optional, and 2 observation(s) declare it
+  SATISFIED       android.foreground-service (required)
+      2 observation(s) at configuration_declaration
+  SATISFIED       android.health-connect (required)
+      4 observation(s) at source_declaration, configuration_declaration
+  ABSENT          android.location (prohibited)
+      prohibited, and nothing in scope declares it
+  SATISFIED       android.notifications (required)
+      2 observation(s) at configuration_declaration
+  ABSENT          android.play-billing (prohibited)
+      prohibited, and nothing in scope declares it
+  SATISFIED       android.workmanager (required)
+      2 observation(s) at source_declaration
+
+5 satisfied, 0 failing, 0 that established nothing.
+
+- This is a read of files in a repository. Nothing here establishes that a capability is in the built product, available on a device, authorized by a user, or that any native code ran. Those are five separate levels and APEX reaches none of them.
+
+$ echo $?
+0

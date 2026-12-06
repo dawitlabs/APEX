@@ -14,6 +14,33 @@
           "toolExecutionNotifications" : [
             {
               "associatedRule" : {
+                "id" : "ecosystem.prohibited-capability-present"
+              },
+              "level" : "warning",
+              "message" : {
+                "text" : "Rule 'ecosystem.prohibited-capability-present' is 'skipped': Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited."
+              }
+            },
+            {
+              "associatedRule" : {
+                "id" : "ecosystem.required-capability-missing"
+              },
+              "level" : "warning",
+              "message" : {
+                "text" : "Rule 'ecosystem.required-capability-missing' is 'skipped': Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate."
+              }
+            },
+            {
+              "associatedRule" : {
+                "id" : "intelligence.model-metadata-invalid"
+              },
+              "level" : "warning",
+              "message" : {
+                "text" : "Rule 'intelligence.model-metadata-invalid' is 'skipped': Not enabled: the project declares no .apex/intelligence.json, so no model is declared."
+              }
+            },
+            {
+              "associatedRule" : {
                 "id" : "policy.missing-verification"
               },
               "level" : "warning",
@@ -142,7 +169,7 @@
             "apexSeverity" : "medium"
           },
           "ruleId" : "supply.insecure-repository",
-          "ruleIndex" : 25
+          "ruleIndex" : 28
         }
       ],
       "tool" : {
@@ -518,6 +545,46 @@
                 "level" : "warning"
               },
               "fullDescription" : {
+                "text" : "No prohibited native capability is declared. This rule does not establish: Evaluated against .apex/capabilities.json, which the owner wrote. A capability nobody declared is never judged, and a declaration is a statement of intent rather than of fact. This is a read of files in a repository. Nothing here establishes that a capability is in the built product, available on a device, authorized by a user, or that any native code ran. Those are five separate levels and APEX reaches none of them. A prohibition is usually written for a privacy or a data-residency reason, which is why this rule is in the privacy category. APEX does not know the reason and reports the owner's rationale verbatim. An import inside a file that is never compiled into the shipped product still produces a finding here. APEX evaluates no build, so it cannot tell. Absence of a finding is not proof the capability is unused: a transitive dependency can reach a framework this component never names."
+              },
+              "id" : "ecosystem.prohibited-capability-present",
+              "name" : "EcosystemProhibitedCapabilityPresent",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "privacy",
+                "tags" : [
+                  "privacy"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "No prohibited native capability is declared"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Every required native capability has evidence. This rule does not establish: Evaluated against .apex/capabilities.json, which the owner wrote. A capability nobody declared is never judged, and a declaration is a statement of intent rather than of fact. This is a read of files in a repository. Nothing here establishes that a capability is in the built product, available on a device, authorized by a user, or that any native code ran. Those are five separate levels and APEX reaches none of them. A satisfied requirement means a signal was found in a file. It is not evidence that the capability is in the built product, available on a device, or authorized by a user. An unknown capability id is reported as unknown and fails the gate. It is never reported as absent, because APEX looked for nothing."
+              },
+              "id" : "ecosystem.required-capability-missing",
+              "name" : "EcosystemRequiredCapabilityMissing",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Every required native capability has evidence"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
                 "text" : "Declared interaction evidence is missing, malformed or weaker than required. This rule does not establish: A trace that is present, parses and is claimed by a contract satisfies this rule. That says nothing about whether the producer recorded everything that happened. A declared provenance is a claim by whoever wrote the document. Reading it does not authenticate it."
               },
               "id" : "experience.evidence-incomplete",
@@ -551,6 +618,26 @@
               },
               "shortDescription" : {
                 "text" : "An interaction trace breaks a declared lifecycle contract"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Declared model metadata describes the artifact it names. This rule does not establish: APEX parses no model artifact in any format. The declared inputs, outputs, shapes, data types and quantization are the owner's claims, and nothing here checks them against the bytes. A declared SHA-256 is validated for shape only. APEX does not recompute it, so a digest that is well formed and wrong is indistinguishable here from one that is right. No model was loaded and no inference was run, on any device. Every performance figure for a model reaches APEX through 'apex benchmark import' and is labelled external_tool / mobile_application. APEX reports no accuracy, precision, recall or F1 figure, and quantization is never described as having preserved accuracy. Model quality needs a labelled dataset and a task-specific evaluation method, and APEX has neither. A model with valid metadata is a model whose document is internally consistent. Nothing here establishes that it loads, that it runs, or that its outputs are any good."
+              },
+              "id" : "intelligence.model-metadata-invalid",
+              "name" : "IntelligenceModelMetadataInvalid",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Declared model metadata describes the artifact it names"
               }
             },
             {

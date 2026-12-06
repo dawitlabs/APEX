@@ -10,7 +10,7 @@ apex 0.1.0 — policy audit
 Project:  InteractionProject (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   359f604bc5f8ec35
-Status:   FAILED  (1 new finding, 1 rule clean, 3 incomplete)
+Status:   FAILED  (1 new finding, 1 rule clean, 6 incomplete)
 
 Findings
   CRITICAL     1
@@ -67,11 +67,17 @@ Rules
       .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
   N/A           design.unresolved-token
       .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  SKIP          ecosystem.prohibited-capability-present
+      Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing
+      Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
   CLEAN         experience.evidence-incomplete
-      3 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
-      inspected 4 files
+      4 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
+      inspected 5 files
   FINDINGS      experience.lifecycle-violation
-      1 lifecycle violation(s) across 3 trace(s)
+      1 lifecycle violation(s) across 4 trace(s)
+  SKIP          intelligence.model-metadata-invalid
+      Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   N/A           policy.expired-suppression
       No suppressions are declared.
   SKIP          policy.missing-verification
@@ -91,14 +97,17 @@ Incomplete analysis
   These rules did not establish that their defect is absent.
   SKIP          arch.forbidden-import — No architecture declared: set sentinel.architecture.layers to enable this rule.
   SKIP          arch.layer-cycle — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          ecosystem.prohibited-capability-present — Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing — Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
+  SKIP          intelligence.model-metadata-invalid — Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
 
 Why this audit did not pass
   - 1 new finding at or above the 'medium' threshold
 
 Cost
-  27 rule evaluations over 0 source files in scope
-  read 4 files, 25912 bytes, in <duration>
+  30 rule evaluations over 0 source files in scope
+  read 5 files, 29919 bytes, in <duration>
 
 $ echo $?
 1

@@ -1,0 +1,59 @@
+# The same project against its own policy. Five required capabilities satisfied, two prohibited ones absent, one optional one present. A satisfied requirement means a signal was found in a file somebody committed, and the limitations say what that is not.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex ecosystem validate /workspace/Fixtures/EcosystemAppleProject
+Capability inventory — EcosystemAppleFixture
+
+  apple.activitykit  [configuration_declaration, source_declaration]
+      Resources/Info.plist — declares 'NSSupportsLiveActivities' = true
+      Sources/Notify/NotificationRouting.swift:1 — imports 'ActivityKit'
+  apple.app-groups  [configuration_declaration]
+      Resources/App.entitlements — requests the entitlement 'com.apple.security.application-groups' = <array of 1>
+  apple.associated-domains  [configuration_declaration]
+      Resources/App.entitlements — requests the entitlement 'com.apple.developer.associated-domains' = <array of 1>
+  apple.background-tasks  [configuration_declaration, source_declaration]
+      Resources/Info.plist — declares 'BGTaskSchedulerPermittedIdentifiers' = <array of 1>
+      Resources/Info.plist — declares 'UIBackgroundModes' = <array of 2>
+      Sources/Notify/NotificationRouting.swift:2 — imports 'BackgroundTasks'
+  apple.healthkit  [configuration_declaration, source_declaration]
+      Resources/App.entitlements — requests the entitlement 'com.apple.developer.healthkit' = true
+      Resources/Info.plist — declares 'NSHealthShareUsageDescription' = <string>
+      Resources/Info.plist — declares 'NSHealthUpdateUsageDescription' = <string>
+      Resources/PrivacyInfo.xcprivacy — declares 'NSPrivacyTrackingDomains' in the privacy manifest
+      Sources/Notify/NotificationRouting.swift:4 — imports 'HealthKit'
+  apple.user-notifications  [configuration_declaration, source_declaration]
+      Resources/App.entitlements — requests the entitlement 'aps-environment' = <string>
+      Resources/Info.plist — declares 'UIBackgroundModes' = <array of 2>
+      Sources/Notify/NotificationRouting.swift:5 — imports 'UserNotifications'
+  apple.widgetkit  [source_declaration]
+      Sources/Notify/NotificationRouting.swift:6 — imports 'WidgetKit'
+
+Policy — .apex/capabilities.json
+
+  SATISFIED       apple.activitykit (required)
+      2 observation(s) at source_declaration, configuration_declaration
+  SATISFIED       apple.associated-domains (required)
+      1 observation(s) at configuration_declaration
+  SATISFIED       apple.background-tasks (required)
+      3 observation(s) at source_declaration, configuration_declaration
+  ABSENT          apple.core-location (prohibited)
+      prohibited, and nothing in scope declares it
+  SATISFIED       apple.healthkit (required)
+      5 observation(s) at source_declaration, configuration_declaration
+  ABSENT          apple.storekit (prohibited)
+      prohibited, and nothing in scope declares it
+  SATISFIED       apple.user-notifications (required)
+      3 observation(s) at source_declaration, configuration_declaration
+  PRESENT         apple.widgetkit (optional)
+      optional, and 1 observation(s) declare it
+
+5 satisfied, 0 failing, 0 that established nothing.
+
+- This is a read of files in a repository. Nothing here establishes that a capability is in the built product, available on a device, authorized by a user, or that any native code ran. Those are five separate levels and APEX reaches none of them.
+
+$ echo $?
+0

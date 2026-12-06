@@ -432,7 +432,7 @@ the missing event named rather than zero.
 <!-- apex:example experience-validate.txt -->
 ```text
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject
-error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 3: `apex audit` evaluates all of them, and --file reports on one.
+error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 4: `apex audit` evaluates all of them, and --file reports on one.
 
 $ echo $?
 2
@@ -482,7 +482,7 @@ apex 0.1.0 — policy audit
 Project:  InteractionProject (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   359f604bc5f8ec35
-Status:   FAILED  (1 new finding, 1 rule clean, 3 incomplete)
+Status:   FAILED  (1 new finding, 1 rule clean, 6 incomplete)
 
 Findings
   CRITICAL     1
@@ -539,11 +539,17 @@ Rules
       .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
   N/A           design.unresolved-token
       .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  SKIP          ecosystem.prohibited-capability-present
+      Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing
+      Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
   CLEAN         experience.evidence-incomplete
-      3 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
-      inspected 4 files
+      4 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
+      inspected 5 files
   FINDINGS      experience.lifecycle-violation
-      1 lifecycle violation(s) across 3 trace(s)
+      1 lifecycle violation(s) across 4 trace(s)
+  SKIP          intelligence.model-metadata-invalid
+      Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   N/A           policy.expired-suppression
       No suppressions are declared.
   SKIP          policy.missing-verification
@@ -563,14 +569,17 @@ Incomplete analysis
   These rules did not establish that their defect is absent.
   SKIP          arch.forbidden-import — No architecture declared: set sentinel.architecture.layers to enable this rule.
   SKIP          arch.layer-cycle — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          ecosystem.prohibited-capability-present — Not enabled: the project declares no .apex/capabilities.json, so no capability is prohibited.
+  SKIP          ecosystem.required-capability-missing — Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
+  SKIP          intelligence.model-metadata-invalid — Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
 
 Why this audit did not pass
   - 1 new finding at or above the 'medium' threshold
 
 Cost
-  27 rule evaluations over 0 source files in scope
-  read 4 files, 25912 bytes, in <duration>
+  30 rule evaluations over 0 source files in scope
+  read 5 files, 29919 bytes, in <duration>
 
 $ echo $?
 1
@@ -1065,15 +1074,15 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 147 sources)
+    swiftpm:.                          swift_package (swift, 173 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 116
-  test sources:       48  (files, not tests)
+  production sources: 135
+  test sources:       55  (files, not tests)
   unclassified:       6
-  manifests:          22
+  manifests:          23
 
 Environment capabilities
   missing                  android.build-tools
@@ -1100,15 +1109,15 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 142 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 142 discovered, 142 attempted, 142 passed, 0 failed, 0 skipped
+      All 167 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 167 discovered, 167 attempted, 167 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 142 discovered Swift files were type-checked; 129 were skipped with a reason recorded.
-      files: 142 discovered, 13 attempted, 13 passed, 0 failed, 129 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 14 of 167 discovered Swift files were type-checked; 153 were skipped with a reason recorded.
+      files: 167 discovered, 14 attempted, 14 passed, 0 failed, 153 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
-      Manifest declares 12 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDesign, ApexDiscovery, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+      Manifest declares 13 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
 
   NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
@@ -1116,7 +1125,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             37 test source files discovered (files, not tests)
+             44 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -1138,7 +1147,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-36 recorded limitations are hidden; run with --verbose or read the JSON report.
+39 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0

@@ -1,0 +1,47 @@
+# A model document that is wrong in eight ways, with the three details APEX could not check kept separate from them. Exits 1.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex intelligence validate /workspace/Fixtures/BrokenEcosystemProject
+3 declared detail(s) could not be checked. Those are not defects and they are not passes either.
+On-device intelligence — BrokenEcosystemFixture (.apex/intelligence.json)
+
+  tagger    [core_ml]
+      artifact: Models/Tagger.onnx
+      bytes: declared 4096, on disk 59
+      metrics: intelligence.inference.accuracy, intelligence.inference.warm.latency
+      defect high [artifact_size_mismatch]
+        declaredByteCount is 4096 but the artifact is 59 bytes, so the document does not describe this file
+      defect high [digest_malformed]
+        declaredSHA256 is not a 64-character hexadecimal digest, so it identifies nothing
+      defect high [format_extension_mismatch]
+        the artifact is declared core_ml but its extension is '.onnx', which is not one of .mlmodel, .mlpackage. '.onnx' is the convention for onnx.
+      defect medium [fallback_undeclared]
+        the model prohibits 1 processing boundary(ies) but declares no fallback, so nothing states what happens when the permitted path is unavailable
+      defect medium [measurement_record_absent]
+        workload 'warm' names the measurement record 'evidence/warm-inference.json', which is not there, so the workload is declared and unmeasured
+      defect medium [runtime_identity_missing]
+        the model declares no runtime identity, so a measurement cannot say what executed it
+      defect medium [unknown_metric]
+        workload 'warm' requires 'intelligence.inference.accuracy', which is not an intelligence metric. Run 'apex intelligence inspect --metrics' for the catalogue
+      defect medium [version_missing]
+        the model declares no version, so no result can be attributed to a particular model
+      not checked [processing_boundary_undeclared]
+        the model declares privacy requirements but no processingBoundary, so no boundary can be evaluated against a trace
+      not checked [input_schema_missing]
+        no input schema is declared, so nothing states what this model takes
+      not checked [output_schema_missing]
+        no output schema is declared, so nothing states what this model produces
+
+8 defect(s), 3 detail(s) APEX could not check, across 1 declared model(s).
+
+- APEX parses no model artifact in any format. The declared inputs, outputs, shapes, data types and quantization are the owner's claims, and nothing here checks them against the bytes.
+- A declared SHA-256 is validated for shape only. APEX does not recompute it, so a digest that is well formed and wrong is indistinguishable here from one that is right.
+- No model was loaded and no inference was run, on any device. Every performance figure for a model reaches APEX through 'apex benchmark import' and is labelled external_tool / mobile_application.
+- APEX reports no accuracy, precision, recall or F1 figure, and quantization is never described as having preserved accuracy. Model quality needs a labelled dataset and a task-specific evaluation method, and APEX has neither.
+
+$ echo $?
+1

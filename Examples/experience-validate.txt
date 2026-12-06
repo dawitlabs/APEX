@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject
-error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 3: `apex audit` evaluates all of them, and --file reports on one.
+error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 4: `apex audit` evaluates all of them, and --file reports on one.
 
 $ echo $?
 2

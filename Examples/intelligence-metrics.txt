@@ -1,0 +1,57 @@
+# The eight imported metrics a model workload may require. Every one is external_tool / mobile_application, and there is deliberately no accuracy, precision or recall metric.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex intelligence inspect --metrics
+Every one of these is imported. APEX loads no model, runs no inference and measures nothing on a device, and there is deliberately no accuracy, precision or recall metric here.
+Intelligence metric catalogue (8)
+
+  intelligence.model.load.latency
+    Model load or interpreter creation
+    unit seconds · method external_tool · scope mobile_application · lower_is_better
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - Load is a one-off cost and is not comparable with an inference. Folding it into a first-inference figure hides both.
+  intelligence.inference.first.latency
+    First inference after load
+    unit seconds · method external_tool · scope mobile_application · lower_is_better
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - The first inference includes lazy compilation and warm-up the later ones do not. It is a different quantity from warm latency, not a slow sample of it.
+    - Nothing here establishes which compute unit executed the work. A duration is not evidence of GPU or neural-accelerator use, and APEX never infers one from the other.
+  intelligence.inference.warm.latency
+    Warm inference
+    unit seconds · method external_tool · scope mobile_application · lower_is_better
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - Nothing here establishes which compute unit executed the work. A duration is not evidence of GPU or neural-accelerator use, and APEX never infers one from the other.
+  intelligence.inference.throughput
+    Inferences per second
+    unit count · method external_tool · scope mobile_application · higher_is_better
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - A rate over whatever batch and input the producer used. Two throughput figures from different inputs are not comparable.
+    - Nothing here establishes which compute unit executed the work. A duration is not evidence of GPU or neural-accelerator use, and APEX never infers one from the other.
+  intelligence.inference.peak.memory
+    Peak memory during inference
+    unit bytes · method external_tool · scope mobile_application · lower_is_better
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - Whatever the producer's tool counted as memory. It is not a resident set size, not Apple's physical footprint and not a JVM heap figure, and APEX cannot tell which of those it is.
+  intelligence.model.storage.size
+    Model artifact size on device
+    unit bytes · method external_tool · scope mobile_application · lower_is_better
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - The size the producer reported on the device. A compiled artifact's on-device size differs from the file in the repository, which is why this is imported rather than read from disk.
+  intelligence.initialization.failure.count
+    Initialization failures
+    unit count · method external_tool · scope mobile_application · lower_is_better
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - A count the producer kept. Zero failures in one run is not evidence that initialization cannot fail.
+  intelligence.fallback.activation.count
+    Fallback activations
+    unit count · method external_tool · scope mobile_application · neither
+    - Imported. APEX loaded no model, ran no inference and measured nothing: this is what the producer reported, on hardware APEX knows nothing about.
+    - A fallback activating is often correct behaviour. A change here is a signal, never a verdict.
+
+
+$ echo $?
+0

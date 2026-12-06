@@ -29,6 +29,8 @@ COMMANDS
   benchmark Measure a declared workload, compare runs and enforce performance budgets
   experienceVerify interaction and media traces against declared lifecycle contracts
   design    Validate a design system's tokens, contracts and declared accessibility
+  ecosystem Inventory declared native platform capabilities and judge them against policy
+  intelligenceValidate declared on-device model metadata and its imported measurements
 
 GLOBAL OPTIONS
   --json              Machine-readable output, free of terminal escape codes
@@ -62,6 +64,10 @@ EXAMPLES
   apex diff ./MyPackage --baseline .apex/evidence/run-A.json
   apex experience contracts ./MyApp
   apex experience validate ./MyApp --file traces/checkout.json
+  apex ecosystem list --platform apple
+  apex ecosystem inspect ./MyApp
+  apex ecosystem validate ./MyApp
+  apex intelligence validate ./MyApp
 
 'path' defaults to the current directory. Run 'apex <command> --help' for
 the options a command accepts.
@@ -215,8 +221,11 @@ RULES IN THIS BUILD
   design.touch-target                   A declared touch target is below its declared standard [needs configuration]
   design.typography-contract            A typography contract is not satisfied by its token [needs configuration]
   design.unresolved-token               A declared design token does not resolve [needs configuration]
+  ecosystem.prohibited-capability-presentNo prohibited native capability is declared [needs configuration]
+  ecosystem.required-capability-missing Every required native capability has evidence [needs configuration]
   experience.evidence-incomplete        Declared interaction evidence is missing, malformed or weaker than required [needs configuration]
   experience.lifecycle-violation        An interaction trace breaks a declared lifecycle contract [needs configuration]
+  intelligence.model-metadata-invalid   Declared model metadata describes the artifact it names [needs configuration]
   policy.expired-suppression            Suppressions are current and scoped
   policy.missing-verification           Required verification checks have passing evidence [needs configuration]
   supply.credential-in-url              Repository URLs carry no embedded credentials

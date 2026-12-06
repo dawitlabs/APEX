@@ -1,0 +1,38 @@
+# Every way a capability policy can fail, in one fixture: a required capability nothing declares, one with an import and no configuration key, two prohibited ones that are present, and a capability id this build does not know, which stays unknown rather than reading as absent. Exits 1.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex ecosystem validate /workspace/Fixtures/BrokenEcosystemProject
+1 declaration(s) established nothing: an unknown capability id, or a scope APEX could not read in full. Those fail the gate rather than passing it.
+Capability inventory — BrokenEcosystemFixture
+
+  apple.core-location  [configuration_declaration, source_declaration]
+      Resources/Info.plist — declares 'NSLocationWhenInUseUsageDescription' = <string>
+      Sources/Features.swift:1 — imports 'CoreLocation'
+  apple.storekit  [source_declaration]
+      Sources/Features.swift:3 — imports 'StoreKit'
+  apple.user-notifications  [source_declaration]
+      Sources/Features.swift:4 — imports 'UserNotifications'
+
+Policy — .apex/capabilities.json
+
+  PROHIBITED      apple.core-location (prohibited)
+      prohibited, and 2 observation(s) declare it at source_declaration, configuration_declaration
+  UNKNOWN         apple.future-framework (required)
+      this build of APEX has no descriptor for 'apple.future-framework', so it looked for nothing and established nothing. Run 'apex ecosystem list' for the catalogue it does ship
+  NO EVIDENCE     apple.healthkit (required)
+      required, and nothing in the 1 source file(s) and 1 configuration document(s) in scope declares it
+  PROHIBITED      apple.storekit (prohibited)
+      prohibited, and 1 observation(s) declare it at source_declaration
+  SOURCE ONLY     apple.user-notifications (required)
+      required with configuration evidence, and only a source declaration was found in 1 observation(s). A framework import is not a configured capability
+
+0 satisfied, 5 failing, 1 that established nothing.
+
+- This is a read of files in a repository. Nothing here establishes that a capability is in the built product, available on a device, authorized by a user, or that any native code ran. Those are five separate levels and APEX reaches none of them.
+
+$ echo $?
+1
