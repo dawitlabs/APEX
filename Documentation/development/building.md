@@ -124,7 +124,22 @@ target's code.
 
 ## The test suite
 
-152 tests across unit and integration coverage, in a single `ApexTests` target.
+**653 registered, 4 skipped, 649 executed, 649 passed, 0 failed** — one
+`ApexTests` target, 74 suites, measured on 2026-12-06 in the pinned container.
+
+Those are four different numbers and the distinction is the point. Swift
+Testing's summary line counts **registered** tests:
+
+```
+✔ Test run with 653 tests passed after 55.626 seconds.
+```
+
+653 is what was registered. The four `.enabled(if: kotlinToolchainAvailable)`
+tests in `Real Kotlin toolchain` print `skipped` and are included in that 653,
+so 649 executed. Never quote the summary line as an executed count, and never
+sum the `Executed N tests` lines either: XCTest prints its own three times per
+suite, and here it prints `Executed 0 tests` twice, because this suite is
+entirely Swift Testing.
 
 Suites that need a real toolchain are declared `.enabled(if: swiftToolchainAvailable)`
 and are **skipped, not passed**, where none is present. If you see a suspiciously
