@@ -513,10 +513,13 @@ public struct DesignAuditor: Sendable {
 
         let declaredPairs = document.colorPairs.count
         let outcome: RuleOutcome
-        if inspected == 0 {
-            outcome = .inconclusive
-        } else if observations.contains(where: { $0.kind == .defect }) {
+        if observations.contains(where: { $0.kind == .defect }) {
+            // A pair that could not be evaluated is itself a defect, so this
+            // comes first: an audit where nothing was computable and everything
+            // was reported is findings, not an inconclusive run.
             outcome = .findings
+        } else if inspected == 0 {
+            outcome = .inconclusive
         } else {
             outcome = .passed
         }
@@ -736,11 +739,11 @@ public struct DesignAuditor: Sendable {
 
     func spacingRhythm() -> DesignEvaluation {
         let check = DesignCheckID.spacingRhythm
-        guard !document.layout.rhythms.isEmpty else {
+        guard !document.layout.rhythms.isEmpty || !document.layout.requiredInsetTokens.isEmpty else {
             return DesignEvaluation(
                 check: check,
                 outcome: .notApplicable,
-                summary: "no spacing rhythm declared. APEX requires no grid: a four-point and an eight-point system are both correct, and so is neither."
+                summary: "no spacing rhythm and no required inset token declared. APEX requires no grid: a four-point and an eight-point system are both correct, and so is neither."
             )
         }
         var observations: [DesignObservation] = []

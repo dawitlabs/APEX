@@ -115,7 +115,7 @@ public struct TokenResolution: Codable, Sendable, Equatable {
 /// of returning both.
 public enum TokenResolver {
     /// `{group.token}`, and nothing else: a bare `group.token` is a string.
-    static func referenceTarget(_ text: String) -> String? {
+    public static func referenceTarget(_ text: String) -> String? {
         guard text.hasPrefix("{"), text.hasSuffix("}"), text.count > 2 else { return nil }
         let inner = String(text.dropFirst().dropLast())
         guard !inner.isEmpty, !inner.contains("{"), !inner.contains("}") else { return nil }
@@ -306,7 +306,10 @@ public enum TokenResolver {
                     ))
                     return nil
                 }
-                guard let upstream = resolveToken(target) else {
+                // Resolved first, for its own sake: this is what detects a
+                // cycle, enforces the chain limit and type-checks the far end
+                // before anything is substituted here.
+                guard resolveToken(target) != nil else {
                     if !diagnostics.contains(where: { $0.tokenID == token.id && $0.code == .referenceCycle }) {
                         diagnostics.append(TokenDiagnostic(
                             code: .unknownAlias,
@@ -319,8 +322,12 @@ public enum TokenResolver {
                     return nil
                 }
                 chain.append(target)
-                chain += upstream.referenceChain
-                return referenced.raw.isAlias ? substitute(referenced.raw, of: referenced, depth: depth, chain: &chain) : referenced.raw
+                // Substituted rather than copied, and always: the referenced
+                // token's written value may be another alias, or a composite
+                // whose own slots are aliases. Returning it unsubstituted would
+                // leave "{family.text}" in place, and a font family accepts a
+                // string, so the wrong value would have type-checked.
+                return substitute(referenced.raw, of: referenced, depth: depth, chain: &chain)
             case .array(let items):
                 var output: [DesignJSON] = []
                 for item in items {

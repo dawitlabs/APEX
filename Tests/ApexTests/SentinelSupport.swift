@@ -1,4 +1,5 @@
 import ApexCore
+import ApexDesign
 import ApexDiscovery
 import ApexExperience
 import ApexKotlin
@@ -13,6 +14,7 @@ let shippedRuleSets: [[any SentinelRule]] = [
     AppleSentinelRules.all,
     AndroidSentinelRules.all,
     ExperienceSentinelRules.all,
+    DesignSentinelRules.all,
 ]
 
 /// The rule set the tests audit with, matching what `Adapters.swift` composes.

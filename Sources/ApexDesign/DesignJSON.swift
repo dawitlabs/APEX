@@ -69,7 +69,13 @@ extension DesignJSON: Codable {
         } else if let value = try? container.decode([String: DesignJSON].self) {
             self = .object(value)
         } else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "not a JSON value")
+            // The commonest way to get here is a number outside Double's range,
+            // such as 1e400: JSONDecoder refuses it rather than rounding it to
+            // infinity, and so does this.
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "not a JSON value APEX can read. A number outside Double's range is refused rather than rounded."
+            )
         }
     }
 
