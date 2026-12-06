@@ -16,6 +16,8 @@ enum Help {
         ("benchmark", "Measure a declared workload, compare runs and enforce performance budgets"),
         ("experience", "Verify interaction and media traces against declared lifecycle contracts"),
         ("design", "Validate a design system's tokens, contracts and declared accessibility"),
+        ("ecosystem", "Inventory declared native platform capabilities and judge them against policy"),
+        ("intelligence", "Validate declared on-device model metadata and its imported measurements"),
     ]
 
     /// The rule list is generated from the rules this build ships, for the same
@@ -82,6 +84,10 @@ enum Help {
       apex diff ./MyPackage --baseline .apex/evidence/run-A.json
       apex experience contracts ./MyApp
       apex experience validate ./MyApp --file traces/checkout.json
+      apex ecosystem list --platform apple
+      apex ecosystem inspect ./MyApp
+      apex ecosystem validate ./MyApp
+      apex intelligence validate ./MyApp
 
     'path' defaults to the current directory. Run 'apex <command> --help' for
     the options a command accepts.
@@ -624,6 +630,90 @@ enum Help {
       apex design report ./MyApp --review reviews/2026-12-06.json
     """
 
+    static let ecosystem = """
+    apex ecosystem — what native platform capabilities this project declares
+
+    USAGE
+      apex ecosystem list [options]
+      apex ecosystem inspect [path] [options]
+      apex ecosystem validate [path] [options]
+
+    Reads files. It runs nothing, builds nothing, signs nothing and touches no
+    device, so every observation it makes stops at one of three levels: a
+    framework named in source text, a key in a configuration document, or a
+    requirement the owner declared. Five further levels exist and APEX reaches
+    none of them — what the build resolved, what the signed product carries,
+    what a device supports, what a user authorized, and whether any native code
+    ever ran.
+
+      list       Print the capability catalogue this build can detect
+      inspect    Detect what the project declares, and report what the policy
+                 makes of it. Judges nothing and always exits 0
+      validate   Judge .apex/capabilities.json. Exits 1 on a required
+                 capability with no evidence, a prohibited one that is present,
+                 a capability id this build does not know, or a required
+                 capability APEX could not establish the absence of
+
+    OPTIONS
+      --platform <apple|android>   Restrict to one platform's capabilities
+      --capability <id,...>        Restrict 'list' to named capabilities
+      --component <id>             Scope detection to one component
+      --format <terminal|json|markdown>
+      --output <path>              Write the report to a file
+
+    WHAT A PASS MEANS
+      A satisfied requirement means a signal was found in a file somebody
+      committed. It is not evidence that the capability is in the built product,
+      available on a device, or granted by a user. A portable ecosystem PASS
+      does not establish native integration readiness.
+
+    EXAMPLES
+      apex ecosystem list
+      apex ecosystem list --platform android --format markdown
+      apex ecosystem list --capability apple.healthkit --verbose
+      apex ecosystem inspect ./MyApp
+      apex ecosystem inspect ./MyRepo --component gradle:app
+      apex ecosystem validate ./MyApp --format json
+    """
+
+    static let intelligence = """
+    apex intelligence — what on-device models this project declares
+
+    USAGE
+      apex intelligence inspect [path] [options]
+      apex intelligence validate [path] [options]
+
+    Reads .apex/intelligence.json. APEX implements no model reader for any
+    format: it validates the declared metadata, checks the artifact's size
+    against the filesystem, and reports the artifact's contents as unverified.
+    It loads no model, runs no inference and measures nothing, on any device.
+
+      inspect    Print the declared models and every detail APEX could and
+                 could not check. Always exits 0
+      validate   Exits 1 on a metadata defect: a byte count that does not match
+                 the file, a malformed digest, an extension belonging to another
+                 format, an unknown metric, or a measurement record that is not
+                 there
+
+    OPTIONS
+      --metrics                    Print the intelligence metric catalogue
+      --format <terminal|json|markdown>
+      --output <path>              Write the report to a file
+
+    WHAT IS NOT HERE
+      No accuracy, precision, recall or F1 figure, and no claim that
+      quantization preserved accuracy. Model quality needs a labelled dataset
+      and a task-specific evaluation method, and APEX has neither. Performance
+      evidence arrives through 'apex benchmark import' and is labelled
+      external_tool / mobile_application so it can never be compared with a
+      host-process measurement.
+
+    EXAMPLES
+      apex intelligence inspect ./MyApp
+      apex intelligence inspect --metrics
+      apex intelligence validate ./MyApp --format markdown --output models.md
+    """
+
     static func text(for command: String?) -> String? {
         switch command {
         case nil: return root
@@ -639,6 +729,8 @@ enum Help {
         case "benchmark": return benchmark
         case "experience": return experience
         case "design": return design
+        case "ecosystem": return ecosystem
+        case "intelligence": return intelligence
         default: return nil
         }
     }

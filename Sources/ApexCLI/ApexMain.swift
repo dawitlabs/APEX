@@ -1,5 +1,6 @@
 import ApexCore
 import ApexDesign
+import ApexEcosystem
 import ApexPerformance
 import ApexReporting
 import ApexSentinel
@@ -23,6 +24,8 @@ struct ApexMain {
         "benchmark": ["allow-benchmark-execution", "no-save", "force", "metrics", "shared-only"],
         "experience": ["no-save", "metrics", "invariants", "redact"],
         "design": ["preview", "pixel"],
+        "ecosystem": [],
+        "intelligence": ["metrics"],
     ]
 
     private static let commandValues: [String: Set<String>] = [
@@ -45,6 +48,8 @@ struct ApexMain {
             "export-to", "baseline", "candidate", "foreground", "background",
             "review", "compare-with",
         ],
+        "ecosystem": ["format", "output", "component", "platform", "capability"],
+        "intelligence": ["format", "output"],
     ]
 
     /// Commands whose first positional is a subcommand rather than a path, so
@@ -55,6 +60,8 @@ struct ApexMain {
         "benchmark": ["list", "run", "import", "inspect", "compare", "gate", "accept"],
         "experience": ["contracts", "validate", "inspect", "measure", "accessibility", "synthesize"],
         "design": ["inspect", "tokens", "audit", "contrast", "export", "compare", "report"],
+        "ecosystem": ["list", "inspect", "validate"],
+        "intelligence": ["inspect", "validate"],
     ]
 
     /// A subcommand that takes a subcommand of its own. One entry, because one
@@ -364,6 +371,40 @@ struct ApexMain {
                     return try commands.designReport(path: path, options: options)
                 default:
                     return try commands.designInspect(path: path, options: options)
+                }
+            case "ecosystem":
+                let options = Commands.EcosystemOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    component: input.value("component"),
+                    platform: try input.value("platform").map { try CapabilityPlatform.parse($0) },
+                    capabilities: list(input.value("capability")) ?? [],
+                    showMetrics: false
+                )
+                switch subcommand {
+                case "inspect":
+                    return try commands.ecosystemInspect(path: path, options: options)
+                case "validate":
+                    return try commands.ecosystemValidate(path: path, options: options)
+                default:
+                    return try commands.ecosystemList(options: options)
+                }
+            case "intelligence":
+                let options = Commands.EcosystemOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    component: nil,
+                    platform: nil,
+                    capabilities: [],
+                    showMetrics: input.boolean("metrics")
+                )
+                switch subcommand {
+                case "validate":
+                    return try commands.intelligenceValidate(path: path, options: options)
+                default:
+                    return try commands.intelligenceInspect(path: path, options: options)
                 }
             default:
                 terminal.failure(ApexError.unknownCommand(input.command ?? "").description)
