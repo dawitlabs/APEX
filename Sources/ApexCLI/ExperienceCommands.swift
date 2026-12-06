@@ -164,6 +164,13 @@ extension Commands {
             if contract.playback.requireReleaseWhenHidden { parts.append("release when hidden") }
             lines.append("playback: \(parts.joined(separator: ", "))")
         }
+        if contract.authorization.isConfigured {
+            var parts: [String] = []
+            if contract.authorization.requireGrantBeforeUse { parts.append("a grant before any use") }
+            if contract.authorization.forbidUseAfterRevocation { parts.append("no use after revocation") }
+            if contract.authorization.requireGrantOwnerMatch { parts.append("the use's owner matches the grant's") }
+            lines.append("authorization: \(parts.joined(separator: ", "))")
+        }
         if let provenance = contract.requiredDeclaredProvenance {
             lines.append("evidence: declared provenance '\(provenance.rawValue)' or stronger")
         }

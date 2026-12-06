@@ -306,6 +306,45 @@ public enum InvariantCatalogue {
         ]
     )
 
+    public static let authorizationUseWithoutGrant = InvariantDescriptor(
+        id: "authorization.use-without-grant",
+        title: "An authorization was used with no grant recorded",
+        description: "An authorization.used for a scope with no earlier authorization.granted in the scenario. A deep link reaching a protected screen with no session, and a notification action committing protected state with none, are the same defect.",
+        requires: "authorization.requireGrantBeforeUse, and authorization events carrying authorizationScope",
+        defaultSeverity: .critical,
+        limitations: [
+            traceLimitation,
+            "Established within one scenario. A grant from an earlier session that the producer did not record in this trace reads as missing, which is why a scenario that begins mid-session should record the grant it starts with.",
+            "This is the application's own account of what it was allowed to do. It does not establish what the operating system had actually granted.",
+        ]
+    )
+
+    public static let authorizationUseAfterRevocation = InvariantDescriptor(
+        id: "authorization.use-after-revocation",
+        title: "A revoked authorization was used afterwards",
+        description: "An authorization.used after authorization.revoked for the same scope. Consent withdrawn and then spent is the defect this finds.",
+        requires: "authorization.forbidUseAfterRevocation, and both events on one clock domain",
+        defaultSeverity: .critical,
+        limitations: [
+            traceLimitation,
+            "Where the grant, the revocation and the use do not share a clock domain, the invariant is inconclusive rather than satisfied: nothing establishes an ordering between two clocks.",
+            "A revocation the application never observed cannot appear here. Absence of this finding is not evidence that the application noticed a withdrawal.",
+        ]
+    )
+
+    public static let authorizationOwnerMismatch = InvariantDescriptor(
+        id: "authorization.grant-owner-mismatch",
+        title: "One account's authorization was spent on another account's behalf",
+        description: "An authorization.used whose resourceOwner is not the owner the grant named. A notification for one account routing another account to private data, and a sync writing under the wrong account after a switch, are both this.",
+        requires: "authorization.requireGrantOwnerMatch, and a resourceOwner on both the grant and the use",
+        defaultSeverity: .critical,
+        limitations: [
+            traceLimitation,
+            "The owner identifiers are compared and hashed, never printed. Two identifiers that differ are reported as differing; APEX does not know which one is correct.",
+            "An owner the producer claimed. Nothing here independently authenticates it, so a trace that labels every event with the same account satisfies this clause by construction.",
+        ]
+    )
+
     public static let all: [InvariantDescriptor] = [
         interactionTerminalMissing,
         duplicateCommit,
@@ -329,6 +368,9 @@ public enum InvariantCatalogue {
         playbackExclusiveOverlap,
         playbackStaleReadiness,
         playbackRetainedWhileHidden,
+        authorizationUseWithoutGrant,
+        authorizationUseAfterRevocation,
+        authorizationOwnerMismatch,
         provenanceInsufficient,
         requiredMetricMissing,
     ]

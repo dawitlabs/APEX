@@ -76,6 +76,8 @@ struct ScenarioIndex: Sendable {
     let interactions: [EventGroup]
     let operations: [EventGroup]
     let resources: [EventGroup]
+    /// Grants, revocations and uses, grouped by the scope they name.
+    let authorizations: [EventGroup]
     /// Events with no subject identity at all, such as visibility changes.
     let unattributed: [InteractionEvent]
     let clockKinds: [String: ClockKind]
@@ -98,6 +100,7 @@ struct ScenarioIndex: Sendable {
         interactions = ScenarioIndex.group(ordered) { $0.interactionID }
         operations = ScenarioIndex.group(ordered) { $0.operationID }
         resources = ScenarioIndex.group(ordered) { $0.resourceID }
+        authorizations = ScenarioIndex.group(ordered) { $0.authorizationScope }
         unattributed = ordered.filter {
             $0.interactionID == nil && $0.operationID == nil && $0.resourceID == nil
         }

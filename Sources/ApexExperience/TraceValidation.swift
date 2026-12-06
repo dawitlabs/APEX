@@ -94,6 +94,7 @@ public struct TraceDefect: Codable, Sendable, Equatable {
         case missingInteractionID = "missing_interaction_id"
         case missingOperationID = "missing_operation_id"
         case missingResourceID = "missing_resource_id"
+        case missingAuthorizationScope = "missing_authorization_scope"
         case identifierTooLong = "identifier_too_long"
         case emptyIdentifier = "empty_identifier"
         /// A duration-bearing invariant was asked of a wall-clock domain.
@@ -228,6 +229,14 @@ public enum TraceValidator {
                     scenarioID: id,
                     eventID: event.id,
                     detail: "\(event.kind.rawValue) carries no resourceID"
+                ))
+            }
+            if event.kind.requiresAuthorizationScope, event.authorizationScope == nil {
+                defects.append(TraceDefect(
+                    code: .missingAuthorizationScope,
+                    scenarioID: id,
+                    eventID: event.id,
+                    detail: "\(event.kind.rawValue) carries no authorizationScope"
                 ))
             }
             defects += negativeAttributes(of: event, scenarioID: id)

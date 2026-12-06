@@ -278,6 +278,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
     public var motion: MotionPolicy
     public var images: ImagePolicy
     public var playback: PlaybackPolicy
+    public var authorization: AuthorizationPolicy
     /// The weakest provenance the producer may claim. A synthetic trace against
     /// a contract requiring `recorded` is reported as insufficient evidence,
     /// not as a pass.
@@ -297,6 +298,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         motion: MotionPolicy = MotionPolicy(),
         images: ImagePolicy = ImagePolicy(),
         playback: PlaybackPolicy = PlaybackPolicy(),
+        authorization: AuthorizationPolicy = AuthorizationPolicy(),
         requiredDeclaredProvenance: TraceProvenance? = nil,
         requiredMetrics: [String] = []
     ) {
@@ -310,6 +312,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         self.motion = motion
         self.images = images
         self.playback = playback
+        self.authorization = authorization
         self.requiredDeclaredProvenance = requiredDeclaredProvenance
         self.requiredMetrics = requiredMetrics
     }
@@ -328,6 +331,9 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         motion = try container.decodeIfPresent(MotionPolicy.self, forKey: .motion) ?? MotionPolicy()
         images = try container.decodeIfPresent(ImagePolicy.self, forKey: .images) ?? ImagePolicy()
         playback = try container.decodeIfPresent(PlaybackPolicy.self, forKey: .playback) ?? PlaybackPolicy()
+        authorization = try container.decodeIfPresent(
+            AuthorizationPolicy.self, forKey: .authorization
+        ) ?? AuthorizationPolicy()
         requiredDeclaredProvenance = try container.decodeIfPresent(
             TraceProvenance.self, forKey: .requiredDeclaredProvenance
         )
@@ -348,6 +354,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
             && !motion.isConfigured
             && !images.isConfigured
             && !playback.isConfigured
+            && !authorization.isConfigured
             && requiredDeclaredProvenance == nil
             && requiredMetrics.isEmpty
     }
@@ -401,6 +408,66 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
     public func resourceContract(for resourceID: String) -> ResourceContract? {
         resources.first { $0.resources.matches(resourceID) }
     }
+}
+
+/// What an authorization must satisfy before the application acts on it.
+///
+/// This is the one lifecycle predicate the earlier rounds could not express.
+/// An operation contract says what may complete; this says what the
+/// application was allowed to do at all, which is what a notification routing
+/// to another account's data, a deep link reaching a protected screen without
+/// a session, a health read after consent was withdrawn and an inference over
+/// an input the user never consented to all have in common.
+///
+/// Every clause is off by default, for the same reason every other policy is:
+/// absence of a finding is not a pass, and a contract that asserts nothing is
+/// reported as asserting nothing.
+public struct AuthorizationPolicy: Codable, Sendable, Equatable {
+    /// An `authorization.used` for a scope with no earlier
+    /// `authorization.granted` in the scenario.
+    public var requireGrantBeforeUse: Bool
+    /// A use after the scope was revoked.
+    public var forbidUseAfterRevocation: Bool
+    /// A use whose `resourceOwner` is not the owner the grant named. This is
+    /// the account-isolation clause: it finds one account's authorization being
+    /// spent on another account's behalf.
+    public var requireGrantOwnerMatch: Bool
+
+    public init(
+        requireGrantBeforeUse: Bool = false,
+        forbidUseAfterRevocation: Bool = false,
+        requireGrantOwnerMatch: Bool = false
+    ) {
+        self.requireGrantBeforeUse = requireGrantBeforeUse
+        self.forbidUseAfterRevocation = forbidUseAfterRevocation
+        self.requireGrantOwnerMatch = requireGrantOwnerMatch
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        requireGrantBeforeUse = try container.decodeIfPresent(
+            Bool.self, forKey: .requireGrantBeforeUse
+        ) ?? false
+        forbidUseAfterRevocation = try container.decodeIfPresent(
+            Bool.self, forKey: .forbidUseAfterRevocation
+        ) ?? false
+        requireGrantOwnerMatch = try container.decodeIfPresent(
+            Bool.self, forKey: .requireGrantOwnerMatch
+        ) ?? false
+    }
+
+    public var isConfigured: Bool {
+        requireGrantBeforeUse || forbidUseAfterRevocation || requireGrantOwnerMatch
+    }
+
+    /// What a satisfied authorization policy does not establish. Stated on the
+    /// policy rather than only in prose, because this is the clause most likely
+    /// to be read as more than it is.
+    public static let limitations = [
+        "Evaluated over events the application emitted about its own authorization state. The operating system's actual grant is a separate thing APEX never reads, and an application that believes it is authorized when it is not emits a satisfying trace.",
+        "A grant in the trace is not consent in the legal sense, and nothing here establishes that a user was asked, understood, or could withdraw.",
+        "A trace reporting that an input stayed on the device is not independent proof that nothing was transmitted. Only an observer outside the application can establish that.",
+    ]
 }
 
 /// `.apex/experience.json`: the contracts, the accessibility declarations, the

@@ -83,6 +83,7 @@ public enum EventCategory: String, Codable, Sendable, CaseIterable {
     case playback
     case visibility
     case accessibility
+    case authorization
 }
 
 /// The event vocabulary. Closed, versioned and exhaustive: an unknown value
@@ -139,6 +140,10 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
     case accessibilityAlternativeOffered = "accessibility.alternative"
     case accessibilityFocusMoved = "accessibility.focus"
 
+    case authorizationGranted = "authorization.granted"
+    case authorizationRevoked = "authorization.revoked"
+    case authorizationUsed = "authorization.used"
+
     public var category: EventCategory {
         switch self {
         case .interactionStarted, .interactionUpdated, .interactionCommitted, .interactionCancelled:
@@ -162,6 +167,8 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
             return .visibility
         case .accessibilityPreferenceObserved, .accessibilityAlternativeOffered, .accessibilityFocusMoved:
             return .accessibility
+        case .authorizationGranted, .authorizationRevoked, .authorizationUsed:
+            return .authorization
         }
     }
 
@@ -180,6 +187,17 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
         switch self {
         case .operationStarted, .operationSuperseded, .operationCompleted, .operationFailed,
              .operationCancelled:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Events that require an `authorizationScope`. A grant, a revocation or a
+    /// use that does not say what it was for establishes nothing.
+    public var requiresAuthorizationScope: Bool {
+        switch self {
+        case .authorizationGranted, .authorizationRevoked, .authorizationUsed:
             return true
         default:
             return false
@@ -368,6 +386,15 @@ public struct InteractionEvent: Codable, Sendable, Equatable {
     public var generation: Int?
     public var resourceID: String?
     public var resourceOwner: ResourceOwner?
+    /// What a grant, a revocation or a use was for: `health.read.workouts`,
+    /// `notifications`, `route:account-settings`. The producer's own vocabulary,
+    /// because no portable list of authorizations exists across platforms.
+    ///
+    /// A declared scope, never an identifier. Who the authorization belongs to
+    /// is `resourceOwner`, which is hashed before it reaches a report; a scope
+    /// is printed as written, so a producer that puts an account id in one has
+    /// put it in the report.
+    public var authorizationScope: String?
     public var phase: LifecyclePhase?
     public var visibility: VisibilityState?
     public var failureReason: String?
@@ -385,6 +412,7 @@ public struct InteractionEvent: Codable, Sendable, Equatable {
         generation: Int? = nil,
         resourceID: String? = nil,
         resourceOwner: ResourceOwner? = nil,
+        authorizationScope: String? = nil,
         phase: LifecyclePhase? = nil,
         visibility: VisibilityState? = nil,
         failureReason: String? = nil,
@@ -401,6 +429,7 @@ public struct InteractionEvent: Codable, Sendable, Equatable {
         self.generation = generation
         self.resourceID = resourceID
         self.resourceOwner = resourceOwner
+        self.authorizationScope = authorizationScope
         self.phase = phase
         self.visibility = visibility
         self.failureReason = failureReason

@@ -307,6 +307,7 @@ public enum LifecycleVerifier {
         evaluateMotion(&state, index: index, scenario: scenario, contract: contract)
         evaluateImages(&state, index: index, contract: contract)
         evaluatePlayback(&state, index: index, contract: contract)
+        evaluateAuthorization(&state, index: index, contract: contract)
 
         let blockingDefects = defects.filter { $0.code != .producerDeclaredGap }
         let outcome: ScenarioOutcome
@@ -839,6 +840,130 @@ public enum LifecycleVerifier {
                 detail: "feedback was emitted with the event's own hapticUserPreferenceEnabled recorded as false",
                 eventIDs: [event.id]
             )
+        }
+    }
+
+    // MARK: authorization
+
+    /// Every clause here answers the same question: was the application allowed
+    /// to do this, on whose behalf, and was it still allowed at the moment it
+    /// did it. The answer is drawn from events the application emitted about
+    /// its own authorization state, so a satisfied clause establishes that the
+    /// application's own account is internally consistent and nothing more.
+    private static func evaluateAuthorization(
+        _ state: inout Evaluation,
+        index: ScenarioIndex,
+        contract: ScenarioContract
+    ) {
+        let policy = contract.authorization
+        guard policy.isConfigured else { return }
+        let scopes = index.authorizations
+        guard !scopes.isEmpty else { return }
+
+        if policy.requireGrantBeforeUse {
+            let descriptor = InvariantCatalogue.authorizationUseWithoutGrant
+            state.evaluated(descriptor)
+            for group in scopes {
+                let uses = group.all([.authorizationUsed])
+                guard !uses.isEmpty else { continue }
+                guard let grant = group.first(.authorizationGranted) else {
+                    state.violate(
+                        descriptor,
+                        subject: group.subject,
+                        detail: "'\(group.subject)' was used \(uses.count) time(s) and the scenario records no grant for it",
+                        eventIDs: uses.map(\.id)
+                    )
+                    continue
+                }
+                guard group.isSingleClockDomain else {
+                    state.undecided(
+                        descriptor,
+                        subject: group.subject,
+                        reason: "the grant and the use of '\(group.subject)' span \(group.clockIDs.count) clock domains, so APEX cannot establish that the grant came first"
+                    )
+                    continue
+                }
+                let early = uses.filter { $0.timestampNanoseconds < grant.timestampNanoseconds }
+                guard let offender = early.first else { continue }
+                state.violate(
+                    descriptor,
+                    subject: group.subject,
+                    detail: "'\(group.subject)' was used before the grant it depends on",
+                    eventIDs: [offender.id, grant.id]
+                )
+            }
+        }
+
+        if policy.forbidUseAfterRevocation {
+            let descriptor = InvariantCatalogue.authorizationUseAfterRevocation
+            state.evaluated(descriptor)
+            for group in scopes {
+                guard let revocation = group.first(.authorizationRevoked) else { continue }
+                guard group.isSingleClockDomain else {
+                    state.undecided(
+                        descriptor,
+                        subject: group.subject,
+                        reason: "the revocation and the use of '\(group.subject)' span \(group.clockIDs.count) clock domains, so APEX cannot establish which came first"
+                    )
+                    continue
+                }
+                let late = group.all([.authorizationUsed]).filter {
+                    $0.timestampNanoseconds > revocation.timestampNanoseconds
+                }
+                // A grant after the revocation is a re-grant, and a use after
+                // that one is authorized again. Only uses with no intervening
+                // grant are violations.
+                let regrant = group.all([.authorizationGranted]).filter {
+                    $0.timestampNanoseconds > revocation.timestampNanoseconds
+                }.map(\.timestampNanoseconds).min()
+                let unauthorized = late.filter { use in
+                    guard let regrant else { return true }
+                    return use.timestampNanoseconds < regrant
+                }
+                guard let offender = unauthorized.first else { continue }
+                state.violate(
+                    descriptor,
+                    subject: group.subject,
+                    detail: "'\(group.subject)' was revoked and then used \(unauthorized.count) time(s) with no grant in between",
+                    eventIDs: [revocation.id, offender.id]
+                )
+            }
+        }
+
+        guard policy.requireGrantOwnerMatch else { return }
+        let descriptor = InvariantCatalogue.authorizationOwnerMismatch
+        state.evaluated(descriptor)
+        for group in scopes {
+            let uses = group.all([.authorizationUsed])
+            guard !uses.isEmpty else { continue }
+            guard let grant = group.first(.authorizationGranted),
+                  let grantedOwner = grant.resourceOwner,
+                  let granted = grantedOwner.identifier
+            else {
+                state.undecided(
+                    descriptor,
+                    subject: group.subject,
+                    reason: "no grant for '\(group.subject)' names an owner, so there is nothing to compare a use against"
+                )
+                continue
+            }
+            let unowned = uses.filter { $0.resourceOwner?.identifier == nil }
+            if !unowned.isEmpty {
+                state.undecided(
+                    descriptor,
+                    subject: group.subject,
+                    reason: "\(unowned.count) of \(uses.count) use(s) of '\(group.subject)' name no owner, so nothing is known about whose authorization was spent"
+                )
+            }
+            for use in uses where use.resourceOwner?.identifier != nil
+                && use.resourceOwner?.identifier != granted {
+                state.violate(
+                    descriptor,
+                    subject: group.subject,
+                    detail: "'\(group.subject)' was granted to \(ExperienceRedaction.ownerToken(grantedOwner)) and used by \(ExperienceRedaction.ownerToken(use.resourceOwner))",
+                    eventIDs: [grant.id, use.id]
+                )
+            }
         }
     }
 
