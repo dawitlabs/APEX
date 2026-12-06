@@ -37,6 +37,26 @@ struct DesignAuditOutcomeTests {
         #expect(report.evaluations.map(\.check) == DesignCheckID.allCases)
     }
 
+    @Test("A declared evidence record that was not loaded is not_executed, and never a pass")
+    func declaredEvidenceNotLoaded() throws {
+        let document = DesignFixtures.system(visualEvidence: ["evidence/baseline.json"])
+        let report = try DesignFixtures.auditor(document).audit(checks: [.visualEvidence])
+        let evaluation = try #require(report.evaluation(.visualEvidence))
+        #expect(evaluation.outcome == .notExecuted)
+        #expect(evaluation.outcome != .passed)
+        #expect(evaluation.outcome.isIncomplete)
+        #expect(evaluation.outcome.establishesAbsence == false)
+        #expect(report.incomplete.contains { $0.check == .visualEvidence })
+        #expect(evaluation.limitations.contains { $0.contains("not a pass") })
+
+        // Loaded, and then it is examined for real.
+        let loaded = try DesignFixtures.auditor(
+            document,
+            evidence: [DesignFixtures.evidence([DesignFixtures.capture()])]
+        ).audit(checks: [.visualEvidence])
+        #expect(loaded.outcome(.visualEvidence) == .passed)
+    }
+
     @Test("A defect fails the command and an observation does not")
     func exitCodeDiscipline() throws {
         let clean = try DesignFixtures.auditor(DesignFixtures.system()).audit()

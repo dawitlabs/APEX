@@ -590,7 +590,7 @@ public struct DesignAuditor: Sendable {
                 ))
                 continue
             }
-            if let required = contract.requiredFontSizeUnit, typography.fontSize.unit != required {
+            if let required = contract.requiredFontSizeUnit, !typography.fontSize.unit.isComparable(with: required) {
                 observations.append(DesignObservation(
                     check: check,
                     kind: .defect,
@@ -764,7 +764,7 @@ public struct DesignAuditor: Sendable {
                 guard case .dimension(let dimension) = token.value else { continue }
                 inspected += 1
                 guard !rhythm.allowedExceptions.contains(token.id) else { continue }
-                if dimension.unit != rhythm.step.unit {
+                if !dimension.unit.isComparable(with: rhythm.step.unit) {
                     observations.append(DesignObservation(
                         check: check,
                         kind: .defect,
@@ -844,7 +844,7 @@ public struct DesignAuditor: Sendable {
                 ))
                 continue
             }
-            guard width.unit == height.unit else {
+            guard width.unit.isComparable(with: height.unit) else {
                 observations.append(DesignObservation(
                     check: check,
                     kind: .defect,

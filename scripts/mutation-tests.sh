@@ -352,6 +352,102 @@ if selected inherited-signal-state; then
         "A workload inherits APEX's signal mask, so one that waits for its own child hangs until the watchdog kills it and the iteration is reported as a timeout."
 fi
 
+# --- Design -----------------------------------------------------------------
+# Each of these is a way to make a design system that is not consistent audit
+# as though it were: a cycle that resolves, a reference that quietly defaults,
+# a contrast failure that passes, a missing state nobody reports, two units
+# treated as the same unit, an escape that no longer escapes, two screenshots
+# that are not the same workload compared anyway, and evidence that was never
+# read reported as a pass.
+
+if selected design-cycle-accepted; then
+    mutate Sources/ApexDesign/TokenResolver.swift \
+        'if let cycleStart = inProgress.firstIndex(of: id) {' \
+        'if let cycleStart = inProgress.firstIndex(of: id), false {'
+    check design-cycle-accepted "DesignResolutionTests|DesignCompositeResolutionTests" \
+        "A reference cycle is no longer detected, so a token defined in terms of itself resolves."
+fi
+
+if selected design-missing-reference-defaulted; then
+    # The commonest way a design system goes quietly wrong: an alias to a token
+    # nobody declares becomes a plausible-looking black.
+    mutate Sources/ApexDesign/TokenResolver.swift \
+        'message: "references '"'"'{\(target)}'"'"', which no token document declares. No value was substituted."
+                    ))
+                    return nil' \
+        'message: "references '"'"'{\(target)}'"'"', which no token document declares. No value was substituted."
+                    ))
+                    return .string("#000000")'
+    check design-missing-reference-defaulted "DesignResolutionTests|DesignPolicyTests" \
+        "A dangling reference is given a default value instead of failing to resolve."
+fi
+
+if selected design-contrast-violation-passes; then
+    mutate Sources/ApexDesign/DesignAudit.swift \
+        'for evaluation in report.evaluations {
+            switch evaluation.outcome {
+            case .satisfied:
+                continue' \
+        'for evaluation in report.evaluations {
+            switch evaluation.outcome {
+            case .satisfied, .violated:
+                continue'
+    check design-contrast-violation-passes "DesignColorPolicyTests|DesignCLITests" \
+        "A declared colour pair below its standard is reported as satisfying it."
+fi
+
+if selected design-missing-state-ignored; then
+    mutate Sources/ApexDesign/DesignAudit.swift \
+        'guard contract.declaration(for: state) == nil else { continue }' \
+        'guard contract.declaration(for: state) != nil else { continue }'
+    check design-missing-state-ignored "DesignContractTests|DesignSentinelRuleTests" \
+        "A component that requires a state and declares nothing for it is reported as complete."
+fi
+
+if selected design-incompatible-units-accepted; then
+    mutate Sources/ApexDesign/DesignUnits.swift \
+        'public func isComparable(with other: DimensionUnit) -> Bool { self == other }' \
+        'public func isComparable(with other: DimensionUnit) -> Bool { true }'
+    check design-incompatible-units-accepted "DesignUnitTests|DesignStructuralPolicyTests" \
+        "Points, dp, sp and px are treated as interchangeable, so a dp spacing token measures against a pt grid."
+fi
+
+if selected design-source-escaping-bypassed; then
+    mutate Sources/ApexDesign/TokenExport.swift \
+        'public static func quoted(_ text: String, for target: ExportTarget) -> String {
+        var output = ""' \
+        'public static func quoted(_ text: String, for target: ExportTarget) -> String {
+        return "\"\(text)\""
+        var output = ""'
+    check design-source-escaping-bypassed "DesignIdentifierTests|DesignGeneratedSwiftCompilationTests" \
+        "Token text is written into generated source unescaped, so a quote in a font name closes the literal."
+fi
+
+if selected design-incompatible-screenshots-compared; then
+    mutate Sources/ApexDesign/VisualEvidence.swift \
+        'if baseline.screen != candidate.screen { reasons.append(.differentScreen) }' \
+        'if false { reasons.append(.differentScreen) }'
+    mutate Sources/ApexDesign/VisualEvidence.swift \
+        'if first.viewportWidth != second.viewportWidth || first.viewportHeight != second.viewportHeight {
+            reasons.append(.differentViewport)
+        }' \
+        'if false {
+            reasons.append(.differentViewport)
+        }'
+    check design-incompatible-screenshots-compared "DesignVisualComparisonTests|DesignCLITests" \
+        "Two captures of different screens or viewports are compared as though they were the same visual workload."
+fi
+
+if selected design-missing-evidence-passes; then
+    mutate Sources/ApexDesign/DesignAudit.swift \
+        'outcome: .notExecuted,
+                summary: "\(document.visualEvidence.count) evidence records are declared and none was loaded",' \
+        'outcome: .passed,
+                summary: "\(document.visualEvidence.count) evidence records are declared and none was loaded",'
+    check design-missing-evidence-passes "DesignSentinelRuleTests|DesignAuditOutcomeTests" \
+        "A declared evidence record that could not be read is reported as a pass."
+fi
+
 printf '\n'
 if [ "$FAILED" -gt 0 ]; then
     printf '%d of %d bypasses were NOT caught.\n' "$FAILED" "$((PASSED + FAILED))"
