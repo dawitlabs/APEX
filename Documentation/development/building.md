@@ -305,6 +305,18 @@ analysis'` selects nothing and reports `Test run with 0 tests passed`;
 `--filter SharedRuleAnalysisTests` selects three. The harness treats a
 zero-test run as a failure for this reason.
 
+Run the harness from the host, not inside the container: it drives Docker
+itself, and `swift-docker.sh` has no `python3`, which is what applies the
+anchored edits. Inside the container every mutation reports `STALE ANCHOR` and
+the summary reads `40 of 40 bypasses were NOT caught` — a failure that looks
+like forty findings.
+
+And the harness restores the sources it mutated without rebuilding, so
+`.build/debug` is left holding the last mutant. Run `swift build` before
+anything that uses that binary: after a full run,
+`generate-examples.sh --check` fails on the Markdown control's bypass, which is
+the check doing its job on a binary nobody meant to keep.
+
 A third gate was added without a source mutation, because it found its own
 defects: `scripts/generate-examples.sh --check`. On first use it failed against
 four real sources of volatility in the committed captures that the
