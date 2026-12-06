@@ -114,6 +114,57 @@ produce itself.
   ([ADR 0018](Documentation/decisions/0018-visual-comparison-boundary.md),
   [limitations.md](Documentation/design/limitations.md)).
 
+## Shipped — Ecosystem and Intelligence
+
+Native platform capability inventory, an explicit capability policy, declared
+on-device model evidence, and authorization as a lifecycle contract.
+
+- One module, `ApexEcosystem`, which like `ApexSentinel` depends on neither
+  `ApexVerification` nor `ApexBenchmark`: a capability is detected, a policy
+  evaluated and a model document validated by code that cannot spawn a process
+  or reach a network
+  ([ADR 0019](Documentation/decisions/0019-ecosystem-module-architecture.md)).
+- **Ten evidence levels, three reachable.** A framework named in source text, a
+  key in a configuration document and a requirement the owner declared are
+  establishable by reading files; what the build resolved, what the signed
+  product carries, what a device supports, what the user authorized and whether
+  native code ran are five further levels APEX does not reach. Every level
+  describes what it does not mean.
+- **Forty-one capability descriptors**, twenty-one Apple and twenty Android,
+  each with its signals, entitlements or permissions, lifecycle risks, privacy
+  risks, the verification that needs a device, and what portable analysis
+  cannot establish. The Android catalogue is not the Apple one translated.
+- **No minimum OS version, API level or SDK figure anywhere**, for any
+  capability. Each descriptor carries the vendor's page instead, and the
+  descriptor type has no field for a version.
+- `.apex/capabilities.json` with explicit `required` / `optional` /
+  `prohibited`, no default, and nine outcomes of which `unknown_capability` and
+  `inconclusive` establish nothing and fail rather than pass.
+- `.apex/intelligence.json` with eight imported metrics and **no accuracy,
+  precision or recall metric at all**. One real check on an artifact — its size
+  against the file on disk — a digest validated for shape and never recomputed,
+  and no model parser in any format
+  ([ADR 0020](Documentation/decisions/0020-intelligence-evidence-boundary.md)).
+- **Three authorization invariants** in `ApexExperience`, which is what
+  actually judges a notification routing one account to another account's data,
+  a deep link reaching protected state with no session, a withdrawn consent
+  spent afterwards, and an inference over an input nobody consented to.
+- `apex ecosystem list | inspect | validate` and
+  `apex intelligence inspect | validate`, three Sentinel rules, nine mutation
+  controls, four measured benchmarks and no budget invented from them.
+- **A Markdown safe-output policy across every renderer.** Project-controlled
+  text could put links, table columns, code fences, raw HTML and invisible
+  bidirectional overrides into reports attached to pull requests. It cannot
+  now, and the threat model says plainly that escaping is not sanitizing.
+- Seven integration playbooks: notifications, deep links, widgets, background
+  sync, wearables, health and on-device intelligence.
+- What Ecosystem does **not** do: build, sign, start a simulator, touch a
+  device, read a merged Android manifest, read a resolved build configuration,
+  inspect a signed product, contact a push service, send a notification, read
+  anybody's health data, parse or load or run a model, or claim App Store or
+  Google Play compliance
+  ([limitations.md](Documentation/ecosystem/limitations.md)).
+
 ## Next — the Swift concurrency check Round 04 proposed and did not build
 
 Round 04's write-up proposed verifying Swift 6 strict concurrency and it was
@@ -215,6 +266,17 @@ two implementations; that is not enough experience to build a third against.
 - Telemetry, analytics or any network call APEX makes on its own.
 - Modifying the projects APEX inspects.
 - Claiming to be a security scanner or an application-security certifier.
+- A minimum OS version, API level or target SDK figure for any capability.
+  Those change with every platform release and a figure APEX had not read from
+  the vendor's own documentation would be a guess a reader would act on. The
+  descriptor type has no field for one; adding it is an ADR, not an edit.
+- A parser for Core ML, ONNX, LiteRT or any other model format, and any claim
+  about a model's accuracy, precision or recall.
+- A terminal-output escaping layer that claims to defend against ANSI
+  injection. An injected escape is indistinguishable at the output boundary
+  from the renderer's own colour codes; `--json` and `--no-color` are the
+  answer for untrusted input, and the limitation is recorded rather than
+  papered over.
 
 ## Distribution
 

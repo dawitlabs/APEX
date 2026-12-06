@@ -10,11 +10,93 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Five rounds of work, all unreleased: the universal foundation that made APEX
+Six rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
 Velocity and Efficiency, the measurement engine beside both, APEX
-Experience, which reads interaction evidence APEX did not record, and APEX
-Design, which reads the design system a project declares.
+Experience, which reads interaction evidence APEX did not record, APEX
+Design, which reads the design system a project declares, and APEX Ecosystem
+and Intelligence, which read what a project declares about its native
+platform integrations and its on-device models.
+
+### Added — APEX Ecosystem and Intelligence
+
+Native platform capability inventory for Swift and Kotlin projects, an
+explicit capability policy, declared on-device model evidence, and
+authorization as a lifecycle contract.
+
+- One new target, `ApexEcosystem`, depending on `ApexCore`, `ApexDiscovery`,
+  `ApexSentinel` and `ApexPerformance` — and, like `ApexSentinel`, on neither
+  `ApexVerification` nor `ApexBenchmark`, so a capability is detected, a policy
+  evaluated and a model document validated by code that cannot spawn a process
+  or reach a network
+  ([ADR 0019](Documentation/decisions/0019-ecosystem-module-architecture.md)).
+  Thirteen layers and 105 forbidden edges, generated from the manifest.
+- Ten capability evidence levels, of which exactly three are reachable by
+  reading files. Each level's description says what it does not mean, and **a
+  portable ecosystem PASS does not establish native integration readiness**.
+- Forty-one capability descriptors: twenty-one Apple, twenty Android. The
+  Android catalogue is written in Android's own terms, with WorkManager,
+  Credential Manager, Health Connect, Glance and AppSearch having no Apple
+  equivalent.
+- **No minimum OS version, API level or SDK requirement for any capability.**
+  Each descriptor carries the vendor's documentation URL and a limitation
+  saying APEX states none.
+- `.apex/capabilities.json`: explicit `required` / `optional` / `prohibited`
+  with no default, a rationale required for the first and third, and nine
+  outcomes. A required capability with no evidence cannot pass; an unknown
+  capability id stays unknown; an unreadable document makes absence
+  inconclusive rather than established. All three fail the gate.
+- `.apex/intelligence.json`: declared model identity, version, format,
+  artifact, runtime, schema, privacy boundary, workloads and fallback. The
+  artifact's byte count is compared with the file on disk; a declared SHA-256
+  is validated for shape and never recomputed; **no model format is parsed, no
+  model is loaded and none is run**
+  ([ADR 0020](Documentation/decisions/0020-intelligence-evidence-boundary.md)).
+- Eight imported intelligence metrics, all `external_tool` /
+  `mobile_application`, and **deliberately no accuracy, precision, recall or F1
+  metric**.
+- Three authorization invariants in `ApexExperience` —
+  `authorization.use-without-grant`, `authorization.use-after-revocation` and
+  `authorization.grant-owner-mismatch` — with an `authorization` event
+  category and an opt-in `AuthorizationPolicy`. Twenty-seven invariants now.
+- `apex ecosystem list | inspect | validate` and
+  `apex intelligence inspect | validate`. `inspect` judges nothing and exits 0
+  while saying how many declarations would fail; `validate` is the gate.
+- Three Sentinel rules, none mandatory, all reporting `skipped` on a project
+  that declares no policy — which includes APEX's own repository.
+- Three fixtures: a clean Apple project, a clean Android project, and one that
+  fails every way a capability policy and a model document can.
+- Nine mutation controls, forty in all, each run and each red before the guard
+  was trusted.
+- Eleven deterministic captures, generated from the binary.
+
+### Fixed — Markdown report injection
+
+Every string in an APEX report comes out of the inspected project, and
+Markdown reports are routinely attached to pull requests. None of that text was
+escaped, so a committed file path, a rule message, a trace producer's note or a
+capability rationale could introduce a link, a table column, a code fence, raw
+HTML, or an invisible bidirectional override that makes a path read as its
+reverse.
+
+Every Markdown renderer now accumulates `MarkdownLine`, which cannot be built
+from a `String` variable: literals in the renderer's own source are structure
+and pass through, while every interpolated value is escaped. Control
+characters, the line and paragraph separators, the zero-width characters and
+the bidirectional overrides are removed; the inline metacharacters are
+backslash-escaped; and `<`, `>` and `&` become HTML entities, which no renderer
+can read as the start of a tag.
+
+**This does not make a report safe to render**, and the threat model says so.
+It makes APEX unable to introduce structure. Terminal ANSI injection is a
+separate problem the same fix does not solve and is recorded as an outstanding
+defect: use `--json` or `--no-color` for input you do not trust.
+
+Two smaller defects were found while testing it. A CRLF is one Swift
+`Character`, so it fell through the control-character filter and was dropped
+rather than folded to a space, which could merge two values into one token. And
+three table cells built their backticks inside an interpolated string, so the
+escaping turned them into visible backslashes.
 
 ### Added — APEX Design
 

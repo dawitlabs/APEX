@@ -5,8 +5,8 @@
 Dependencies run one way, with no cycles. A module exists only where it has an
 implemented responsibility.
 
-Twelve targets, in twelve declared layers. The graph below is not a
-description: it is declared in `.apex/config.json` as 12 layers and 89
+Thirteen targets, in thirteen declared layers. The graph below is not a
+description: it is declared in `.apex/config.json` as 13 layers and 105
 forbidden edges, derived from the manifest by
 `scripts/generate-architecture-policy.sh` rather than hand-written, and
 `arch.forbidden-import` and `arch.layer-cycle` are mandatory rules, so
@@ -15,6 +15,7 @@ forbidden edges, derived from the manifest by
 ```
 ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
+                   │            ▲   ▲        ◀── ApexEcosystem ◀────────────────────┤
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
                    │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
                    │                  ▲                                            │
@@ -29,8 +30,9 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
 | `ApexSwift` | The Swift adapter: six checks | Kotlin, reporting, the CLI |
 | `ApexKotlin` | The Kotlin adapter: four checks | Swift, reporting, the CLI |
 | `ApexSentinel` | The rule engine, the policy, the bounded file reader, the lexer, thirteen rules | Running anything, and any particular adapter |
-| `ApexExperience` | The interaction trace format, twenty-four invariants, eighteen derived metrics, the contrast calculator, the accessibility evaluator, two rules | **How to run a process**, and what the application actually did |
+| `ApexExperience` | The interaction trace format, twenty-seven invariants, eighteen derived metrics, the contrast calculator, the accessibility evaluator, two rules | **How to run a process**, and what the application actually did |
 | `ApexDesign` | Design tokens and their resolution, the nine contract areas, twelve checks and rules, five export renderers, screenshot evidence, the review record | **How to run a process**, and how anything looks |
+| `ApexEcosystem` | Forty-one platform capability descriptors, the ten evidence levels, the bounded property-list and Android-manifest readers, the capability policy, the declared-model document, three rules | **How to run a process**, every platform version fact, and what a model contains |
 | `ApexPerformance` | Metrics, statistics, benchmark definitions and evidence, comparison, budgets, the evidence store, external import | **How to run a process** |
 | `ApexBenchmark` | `posix_spawn` plus a blocking `wait4`, the host environment readers, the benchmark runner | Reporting, and any particular language |
 | `ApexReporting` | Persisting run records, rendering them, comparing two of them, rendering findings and benchmark evidence | How checks work, and **how to run a process** |
@@ -61,14 +63,19 @@ Five rules keep this honest:
   not compiler-enforced impossibilities
   ([ADR 0012](../decisions/0012-sentinel-rule-engine.md)).
 
-- **Neither imported-evidence module can run a process either.**
-  `ApexExperience` and `ApexDesign` both sit below the executing modules, so an
+- **No imported-evidence module can run a process either.**
+  `ApexExperience`, `ApexDesign` and `ApexEcosystem` all sit below the
+  executing modules, so an
   interaction trace and a design system are imported, bounded, validated and
   judged by code that cannot spawn anything. `ApexDesign` depends on
   `ApexExperience` for one reason: the contrast calculator and the
   accessibility standards already live there, and a second copy would be a
   second answer
   ([ADR 0017](../decisions/0017-design-module-architecture.md)).
+  `ApexEcosystem` reaches the bounded XML reader through `ApexCore`, which is
+  why that reader moved there: taking it from `ApexVerification` would have
+  handed a capability detector a process runner
+  ([ADR 0019](../decisions/0019-ecosystem-module-architecture.md)).
 
 - **Argument handling never reaches business logic.** `ApexCLI` parses and
   validates, then calls into typed APIs. `Commands` works on validated values.
@@ -168,6 +175,9 @@ using it.
 | A discovery rule | `ApexDiscovery/EcosystemSignatures.swift` for the table, `ComponentDetector` for what it means |
 | A comparison rule | `ApexReporting/EvidenceDiff.swift` |
 | A command or flag | `ApexCLI`, with help text in `Help.swift`; the check list there is generated from the descriptors |
+| A platform capability | `ApexEcosystem/AppleCapabilities.swift` or `AndroidCapabilities.swift`. The `make` helper appends the limitations every descriptor must carry, including the one saying APEX states no OS version, so a descriptor cannot be added without them |
+| A lifecycle or authorization invariant | `ApexExperience/InvariantCatalogue.swift` for the descriptor, `LifecycleVerifier.swift` for the evaluation, and a clause on the contract so it stays opt-in |
+| A Markdown report section | the renderer's `[MarkdownLine]` accumulator. A `String` variable will not compile, which is the point; `\(raw:)` is the deliberate escape hatch and is meant to be grepped for |
 
 A check that needs a new kind of subprocess behaviour extends
 `ProcessInvocation`, rather than reaching for `Process` directly.
