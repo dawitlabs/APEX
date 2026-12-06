@@ -54,7 +54,9 @@ heading() {
 # name, measured durations, SwiftPM's build progress (whose step numbering and
 # line order vary run to run), the byte sizes of captured log streams, which
 # vary because the logs themselves contain durations of varying length, and the
-# git revision each run recorded.
+# git revision each run recorded. An interaction trace's own byte count is
+# exempt: it is a committed file, so the figure is deterministic, and blanking
+# it made a true number read as a defect.
 #
 # The revision is real evidence, and it is replaced anyway because keeping it
 # makes --check unsatisfiable rather than strict: a capture that names the
@@ -93,7 +95,7 @@ normalize() {
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+/<timestamp>/g' \
         -e 's/"durationSeconds" : [0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/"durationSeconds" : 0/g' \
         -e 's/"(standardOutputBytes|standardErrorBytes|byteCount)" : [0-9]+/"\1" : 0/g' \
-        -e 's/\(([0-9]+) bytes\)/(0 bytes)/g' \
+        -e '/^Document:/! s/\(([0-9]+) bytes\)/(0 bytes)/g' \
         -e 's/[0-9]+\.[0-9]{2}s/<duration>/g' \
         -e 's/in [0-9]+\.[0-9]+ \([0-9.]+\) seconds/in <duration>/g' \
         -e 's/after [0-9]+\.[0-9]+ seconds/after <duration>/g' \
@@ -265,6 +267,7 @@ capture help.txt "${APEX}" --help diff
 capture help.txt "${APEX}" --help audit
 capture help.txt "${APEX}" --help baseline
 capture help.txt "${APEX}" --help benchmark
+capture help.txt "${APEX}" --help experience
 
 # Benchmarks: the declaration and the metric catalogue, both of which execute
 # nothing and depend only on this binary and .apex/benchmarks.json.
@@ -280,12 +283,46 @@ capture benchmarks.txt "${APEX}" benchmark list .
 heading benchmark-metrics.txt "The metric catalogue, generated from the binary. Each metric states its unit, its measurement method, the scope it applies to, where it is supported and what it does not establish."
 capture benchmark-metrics.txt "${APEX}" benchmark list . --metrics
 
+# Interaction evidence. Every capture here is deterministic by construction:
+# a trace is a list of integers somebody else wrote, and verifying one involves
+# no clock, no process and no timing. The traces live in
+# Fixtures/InteractionProject and are hand-written, so these captures depend on
+# nothing but this binary and those files.
+#
+# APEX's own repository declares no .apex/experience.json, because it has no
+# interactions. That is why the fixture project is the subject: a capture of
+# APEX verifying itself here would show two rules reporting not_applicable,
+# which is correct and shows nothing.
+FIXTURE="${REPO}/Fixtures/InteractionProject"
+
+heading experience-contracts.txt "Everything that can be declared, and what each invariant needs before it can decide anything. Generated from the catalogue, so it cannot drift from what validate will evaluate."
+capture experience-contracts.txt "${APEX}" experience contracts --invariants
+
+heading experience-validate.txt "One trace, with its derived metrics. The lifecycle violation is real; so are the metrics reported unavailable with the missing event named, rather than as zero. Without --file the command says which command evaluates every declared trace. Exits 1."
+capture experience-validate.txt "${APEX}" experience validate "${FIXTURE}"
+capture experience-validate.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/playback-stale-readiness.json" --metrics
+
+heading experience-audit.txt "Every trace the fixture project declares, evaluated as policy. The outcomes that are not a pass are the point: inconclusive where an event is missing, not_applicable where no contract claims the scenario. experience.evidence-incomplete is what stops a gate passing because the evidence never arrived."
+capture experience-audit.txt "${APEX}" audit "${FIXTURE}" --no-baseline --verbose
+
+heading experience-redaction.txt "The same trace with --redact. Every owner identifier is stripped before verification, so every ownership invariant reports inconclusive instead of a verdict, and the limitation is in every output format rather than only on the terminal."
+capture experience-redaction.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/account-owner-change.json"
+capture experience-redaction.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/account-owner-change.json" --redact
+
+heading experience-accessibility.txt "Contrast computed from declared colours with WCAG 2.2 arithmetic, touch targets held to four standards in four units with no conversion between them, and the native workflows reported as unexecuted rather than passed."
+capture experience-accessibility.txt "${APEX}" experience accessibility "${FIXTURE}"
+
+heading experience-help.txt "The experience help, generated from the binary."
+capture experience-help.txt "${APEX}" --help experience
+
 GENERATED=(
     audit-baseline.txt audit-boundary.txt audit-sarif.json rules.txt
     doctor-linux.txt inspect-apex.txt inspect-mixed-repository.txt
     verify-apex.txt verify-kotlin-project.txt zero-test-detection.txt
     report-sample.md report-sample.json diff-coverage-loss.txt help.txt
     benchmarks.txt benchmark-metrics.txt
+    experience-contracts.txt experience-validate.txt experience-audit.txt
+    experience-redaction.txt experience-accessibility.txt experience-help.txt
 )
 for file in "${GENERATED[@]}"; do normalize "${file}"; done
 

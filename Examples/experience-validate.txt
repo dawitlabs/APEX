@@ -1,0 +1,44 @@
+# One trace, with its derived metrics. The lifecycle violation is real; so are the metrics reported unavailable with the missing event named, rather than as zero. Without --file the command says which command evaluates every declared trace. Exits 1.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject
+error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 3: `apex audit` evaluates all of them, and --file reports on one.
+
+$ echo $?
+2
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/playback-stale-readiness.json --metrics
+apex 0.1.0 — interaction trace verification
+Trace:      playback-stale-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/playback-stale-readiness.json (2809 bytes)
+Digest:     fnv1a:2db4e9e1de03e212
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+1 scenario run(s), 6 event(s): 1 violations
+
+VIOLATIONS  player.stale-readiness — A superseded readiness callback starts playback
+    3 violation(s) of contract 'playback' across 4 evaluated invariant(s)
+    events 6 · clocks monotonic · contract playback
+    evaluated: evidence.provenance-insufficient, evidence.required-metric-missing, playback.exclusive-overlap, playback.stale-readiness
+    ✗ critical playback.stale-readiness [playback-1]
+      a readiness callback at generation 1 started playback after generation 2 had been requested
+      events: player.stale-readiness-e3, player.stale-readiness-e4
+    ✗ high evidence.required-metric-missing [media.rebuffering.ratio]
+      required measurement 'media.rebuffering.ratio' is not available: the scenario records 2 playback sessions; buffering and a session ratio are defined for one session at a time and are not summed across sessions
+    ✗ high playback.exclusive-overlap [playback-2]
+      playback started for 'playback-2' while 'playback-1' had started and neither completed nor been replaced
+      events: player.stale-readiness-e4, player.stale-readiness-e6
+    missing required measurement(s): media.rebuffering.ratio
+
+Limitations
+  - A fixture. These events describe no real session.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1

@@ -142,7 +142,7 @@
             "apexSeverity" : "medium"
           },
           "ruleId" : "supply.insecure-repository",
-          "ruleIndex" : 11
+          "ruleIndex" : 13
         }
       ],
       "tool" : {
@@ -271,6 +271,46 @@
               },
               "shortDescription" : {
                 "text" : "Declared layers form no dependency cycle"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Declared interaction evidence is missing, malformed or weaker than required. This rule does not establish: A trace that is present, parses and is claimed by a contract satisfies this rule. That says nothing about whether the producer recorded everything that happened. A declared provenance is a claim by whoever wrote the document. Reading it does not authenticate it."
+              },
+              "id" : "experience.evidence-incomplete",
+              "name" : "ExperienceEvidenceIncomplete",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Declared interaction evidence is missing, malformed or weaker than required"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "An interaction trace breaks a declared lifecycle contract. This rule does not establish: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did. A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened. An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass."
+              },
+              "id" : "experience.lifecycle-violation",
+              "name" : "ExperienceLifecycleViolation",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "An interaction trace breaks a declared lifecycle contract"
               }
             },
             {

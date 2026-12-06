@@ -1,0 +1,147 @@
+# Everything that can be declared, and what each invariant needs before it can decide anything. Generated from the catalogue, so it cannot drift from what validate will evaluate.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex experience contracts --invariants
+Lifecycle invariants (24)
+
+  lifecycle.interaction-terminal-missing  [high]
+    An interaction started and never committed or cancelled
+    Every interaction.started must be followed by interaction.committed or interaction.cancelled inside the scenario.
+    needs: requireInteractionTerminalEvent
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - A scenario that was cut short before the interaction finished produces this too. That is why the producer's knownGaps are reported beside it.
+  lifecycle.duplicate-commit  [high]
+    One interaction committed more than once
+    Two interaction.committed events for one interactionID. A duplicate completion that produces a duplicate commit is the defect this finds.
+    needs: requireInteractionTerminalEvent
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+  lifecycle.commit-after-cancellation  [critical]
+    A cancelled interaction committed afterwards
+    An interaction.committed event after interaction.cancelled for the same interactionID.
+    needs: requireInteractionTerminalEvent
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+  lifecycle.operation-terminal-missing  [medium]
+    An operation started and never finished
+    An operation.started with no operation.completed, operation.failed or operation.cancelled inside the scenario.
+    needs: an operation contract with requireTerminalEvent
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - An operation still legitimately in flight when the recording stopped is indistinguishable from one that never finished.
+  lifecycle.terminal-reentry  [high]
+    A finished operation became active again
+    An operation.started or operation.superseded for an operationID that had already reached a terminal event. A retry is a new operation; reusing a terminal id loses the distinction.
+    needs: an operation contract matching the operation
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+  lifecycle.duplicate-completion  [high]
+    One operation completed more than once
+    Two operation.completed events for one operationID.
+    needs: an operation contract matching the operation, without allowDuplicateCompletion
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+  lifecycle.completion-after-cancellation  [critical]
+    A cancelled operation completed afterwards
+    An operation.completed after operation.cancelled for the same operationID. Some pipelines deliver and discard a late result deliberately, which is what allowCompletionAfterCancellation is for.
+    needs: an operation contract matching the operation, without allowCompletionAfterCancellation
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - A completion recorded after a cancellation is not by itself proof that the result was applied. It is proof that the application's own pipeline did not stop.
+  ownership.stale-generation  [high]
+    A superseded generation completed
+    Under latest-intent ownership, an operation.completed whose generation is older than a generation already started before it.
+    needs: an operation contract with ownership latest_intent, and a generation on the events
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Evaluated only where the contract declares latest-intent. Operations that legitimately run concurrently contribute nothing, which is why the policy is explicit rather than assumed.
+    - A stale completion is not automatically a stale write: whether the result reached state depends on code this trace does not describe.
+  ownership.exclusive-overlap  [high]
+    Two holders of an exclusive resource overlapped
+    A resource.acquired for a resource a contract declares exclusive, while an earlier acquisition had not been released or transferred.
+    needs: a resource contract with exclusive
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Exclusivity is opt-in because sharing is often correct: audio mixing, several decoders and a read-only cache are all legitimate overlaps.
+  ownership.release-missing  [medium]
+    A resource was acquired and never released
+    A resource.acquired with no resource.released or resource.transferred for it inside the scenario.
+    needs: a resource contract with requireReleaseWithinScenario
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - The scenario boundary is the producer's. A resource released after the recording stopped looks identical to one that leaked.
+  ownership.owner-change-without-transfer  [critical]
+    A scoped resource changed owner without a transfer
+    Two events for one resource carry different owners, with no resource.transferred between them, where the contract scopes the resource to an account or a session.
+    needs: a resource contract with ownerScope account or session, and an owner identifier on the events
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - An event with no owner identifier is not evidence that the resource was shared: the invariant reports inconclusive for that resource rather than a violation.
+    - Identifiers are compared in memory and printed only as a stable token, so a report does not carry account identifiers.
+  haptic.duplicate-feedback  [medium]
+    One interaction emitted feedback more than once
+    Two haptic.emitted events inside one interaction.
+    needs: haptics.forbidDuplicatePerInteraction
+    - An emitted event is the application's record that it asked for feedback. It is not evidence that an actuator fired, and this says nothing about how the feedback felt or how strong it was.
+  haptic.after-cancellation  [high]
+    Feedback was emitted after the interaction was cancelled
+    A haptic.emitted after interaction.cancelled for the same interaction.
+    needs: haptics.forbidAfterCancellation
+    - An emitted event is a request the application recorded, not proof of physical output.
+  haptic.against-user-preference  [high]
+    Feedback was emitted with the user's preference off
+    A haptic.emitted whose own attributes record hapticUserPreferenceEnabled as false.
+    needs: haptics.forbidAgainstUserPreference, and the preference recorded on the event
+    - Read from the event's own attribute. A device with no actuator is a different matter and is never reported here: absence of capability is not a policy breach.
+  motion.reduced-motion-alternative-missing  [high]
+    An animation ran with reduced motion on and no alternative recorded
+    An animation.started while the scenario records reduced motion as enabled, with no accessibility.alternative event for the same interaction.
+    needs: motion.requireReducedMotionAlternative, and reducedMotionEnabled recorded in the scenario's environment
+    - Reports what the application recorded about its own behaviour. It does not establish what moved on screen, and APEX has run no assistive technology.
+    - Where the environment does not record the preference, the invariant iEvery invariant is opt-in. One a contract does not declare is never evaluated, and a scenario with no contract is reported as such rather than as a pass.
+s inconclusive rather than satisfied.
+  motion.animation-terminal-missing  [low]
+    An animation started and never finished
+    More animation.started events than terminal animation events for one subject.
+    needs: motion.requireTerminalEvent
+    - Animations are grouped by operationID where the producer set one, and otherwise by interactionID. Two unrelated animations on one interaction with no operation id are counted together.
+  image.decoded-above-policy  [medium]
+    A decode exceeded the declared pixel ceiling
+    An image.decoded whose decodedWidth times decodedHeight is above images.maximumDecodedPixels.
+    needs: images.maximumDecodedPixels, and both decoded dimensions on the event
+    - Pixels, not bytes. The decoded storage depends on the pixel format, which the event does not state.
+  image.cache-cost-above-policy  [low]
+    An admitted cache entry exceeded the declared cost ceiling
+    An image.cache.admitted whose cacheCostBytes is above images.maximumAdmittedCacheCostBytes.
+    needs: images.maximumAdmittedCacheCostBytes, and cacheCostBytes on the event
+    - This is the application's own cache accounting. A configured cache limit is not a process-memory limit and APEX never reports it as one.
+  image.decode-above-requested-size  [low]
+    A decode was larger than the size requested
+    An image.decoded larger than the requested size in both dimensions, which is work the producer could have avoided.
+    needs: images.forbidDecodeAboveRequestedSize, with requested and decoded dimensions on the events
+    - Both dimensions must exceed the request. A decode larger in one dimension can be a correct aspect-preserving result.
+  playback.exclusive-overlap  [high]
+    Two playback sessions overlapped
+    A playback.started for one session while another had started and not completed or been replaced.
+    needs: playback.exclusivePlayback
+    - A session ends at playback.completed or playback.item.replaced. A pause does not end it, because a paused player still holds its resources.
+  playback.stale-readiness  [critical]
+    A superseded readiness callback started playback
+    A playback.ready for a generation older than the newest playback.requested, followed by a playback.started for the same operation.
+    needs: playback.forbidStaleReadiness, and a generation on the events
+    - A stale readiness callback that is followed by no start is correct behaviour and is never reported.
+    - A readiness callback is not evidence that a video frame was displayed.
+  playback.resource-retained-while-hidden  [medium]
+    A playback resource was held after the view became hidden
+    A resource acquired for playback with no release after a visibility.changed to hidden or backgrounded.
+    needs: playback.requireReleaseWhenHidden, with resource events in the scenario
+    - Holding a decoder while backgrounded is sometimes deliberate, which is why this is opt-in.
+    - Where the scenario records no resource events at all, the invariant is inconclusive rather than satisfied.
+  evidence.provenance-insufficient  [high]
+    The evidence is weaker than the contract requires
+    The trace's declared provenance is below the contract's requiredDeclaredProvenance.
+    needs: requiredDeclaredProvenance
+    - APEX reads the producer's claim. Reading it does not authenticate it: a document saying 'recorded' is a claim by whoever wrote the document.
+  evidence.required-metric-missing  [high]
+    A required measurement is absent
+    A metric the contract requires was not derivable from the scenario's events, because an event the definition needs is missing.
+    needs: requiredMetrics
+    - A missing measurement is never recorded as zero. This invariant exists so that an incomplete recording cannot pass a gate on the strength of having no bad numbers in it.
+
+
+$ echo $?
+0

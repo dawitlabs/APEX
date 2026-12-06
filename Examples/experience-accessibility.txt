@@ -1,0 +1,62 @@
+# Contrast computed from declared colours with WCAG 2.2 arithmetic, touch targets held to four standards in four units with no conversion between them, and the native workflows reported as unexecuted rather than passed.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex experience accessibility /workspace/Fixtures/InteractionProject
+5 requirement(s) need a device. APEX ran no assistive technology and reports them as unexecuted.
+apex 0.1.0 — accessibility policy evidence
+
+14 requirement(s): 4 satisfied, 4 violated, 1 not evaluable, 5 needs a device
+
+VIOLATED  android-overflow [touch_target]
+    40.0x48.0 android_dp has a 40.0 android_dp side, below the 48.0 android_dp minimum
+    against: Material Design accessibility guidance, 48x48 dp minimum touch target
+SATISFIED  body-on-surface [text_contrast]
+    contrast 8.86:1 meets the 4.5:1 requirement
+    against: WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA
+VIOLATED  caption-on-surface [text_contrast]
+    contrast 2.68:1 is below the 4.5:1 requirement
+    against: WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA
+VIOLATED  close-chevron [touch_target]
+    32.0x32.0 ios_points has a 32.0 ios_points side, below the 44.0 ios_points minimum
+    against: Apple Human Interface Guidelines, 44x44 pt minimum hit target
+NEEDS A DEVICE  colour-independent-errors [native_verification]
+    colour_independence on android: Trigger a declined card and confirm the failure is stated in text, not only by the field turning red.
+    against: Android: TalkBack and the Accessibility Scanner, run on a device or emulator
+NEEDS A DEVICE  dynamic-text-checkout [native_verification]
+    dynamic_text_sizing on apple: At the largest accessibility text size, confirm the total and the Pay button are both fully visible and reachable.
+    against: Apple: VoiceOver and the Accessibility Inspector, run on a device or simulator
+VIOLATED  field-border [non_text_contrast]
+    contrast 1.88:1 is below the 3.0:1 requirement
+    against: WCAG 2.2 SC 1.4.11 Non-text Contrast, level AA
+NEEDS A DEVICE  focus-after-sheet [native_verification]
+    focus_restoration on apple: Dismiss the payment sheet and confirm focus returns to the control that opened it.
+    against: Apple: VoiceOver and the Accessibility Inspector, run on a device or simulator
+NOT EVALUABLE  label-over-image [text_contrast]
+    the background colour has alpha 0.4. What is behind it determines the composited colour, and the declaration does not say, so no ratio is computed
+    against: WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA
+SATISFIED  pay-button [touch_target]
+    320.0x50.0 ios_points meets the 44.0 ios_points minimum
+    against: Apple Human Interface Guidelines, 44x44 pt minimum hit target
+SATISFIED  price-on-accent [text_contrast]
+    contrast 5.13:1 meets the 3.0:1 requirement
+    against: WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA
+NEEDS A DEVICE  talkback-checkout [native_verification]
+    screen_reader_interaction on android: With TalkBack on, explore by touch across the payment sheet and confirm the total is announced before the Pay button.
+    against: Android: TalkBack and the Accessibility Scanner, run on a device or emulator
+NEEDS A DEVICE  voiceover-checkout [native_verification]
+    screen_reader_interaction on apple: With VoiceOver on, swipe through the payment sheet and confirm every control is reached, named, and announces its state after a change.
+    against: Apple: VoiceOver and the Accessibility Inspector, run on a device or simulator
+SATISFIED  web-remove-link [touch_target]
+    24.0x24.0 css_pixels meets the 24.0 css_pixels minimum
+    against: WCAG 2.2 SC 2.5.8 Target Size (Minimum), level AA, 24x24 CSS pixels
+
+Limitations
+  - Every verdict here is about declared values. APEX rendered nothing, inspected no screen and ran no assistive technology.
+  - Reduced motion, focus restoration, screen-reader interaction and colour independence are not computable from colour tokens. They are recorded as native workflows and reported as unexecuted.
+
+$ echo $?
+1

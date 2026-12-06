@@ -1,0 +1,60 @@
+# The same trace with --redact. Every owner identifier is stripped before verification, so every ownership invariant reports inconclusive instead of a verdict, and the limitation is in every output format rather than only on the terminal.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json
+apex 0.1.0 — interaction trace verification
+Trace:      account-owner-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/account-owner-change.json (1899 bytes)
+Digest:     fnv1a:04ebdab48360ce32
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+1 scenario run(s), 2 event(s): 1 violations
+
+VIOLATIONS  account.switch — A cached resource is released under a different account
+    1 violation(s) of contract 'accounts' across 2 evaluated invariant(s)
+    events 2 · clocks monotonic · contract accounts
+    evaluated: evidence.provenance-insufficient, ownership.owner-change-without-transfer
+    ✗ critical ownership.owner-change-without-transfer [avatar-cache]
+      resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+      events: account.switch-e1, account.switch-e2
+
+Limitations
+  - A fixture. These events describe no real session.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json --redact
+apex 0.1.0 — interaction trace verification
+Trace:      account-owner-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/account-owner-change.json (1899 bytes)
+Digest:     fnv1a:04ebdab48360ce32
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+1 scenario run(s), 2 event(s): 1 inconclusive
+
+INCONCLUSIVE  account.switch — A cached resource is released under a different account
+    1 declared invariant(s) could not be decided from these events; 2 were evaluated
+    events 2 · clocks monotonic · contract accounts
+    evaluated: evidence.provenance-insufficient, ownership.owner-change-without-transfer
+    ? ownership.owner-change-without-transfer [avatar-cache]
+      2 of 2 owner-bearing event(s) carry no owner identifier. An absent identifier is not evidence that the resource was shared
+
+Limitations
+  - A fixture. These events describe no real session.
+  - Owner identifiers were removed from this trace. Ownership invariants cannot be evaluated against it: two events with no identifier are not evidence of one owner.
+  - --redact removed every owner identifier before this trace was verified, so every ownership invariant reports inconclusive rather than a verdict.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1

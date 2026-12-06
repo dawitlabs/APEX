@@ -17,13 +17,35 @@ state of the machine it ran on, not an illustration.
 | [`report-sample.md`](report-sample.md) | The Markdown report, rendered from stored evidence |
 | [`report-sample.json`](report-sample.json) | The machine-readable run record, schema version 2 |
 | [`help.txt`](help.txt) | The generated help, including the check list read from the adapters the binary ships |
+| [`rules.txt`](rules.txt) | Every policy rule this binary ships, generated from the registry |
+| [`audit-boundary.txt`](audit-boundary.txt) | A declared architecture boundary, crossed |
+| [`audit-baseline.txt`](audit-baseline.txt) | Adoption: the finding accepted into a baseline, still printed, and a second crossing failing again |
+| [`audit-sarif.json`](audit-sarif.json) | The same audit as SARIF 2.1.0, written to the specification and not validated against its published schema |
+| [`benchmarks.txt`](benchmarks.txt) | Every benchmark this repository declares. Executes nothing |
+| [`benchmark-metrics.txt`](benchmark-metrics.txt) | The metric catalogue with each metric's unit, method, scope and limitations |
+| [`experience-contracts.txt`](experience-contracts.txt) | Every interaction invariant, and what each needs before it can decide anything |
+| [`experience-validate.txt`](experience-validate.txt) | One trace verified, with a real lifecycle violation and metrics reported unavailable rather than zero |
+| [`experience-audit.txt`](experience-audit.txt) | Every declared trace evaluated as policy, including the rule that stops a gate passing on absent evidence |
+| [`experience-redaction.txt`](experience-redaction.txt) | `--redact`, and the ownership verdicts it withholds as a consequence |
+| [`experience-accessibility.txt`](experience-accessibility.txt) | Contrast and touch targets computed, and the native workflows reported as unexecuted |
+| [`experience-help.txt`](experience-help.txt) | The generated `experience` help |
 
 ## Regenerating them
 
 ```sh
 ./scripts/swift-docker.sh swift build
 ./scripts/swift-docker.sh bash /workspace/scripts/generate-examples.sh
+./scripts/swift-docker.sh bash /workspace/scripts/generate-examples.sh --check   # the gate
 ```
+
+`--check` regenerates into a temporary directory and diffs. It is the gate, and
+it is satisfiable across the commit that satisfies it: nothing in a capture is
+derived from repository state, so committing the output does not invalidate it.
+That took four rounds to get right, and the volatile fields it normalizes —
+timestamps, run ids, durations, scratch paths, log byte sizes, the git revision
+— are listed in the script with the reason for each. An interaction trace's own
+byte count is **not** normalized: it is a committed file, so the figure is
+deterministic, and blanking it made a true number read as a defect.
 
 The script captures each command, its real output and its real exit status. It
 writes only to `Examples/` and to a temporary directory: the packages it runs

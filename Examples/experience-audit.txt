@@ -1,0 +1,80 @@
+# Every trace the fixture project declares, evaluated as policy. The outcomes that are not a pass are the point: inconclusive where an event is missing, not_applicable where no contract claims the scenario. experience.evidence-incomplete is what stops a gate passing because the evidence never arrived.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex audit /workspace/Fixtures/InteractionProject --no-baseline --verbose
+apex 0.1.0 — policy audit
+Project:  InteractionProject (<project>)
+Run:      <run-id> at <timestamp>
+Policy:   359f604bc5f8ec35
+Status:   FAILED  (1 new finding, 1 rule clean, 3 incomplete)
+
+Findings
+  CRITICAL     1
+
+New findings
+  CRITICAL  experience.lifecycle-violation  traces/account-owner-change.json
+      ownership.owner-change-without-transfer: resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+      at: account.switch/avatar-cache
+      evidence: events account.switch-e1, account.switch-e2
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: An event with no owner identifier is not evidence that the resource was shared: the invariant reports inconclusive for that resource rather than a violation.
+      note: Identifiers are compared in memory and printed only as a stable token, so a report does not carry account identifiers.
+      fingerprint: c1680084e2abb209
+
+Rules
+  N/A           android.cleartext-traffic
+      No components are in scope.
+  N/A           android.debuggable-manifest
+      No components are in scope.
+  N/A           android.network-security-cleartext
+      No components are in scope.
+  N/A           apple.ats-arbitrary-loads
+      No components are in scope.
+  SKIP          arch.forbidden-import
+      No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          arch.layer-cycle
+      No architecture declared: set sentinel.architecture.layers to enable this rule.
+  CLEAN         experience.evidence-incomplete
+      3 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
+      inspected 4 files
+  FINDINGS      experience.lifecycle-violation
+      1 lifecycle violation(s) across 3 trace(s)
+  N/A           policy.expired-suppression
+      No suppressions are declared.
+  SKIP          policy.missing-verification
+      Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  N/A           supply.credential-in-url
+      No components are in scope.
+  N/A           supply.gradle-wrapper-checksum
+      No components are in scope.
+  N/A           supply.insecure-distribution
+      No components are in scope.
+  N/A           supply.insecure-repository
+      No components are in scope.
+  N/A           supply.missing-lockfile
+      No components are in scope.
+
+Incomplete analysis
+  These rules did not establish that their defect is absent.
+  SKIP          arch.forbidden-import — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          arch.layer-cycle — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
+
+Why this audit did not pass
+  - 1 new finding at or above the 'medium' threshold
+
+Cost
+  15 rule evaluations over 0 source files in scope
+  read 4 files, 25912 bytes, in <duration>
+
+$ echo $?
+1

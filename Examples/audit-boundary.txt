@@ -52,6 +52,10 @@ Rules
   CLEAN         arch.layer-cycle
       The 2 declared layers form an acyclic graph over 2 sources.
       inspected 2 files
+  N/A           experience.evidence-incomplete
+      no .apex/experience.json, so no interaction evidence is declared
+  N/A           experience.lifecycle-violation
+      no .apex/experience.json, so no interaction contract is declared and nothing was evaluated
   N/A           policy.expired-suppression
       No suppressions are declared.
   SKIP          policy.missing-verification
@@ -81,7 +85,7 @@ Why this audit did not pass
   - 1 new finding at or above the 'high' threshold
 
 Cost
-  14 rule evaluations over 2 source files in scope
+  16 rule evaluations over 2 source files in scope
   read 4 files, 249 bytes, in <duration>
 
 $ echo $?

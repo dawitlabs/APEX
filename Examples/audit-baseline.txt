@@ -49,7 +49,7 @@ Rules
       Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
   SKIP          supply.missing-lockfile [swiftpm:.]
       Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
-  5 rules had nothing in scope to inspect; run with --verbose to list them.
+  7 rules had nothing in scope to inspect; run with --verbose to list them.
 
 Incomplete analysis
   These rules did not establish that their defect is absent.
@@ -57,10 +57,10 @@ Incomplete analysis
   SKIP          supply.gradle-wrapper-checksum — Not enabled: set sentinel.ruleSettings['supply.gradle-wrapper-checksum'].requireChecksum to true to require one.
   SKIP          supply.missing-lockfile — Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.  (2 components)
 
-50 recorded limitations are hidden; run with --verbose or read the JSON report.
+55 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 Cost
-  14 rule evaluations over 2 source files in scope
+  16 rule evaluations over 2 source files in scope
   read 4 files, 249 bytes, in <duration>
 
 $ echo $?
@@ -109,7 +109,7 @@ Rules
       Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
   SKIP          supply.missing-lockfile [swiftpm:.]
       Not enabled: list ecosystems in sentinel.ruleSettings['supply.missing-lockfile'].requireLockfileFor.
-  5 rules had nothing in scope to inspect; run with --verbose to list them.
+  7 rules had nothing in scope to inspect; run with --verbose to list them.
 
 Incomplete analysis
   These rules did not establish that their defect is absent.
@@ -120,10 +120,10 @@ Incomplete analysis
 Why this audit did not pass
   - 1 new finding at or above the 'high' threshold
 
-50 recorded limitations are hidden; run with --verbose or read the JSON report.
+55 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 Cost
-  14 rule evaluations over 3 source files in scope
+  16 rule evaluations over 3 source files in scope
   read 5 files, 301 bytes, in <duration>
 
 $ echo $?

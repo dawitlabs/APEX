@@ -343,8 +343,14 @@ extension Commands {
     private func loadTrace(path: String, options: ExperienceOptions) throws -> LoadedTrace {
         let location = try ProjectLocation(path: path)
         guard let filePath = options.filePath else {
+            // One trace, one report: the declared traces are a policy input,
+            // and `apex audit` is what evaluates all of them at once.
+            let declared = (try? ExperienceSuite.load(projectRoot: location.root))??.traces ?? []
+            let pointer = declared.isEmpty
+                ? "Declare traces in \(ExperienceSuite.defaultRelativePath) to have `apex audit` evaluate them as policy."
+                : "\(ExperienceSuite.defaultRelativePath) declares \(declared.count): `apex audit` evaluates all of them, and --file reports on one."
             throw ApexError.invalidArgument(
-                "this command requires --file <path to an APEX interaction trace>"
+                "this command requires --file <path to an APEX interaction trace>. \(pointer)"
             )
         }
         let configuration = try location.loadConfiguration()

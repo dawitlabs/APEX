@@ -422,6 +422,197 @@ Four properties matter more than the invariants:
   dropped — refresh rates vary, and Apple, Material and WCAG disagree on target
   size in units that do not convert.
 
+One trace, verified. The command refuses without `--file` and names the command
+that evaluates every declared trace; the second invocation reports a real
+lifecycle violation, and the metrics it could not derive are `unavailable` with
+the missing event named rather than zero.
+
+<!-- apex:example experience-validate.txt -->
+```text
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject
+error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 3: `apex audit` evaluates all of them, and --file reports on one.
+
+$ echo $?
+2
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/playback-stale-readiness.json --metrics
+apex 0.1.0 — interaction trace verification
+Trace:      playback-stale-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/playback-stale-readiness.json (2809 bytes)
+Digest:     fnv1a:2db4e9e1de03e212
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+1 scenario run(s), 6 event(s): 1 violations
+
+VIOLATIONS  player.stale-readiness — A superseded readiness callback starts playback
+    3 violation(s) of contract 'playback' across 4 evaluated invariant(s)
+    events 6 · clocks monotonic · contract playback
+    evaluated: evidence.provenance-insufficient, evidence.required-metric-missing, playback.exclusive-overlap, playback.stale-readiness
+    ✗ critical playback.stale-readiness [playback-1]
+      a readiness callback at generation 1 started playback after generation 2 had been requested
+      events: player.stale-readiness-e3, player.stale-readiness-e4
+    ✗ high evidence.required-metric-missing [media.rebuffering.ratio]
+      required measurement 'media.rebuffering.ratio' is not available: the scenario records 2 playback sessions; buffering and a session ratio are defined for one session at a time and are not summed across sessions
+    ✗ high playback.exclusive-overlap [playback-2]
+      playback started for 'playback-2' while 'playback-1' had started and neither completed nor been replaced
+      events: player.stale-readiness-e4, player.stale-readiness-e6
+    missing required measurement(s): media.rebuffering.ratio
+
+Limitations
+  - A fixture. These events describe no real session.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+Every trace the fixture project declares, as policy. `CLEAN` on
+`experience.evidence-incomplete` is the interesting half: it is the rule that
+stops an audit being green because the evidence never arrived.
+
+<!-- apex:example experience-audit.txt -->
+```text
+$ /workspace/.build/debug/apex audit /workspace/Fixtures/InteractionProject --no-baseline --verbose
+apex 0.1.0 — policy audit
+Project:  InteractionProject (<project>)
+Run:      <run-id> at <timestamp>
+Policy:   359f604bc5f8ec35
+Status:   FAILED  (1 new finding, 1 rule clean, 3 incomplete)
+
+Findings
+  CRITICAL     1
+
+New findings
+  CRITICAL  experience.lifecycle-violation  traces/account-owner-change.json
+      ownership.owner-change-without-transfer: resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+      at: account.switch/avatar-cache
+      evidence: events account.switch-e1, account.switch-e2
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: An event with no owner identifier is not evidence that the resource was shared: the invariant reports inconclusive for that resource rather than a violation.
+      note: Identifiers are compared in memory and printed only as a stable token, so a report does not carry account identifiers.
+      fingerprint: c1680084e2abb209
+
+Rules
+  N/A           android.cleartext-traffic
+      No components are in scope.
+  N/A           android.debuggable-manifest
+      No components are in scope.
+  N/A           android.network-security-cleartext
+      No components are in scope.
+  N/A           apple.ats-arbitrary-loads
+      No components are in scope.
+  SKIP          arch.forbidden-import
+      No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          arch.layer-cycle
+      No architecture declared: set sentinel.architecture.layers to enable this rule.
+  CLEAN         experience.evidence-incomplete
+      3 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
+      inspected 4 files
+  FINDINGS      experience.lifecycle-violation
+      1 lifecycle violation(s) across 3 trace(s)
+  N/A           policy.expired-suppression
+      No suppressions are declared.
+  SKIP          policy.missing-verification
+      Not enabled: list check ids in sentinel.requiredVerificationChecks.
+  N/A           supply.credential-in-url
+      No components are in scope.
+  N/A           supply.gradle-wrapper-checksum
+      No components are in scope.
+  N/A           supply.insecure-distribution
+      No components are in scope.
+  N/A           supply.insecure-repository
+      No components are in scope.
+  N/A           supply.missing-lockfile
+      No components are in scope.
+
+Incomplete analysis
+  These rules did not establish that their defect is absent.
+  SKIP          arch.forbidden-import — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          arch.layer-cycle — No architecture declared: set sentinel.architecture.layers to enable this rule.
+  SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
+
+Why this audit did not pass
+  - 1 new finding at or above the 'medium' threshold
+
+Cost
+  15 rule evaluations over 0 source files in scope
+  read 4 files, 25912 bytes, in <duration>
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+`--redact` strips every owner identifier before verification, so every
+ownership verdict becomes inconclusive and the report says so. You cannot both
+remove the owners and verify ownership.
+
+<!-- apex:example experience-redaction.txt -->
+```text
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json
+apex 0.1.0 — interaction trace verification
+Trace:      account-owner-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/account-owner-change.json (1899 bytes)
+Digest:     fnv1a:04ebdab48360ce32
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+1 scenario run(s), 2 event(s): 1 violations
+
+VIOLATIONS  account.switch — A cached resource is released under a different account
+    1 violation(s) of contract 'accounts' across 2 evaluated invariant(s)
+    events 2 · clocks monotonic · contract accounts
+    evaluated: evidence.provenance-insufficient, ownership.owner-change-without-transfer
+    ✗ critical ownership.owner-change-without-transfer [avatar-cache]
+      resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+      events: account.switch-e1, account.switch-e2
+
+Limitations
+  - A fixture. These events describe no real session.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json --redact
+apex 0.1.0 — interaction trace verification
+Trace:      account-owner-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/account-owner-change.json (1899 bytes)
+Digest:     fnv1a:04ebdab48360ce32
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+1 scenario run(s), 2 event(s): 1 inconclusive
+
+INCONCLUSIVE  account.switch — A cached resource is released under a different account
+    1 declared invariant(s) could not be decided from these events; 2 were evaluated
+    events 2 · clocks monotonic · contract accounts
+    evaluated: evidence.provenance-insufficient, ownership.owner-change-without-transfer
+    ? ownership.owner-change-without-transfer [avatar-cache]
+      2 of 2 owner-bearing event(s) carry no owner identifier. An absent identifier is not evidence that the resource was shared
+
+Limitations
+  - A fixture. These events describe no real session.
+  - Owner identifiers were removed from this trace. Ownership invariants cannot be evaluated against it: two events with no identifier are not evidence of one owner.
+  - --redact removed every owner identifier before this trace was verified, so every ownership invariant reports inconclusive rather than a verdict.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
 See [Documentation/experience/](Documentation/experience/README.md), and
 [limitations.md](Documentation/experience/limitations.md) for every boundary on
 one page.
@@ -598,14 +789,14 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 104 sources)
+    swiftpm:.                          swift_package (swift, 125 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 87
-  test sources:       36  (files, not tests)
-  unclassified:       4
+  production sources: 102
+  test sources:       40  (files, not tests)
+  unclassified:       6
   manifests:          22
 
 Environment capabilities
@@ -633,15 +824,15 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 100 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 100 discovered, 100 attempted, 100 passed, 0 failed, 0 skipped
+      All 120 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 120 discovered, 120 attempted, 120 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 100 discovered Swift files were type-checked; 87 were skipped with a reason recorded.
-      files: 100 discovered, 13 attempted, 13 passed, 0 failed, 87 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 120 discovered Swift files were type-checked; 107 were skipped with a reason recorded.
+      files: 120 discovered, 13 attempted, 13 passed, 0 failed, 107 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
-      Manifest declares 10 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDiscovery, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+      Manifest declares 11 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDiscovery, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
 
   NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
@@ -649,7 +840,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             25 test source files discovered (files, not tests)
+             29 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -671,7 +862,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-33 recorded limitations are hidden; run with --verbose or read the JSON report.
+35 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0
