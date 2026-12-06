@@ -204,6 +204,7 @@ document.
 | `experience.validate.mixed` | ~4 800 | 1.7 MiB | 166.996 ms | 6.1% | 30.92 MiB |
 | `experience.validate.large` | ~48 000 | 15.9 MiB | 1.3385 s | 4.5% | 82.29 MiB |
 | `experience.measure.mixed` | ~4 800 | 1.7 MiB | 190.298 ms | 12.5% | 30.70 MiB |
+| `experience.synthesize.mixed` | ~4 800 | 1.7 MiB | 133.637 ms | 31.0% | 30.52 MiB |
 
 Three things the table says, and one it does not.
 
@@ -230,6 +231,30 @@ the figure is dominated by exec, dynamic linking and the container, which is
 the same floor `cli.startup` measures at 8.5 ms. A budget on it catches an
 order of magnitude and nothing finer.
 
+### A second run, and why the budgets are multiples
+
+The same five benchmarks re-measured later the same day, on a quieter machine:
+
+| Benchmark | First run | Second run | Change |
+| --- | --- | --- | --- |
+| `experience.validate.small` | 32.838 ms | 18.245 ms | −44% |
+| `experience.validate.mixed` | 166.996 ms | 147.092 ms | −12% |
+| `experience.validate.large` | 1.3385 s | 1.2636 s | −5.6% |
+| `experience.measure.mixed` | 190.298 ms | 161.118 ms | −15% |
+
+**None of that is an improvement.** No code changed between the two runs. The
+difference is what else the machine was doing: the one-minute load average was
+above 5 for the first set and near 1.3 for the second, on four logical CPUs
+under a three-core cgroup quota.
+
+That is the whole argument for the multiples in the next table, and it is the
+same confound
+[ADR 0015](../decisions/0015-host-process-measurement-boundary.md) and the
+−45.9% note in this repository's own history already record. A budget set at
+1.2× a measured median on this machine would fire on a busy afternoon and
+prove nothing. The smallest benchmark moves most, because at 18 ms it is mostly
+process startup, and that is why its multiple is 4.6× rather than 2.2×.
+
 ### How the budgets were derived
 
 | Budget | Statistic | Threshold | Multiple of the measured median |
@@ -242,6 +267,8 @@ order of magnitude and nothing finer.
 | `experience.validate.large.rss` | maximum | 128 MiB | 1.6× |
 | `experience.measure.mixed.wall` | median | 0.50 s | 2.6× |
 | `experience.measure.mixed.maxrss` | median | 48 MiB | 1.6× |
+| `experience.synthesize.mixed.wall` | median | 0.60 s | 4.2× |
+| `experience.synthesize.mixed.maxrss` | median | 48 MiB | 1.6× |
 
 The wall-clock multiple is larger where the coefficient of variation is: 4.6×
 on the 33 ms benchmark whose spread is a third of its value, 2.2× on the 1.3 s
@@ -271,9 +298,16 @@ can enforce it on hardware its thresholds were never derived on.
 
 ### Executed gate results, round 05
 
-`apex benchmark gate` over the four interaction benchmarks: **all 8 budgets
+`apex benchmark gate` over the five interaction benchmarks: **all 10 budgets
 satisfied, exit 0**, with `experience.validate.large.wall` at 1.2466 s against
 3.0 s and `experience.validate.large.rss` at 82.85 MiB against 128 MiB.
+
+One intermediate result is worth keeping, because it is the gate behaving
+correctly in the way that is easiest to mistake for a defect. Gating against a
+run taken with `--no-save` reported **2 of 10 budgets MISSING EVIDENCE** and
+exit 1 — `The run has no result for benchmark 'experience.synthesize.mixed'` —
+because the gate reads the saved run and that benchmark postdated it. A budget
+with no measurement behind it is not satisfied.
 
 The failing case was executed too, by tightening
 `experience.validate.mixed.wall` to one millisecond in a copy of the suite
