@@ -14,7 +14,8 @@ project?*
 > Status: the foundation. The CLI works, the Swift verification is real and
 > executed, and the limits are documented. The Kotlin adapter is implemented and
 > unit-tested, and **its toolchain-dependent checks have never executed on this
-> machine**, because no JVM, `kotlinc` or Gradle is installed here. Apple
+> machine**, because no `kotlinc` and no Gradle is installed anywhere here, and
+> the Swift container APEX runs in has no JVM either. Apple
 > platform, Android and Kotlin Multiplatform *verification* is not implemented
 > at all. See [Verification limitations](#verification-limitations).
 
@@ -1399,8 +1400,13 @@ Stated plainly, because a toolkit about honest reporting cannot be vague here.
 
 **Implemented, never executed here, and therefore not claimed to work:**
 
-- `kotlin.compile`, `kotlin.gradle.compile` and `kotlin.gradle.test`. This
-  machine has no `kotlinc`, no Gradle and no JVM on `PATH`, and installing one
+- `kotlin.compile`, `kotlin.gradle.compile` and `kotlin.gradle.test`. Nothing
+  here has `kotlinc` or Gradle. The JVM is the one part that is not symmetric
+  and the distinction matters: the development host has a JDK on `PATH`
+  (Temurin 21.0.13.1), and the `swift:6.1` container every build and test run
+  happens inside has none — so the Kotlin toolchain tests are gated and report
+  **skipped** wherever the suite actually runs, and `apex doctor` inside the
+  container correctly reports `java` as missing. Installing a Kotlin compiler
   was outside what this work was authorized to do. The adapter's logic is
   covered by unit tests against a recorded process runner, and the real
   toolchain suite is `.enabled(if:)`-gated and reports as **skipped**. Parser

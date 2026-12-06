@@ -44,7 +44,10 @@ That is expected. See
    so that the one claim of execution can be true, and four tests drive it.
 5. **Writing "works" where the truth is "implemented".** The Kotlin adapter
    compiles, is unit-tested, and its toolchain-dependent checks have never run
-   on this host: there is no `kotlinc`, no Gradle and no JVM on `PATH`. Four
+   on this host: there is no `kotlinc` and no Gradle anywhere, and the
+   `swift:6.1` container the suite runs in has no JVM either — the development
+   host does have a JDK on `PATH`, which is the one asymmetry, and it buys
+   nothing without a Kotlin compiler. Four
    tests are `.enabled(if: kotlinToolchainAvailable)` and report as skipped.
    Read [ADR 0010](Documentation/decisions/0010-kotlin-toolchain-strategy.md)
    before writing a sentence about Kotlin verification.
