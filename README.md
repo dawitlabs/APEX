@@ -137,6 +137,10 @@ That is the whole idea, applied consistently:
 - Not a wrapper around an LLM. It needs no API key and makes no network calls.
 - Not a replacement for Xcode, Gradle or Instruments.
 - Not a sandbox. Authorized project code runs with your privileges.
+- Not a native build, signing or device tool. It starts no simulator, touches
+  no device, and executes no Apple or Android code.
+- Not a model runtime. It parses no model format, loads no model and reports no
+  accuracy.
 
 ## Install from source
 
@@ -231,6 +235,8 @@ than guessing which application you meant.
 | `apex benchmark` | Declares, measures, compares and budgets performance | Only with `--allow-benchmark-execution` |
 | `apex experience` | Validates, inspects and measures interaction evidence you provide | Never. It reads a trace and runs nothing |
 | `apex design` | Inspects, resolves, audits, exports and compares a design system | Never. It reads documents and renders nothing |
+| `apex ecosystem` | Lists the platform capability catalogue, detects what a project declares, and judges it against policy | Never. It reads files and builds nothing |
+| `apex intelligence` | Validates the on-device models a project declares | Never. It loads no model and runs no inference |
 
 Exit codes, the same everywhere:
 
@@ -318,7 +324,7 @@ apex audit --format sarif --output apex.sarif # for a code-scanning lane
 apex rules explain arch.forbidden-import      # what it reads and cannot see
 ```
 
-Thirteen rules over architecture, security, privacy, supply chain and
+Thirty rules over architecture, security, privacy, supply chain and
 configuration. Each finding carries a severity, which is how much it would
 matter, and an **evidence quality**, which is how it was established:
 `structured` (parsed from XML or a property list), `lexical` (found in code,
@@ -908,6 +914,314 @@ productivity](Documentation/design/playbooks/README.md) — list the contracts
 worth declaring for each shape; they are advisory and APEX ships none of their
 values.
 
+## Native platform capabilities
+
+What a project declares about its native integrations, and whether that matches
+what the owner says the product requires. **APEX reads files**: it runs
+nothing, builds nothing, signs nothing, starts no simulator and touches no
+device.
+
+```sh
+apex ecosystem list                      # the 41 capabilities this build can detect
+apex ecosystem list --platform android   # one platform
+apex ecosystem inspect ./MyApp           # what the project declares; judges nothing
+apex ecosystem validate ./MyApp          # .apex/capabilities.json as a gate
+```
+
+### "Does this project use HealthKit" is nine questions
+
+A file may import the framework. A property list may declare the usage string.
+An entitlements file may request the entitlement. The owner may have declared
+the capability required. The build may or may not have resolved it; the signed
+product may or may not carry it; the device may or may not support it; the user
+may or may not have authorized it; and the code may or may not have ever run.
+
+Three of those are reachable by reading files, and APEX reaches exactly those
+three:
+
+| Level | APEX |
+| --- | --- |
+| `source_declaration` — a framework named in source text | **yes** |
+| `configuration_declaration` — a key in a property list, entitlements file, privacy manifest or Android manifest | **yes** |
+| `declared_requirement` — the owner declared it in `.apex/capabilities.json` | **yes** |
+| `build_configuration` — what the build system resolved | no |
+| `effective_built_capability` — what the built product carries | no |
+| `runtime_availability` — what the running process found | no |
+| `user_authorization` — what the user granted | no |
+| `native_execution_evidence` — that the integration ran | no |
+
+Every level carries its own description of what it does *not* mean, because
+levels exist to stop a reader rounding up. **A portable ecosystem PASS does not
+establish native integration readiness**
+([ADR 0019](Documentation/decisions/0019-ecosystem-module-architecture.md)).
+
+### Forty-one capabilities, and no version figures
+
+Twenty-one Apple and twenty Android, each with its purpose, the signals that
+detect it, the entitlements or permissions it needs, its lifecycle and privacy
+risks, the verification that needs a device, and what portable analysis cannot
+establish.
+
+**APEX states no minimum OS version, API level or SDK requirement for any
+capability.** Those change with every platform release, APEX has no access to a
+vendor's documentation at runtime, and a figure it had not read would be a guess
+a reader would act on — a wrong minimum version is worse than none, because
+none sends the reader to the vendor. Each descriptor carries the vendor's page
+instead, and the descriptor type has no field for a version.
+
+The Android catalogue is not the Apple one translated. WorkManager, Credential
+Manager, Health Connect, Glance and AppSearch have no Apple equivalent, and API
+level, target SDK, device availability and library version stay four separate
+things.
+
+### An explicit policy, with no default
+
+```json
+{
+  "schemaVersion": 1,
+  "declarations": [
+    { "capability": "apple.user-notifications", "requirement": "required",
+      "rationale": "A summary is delivered by notification.",
+      "requireConfigurationEvidence": true },
+    { "capability": "apple.widgetkit", "requirement": "optional",
+      "rationale": "Planned, not shipped." },
+    { "capability": "apple.core-location", "requirement": "prohibited",
+      "rationale": "The product deliberately collects no location." }
+  ]
+}
+```
+
+A capability the owner has not declared is not judged. Of the nine outcomes,
+five fail the gate, and the two worth knowing are the ones that establish
+nothing: **`unknown_capability`**, where this build has no descriptor for the
+id so it looked for nothing, and **`inconclusive`**, where a document in scope
+could not be read so the capability's absence is not established. Both fail
+rather than pass, because a gate that passes when it has learned nothing is not
+a gate.
+
+`requireConfigurationEvidence` is the other one. An `import HealthKit` says
+somebody wrote the line; an entitlement and a usage string say the product is
+configured for it. Only a declaration asking for the second gets it checked.
+
+Every way a policy can fail, in one fixture written to fail them all:
+
+<!-- apex:example ecosystem-validate-broken.txt -->
+```text
+$ /workspace/.build/debug/apex ecosystem validate /workspace/Fixtures/BrokenEcosystemProject
+1 declaration(s) established nothing: an unknown capability id, or a scope APEX could not read in full. Those fail the gate rather than passing it.
+Capability inventory — BrokenEcosystemFixture
+
+  apple.core-location  [configuration_declaration, source_declaration]
+      Resources/Info.plist — declares 'NSLocationWhenInUseUsageDescription' = <string>
+      Sources/Features.swift:1 — imports 'CoreLocation'
+  apple.storekit  [source_declaration]
+      Sources/Features.swift:3 — imports 'StoreKit'
+  apple.user-notifications  [source_declaration]
+      Sources/Features.swift:4 — imports 'UserNotifications'
+
+Policy — .apex/capabilities.json
+
+  PROHIBITED      apple.core-location (prohibited)
+      prohibited, and 2 observation(s) declare it at source_declaration, configuration_declaration
+  UNKNOWN         apple.future-framework (required)
+      this build of APEX has no descriptor for 'apple.future-framework', so it looked for nothing and established nothing. Run 'apex ecosystem list' for the catalogue it does ship
+  NO EVIDENCE     apple.healthkit (required)
+      required, and nothing in the 1 source file(s) and 1 configuration document(s) in scope declares it
+  PROHIBITED      apple.storekit (prohibited)
+      prohibited, and 1 observation(s) declare it at source_declaration
+  SOURCE ONLY     apple.user-notifications (required)
+      required with configuration evidence, and only a source declaration was found in 1 observation(s). A framework import is not a configured capability
+
+0 satisfied, 5 failing, 1 that established nothing.
+
+- This is a read of files in a repository. Nothing here establishes that a capability is in the built product, available on a device, authorized by a user, or that any native code ran. Those are five separate levels and APEX reaches none of them.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+See [Documentation/ecosystem/](Documentation/ecosystem/README.md), and
+[limitations.md](Documentation/ecosystem/limitations.md) for every boundary on
+one page. Seven integration playbooks —
+[notifications, deep links, widgets, background sync, wearables, health and
+on-device intelligence](Documentation/ecosystem/playbooks/README.md) — each
+name the part that needs a device you are holding.
+
+## On-device intelligence
+
+The models a product runs on a device, declared in `.apex/intelligence.json`.
+
+```sh
+apex intelligence inspect --metrics      # the eight imported metrics
+apex intelligence inspect ./MyApp        # the declared models; judges nothing
+apex intelligence validate ./MyApp       # the gate
+```
+
+**APEX implements no model reader for any format.** Not Core ML, not ONNX, not
+LiteRT. It validates the declared metadata, performs one real check on the
+artifact — its byte count against the file on disk — validates a declared
+SHA-256 for shape without ever recomputing it, and reports the artifact's
+contents as unverified. No model is downloaded, loaded or run
+([ADR 0020](Documentation/decisions/0020-intelligence-evidence-boundary.md)).
+
+Eight metrics, all imported through `apex benchmark import` and all labelled
+`external_tool` / `mobile_application`, so none can be compared with a
+host-process measurement: model load latency, first inference, warm inference,
+throughput, peak memory, storage size, initialization failures and fallback
+activations.
+
+**There is deliberately no accuracy, precision, recall or F1 metric**, and
+quantization is never described as having preserved accuracy. Both need a
+labelled dataset and a task-specific evaluation method, and APEX has neither.
+
+Fourteen problem codes, of which eight are defects that fail the command and
+six mean APEX could not check something — reported, never failing, and never a
+pass either:
+
+<!-- apex:example intelligence-validate-broken.txt -->
+```text
+$ /workspace/.build/debug/apex intelligence validate /workspace/Fixtures/BrokenEcosystemProject
+3 declared detail(s) could not be checked. Those are not defects and they are not passes either.
+On-device intelligence — BrokenEcosystemFixture (.apex/intelligence.json)
+
+  tagger    [core_ml]
+      artifact: Models/Tagger.onnx
+      bytes: declared 4096, on disk 59
+      metrics: intelligence.inference.accuracy, intelligence.inference.warm.latency
+      defect high [artifact_size_mismatch]
+        declaredByteCount is 4096 but the artifact is 59 bytes, so the document does not describe this file
+      defect high [digest_malformed]
+        declaredSHA256 is not a 64-character hexadecimal digest, so it identifies nothing
+      defect high [format_extension_mismatch]
+        the artifact is declared core_ml but its extension is '.onnx', which is not one of .mlmodel, .mlpackage. '.onnx' is the convention for onnx.
+      defect medium [fallback_undeclared]
+        the model prohibits 1 processing boundary(ies) but declares no fallback, so nothing states what happens when the permitted path is unavailable
+      defect medium [measurement_record_absent]
+        workload 'warm' names the measurement record 'evidence/warm-inference.json', which is not there, so the workload is declared and unmeasured
+      defect medium [runtime_identity_missing]
+        the model declares no runtime identity, so a measurement cannot say what executed it
+      defect medium [unknown_metric]
+        workload 'warm' requires 'intelligence.inference.accuracy', which is not an intelligence metric. Run 'apex intelligence inspect --metrics' for the catalogue
+      defect medium [version_missing]
+        the model declares no version, so no result can be attributed to a particular model
+      not checked [processing_boundary_undeclared]
+        the model declares privacy requirements but no processingBoundary, so no boundary can be evaluated against a trace
+      not checked [input_schema_missing]
+        no input schema is declared, so nothing states what this model takes
+      not checked [output_schema_missing]
+        no output schema is declared, so nothing states what this model produces
+
+8 defect(s), 3 detail(s) APEX could not check, across 1 declared model(s).
+
+- APEX parses no model artifact in any format. The declared inputs, outputs, shapes, data types and quantization are the owner's claims, and nothing here checks them against the bytes.
+- A declared SHA-256 is validated for shape only. APEX does not recompute it, so a digest that is well formed and wrong is indistinguishable here from one that is right.
+- No model was loaded and no inference was run, on any device. Every performance figure for a model reaches APEX through 'apex benchmark import' and is labelled external_tool / mobile_application.
+- APEX reports no accuracy, precision, recall or F1 figure, and quantization is never described as having preserved accuracy. Model quality needs a labelled dataset and a task-specific evaluation method, and APEX has neither.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+### Authorization, which is where privacy is actually judged
+
+A declared processing boundary is a declaration. What judges consent is a
+lifecycle contract over an interaction trace, with three critical invariants:
+
+| Invariant | Catches |
+| --- | --- |
+| `authorization.use-without-grant` | a deep link reaching protected state with no session; a notification action committing with none |
+| `authorization.use-after-revocation` | a withdrawn consent spent afterwards |
+| `authorization.grant-owner-mismatch` | one account's authorization spent on another account's behalf |
+
+Events spanning two clock domains report inconclusive rather than satisfied,
+and both owner identifiers are hashed before they reach a report. What a
+satisfied clause establishes is the application's own account of its
+authorization state, internally consistent: the operating system's actual grant
+is a separate thing APEX never reads, and **a trace reporting local inference is
+not independent proof that nothing was transmitted.**
+
+<!-- apex:example experience-authorization.txt -->
+```text
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-verified.json
+apex 0.1.0 — interaction trace verification
+Trace:      authorization-verified-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/authorization-verified.json (4373 bytes)
+Digest:     fnv1a:69a46e087198324a
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+2 scenario run(s), 8 event(s): 2 verified
+
+VERIFIED  authorization.health-sync — A health write is granted, used, revoked, and not used again
+    4 invariant(s) of contract 'authorization' evaluated and held
+    events 4 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+
+VERIFIED  authorization.regrant — A revoked scope is granted again before being used
+    4 invariant(s) of contract 'authorization' evaluated and held
+    events 4 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+
+Limitations
+  - A fixture. These events describe no real session, no real account and no real health record.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-violations.json
+apex 0.1.0 — interaction trace verification
+Trace:      authorization-violations-001 (schema 1)
+Producer:   example-ios-instrumentation 1.0.0
+Document:   <project>/traces/authorization-violations.json (4597 bytes)
+Digest:     fnv1a:52317f099c2b3ddc
+Provenance: imported — the producer declared 'recorded'
+Contracts:  .apex/experience.json
+
+3 scenario run(s), 6 event(s): 3 violations
+
+VIOLATIONS  authorization.deep-link — A deep link reaches protected state with no grant in the scenario
+    1 violation(s) of contract 'authorization' across 4 evaluated invariant(s)
+    events 1 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+    ✗ critical authorization.use-without-grant [route:account-settings]
+      'route:account-settings' was used 1 time(s) and the scenario records no grant for it
+      events: auth.d-e1
+    ? authorization.grant-owner-mismatch [route:account-settings]
+      no grant for 'route:account-settings' names an owner, so there is nothing to compare a use against
+
+VIOLATIONS  authorization.after-revocation — A withdrawn health permission is used afterwards
+    1 violation(s) of contract 'authorization' across 4 evaluated invariant(s)
+    events 3 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+    ✗ critical authorization.use-after-revocation [health.read.steps]
+      'health.read.steps' was revoked and then used 1 time(s) with no grant in between
+      events: auth.a-e2, auth.a-e3
+
+VIOLATIONS  authorization.cross-account — A notification spends one account's grant for another
+    1 violation(s) of contract 'authorization' across 4 evaluated invariant(s)
+    events 2 · clocks monotonic · contract authorization
+    evaluated: authorization.grant-owner-mismatch, authorization.use-after-revocation, authorization.use-without-grant, evidence.provenance-insufficient
+    ✗ critical authorization.grant-owner-mismatch [health.read.steps]
+      'health.read.steps' was granted to account:1c8f262020cc and used by account:0e4fa19167c4
+      events: auth.x-e1, auth.x-e2
+
+Limitations
+  - A fixture. These events describe no real session, no real account and no real health record.
+  - This trace establishes what it reports. APEX read a document: it did not record these events, did not run the application, and cannot tell whether the producer recorded everything that happened or recorded it truthfully.
+  - The producer declared provenance 'recorded'. APEX read the document rather than recording it, so the effective provenance is 'imported' and the claim is kept as declaredProvenance.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+See [Documentation/intelligence/](Documentation/intelligence/model-evidence.md)
+and [limitations.md](Documentation/intelligence/limitations.md).
+
 ## Example output
 
 Every block below is spliced in from [Examples/](Examples/) by
@@ -1484,13 +1798,15 @@ it to a public issue.
 | [Architecture](Documentation/architecture/overview.md) | Module graph, data flow, the process-execution seam |
 | [Planned modules](Documentation/architecture/modules.md) | The ten engineering capabilities and their evidence boundaries |
 | [Adapter development](Documentation/guides/adapter-development.md) | How to add an ecosystem, written from the two that exist |
-| [Sentinel](Documentation/sentinel/README.md) | The policy rules — twenty-seven now, twelve of them the design rules — the eight outcomes, severity versus evidence quality, and what an audit does not establish |
+| [Sentinel](Documentation/sentinel/README.md) | The policy rules — thirty now, twelve of them the design rules and three the ecosystem ones — the eight outcomes, severity versus evidence quality, and what an audit does not establish |
 | [Sentinel adoption](Documentation/sentinel/adoption.md) | Baselines, suppressions and gating a policy in CI without hiding anything |
 | [Sentinel threat model](Documentation/sentinel/threat-model.md) | What APEX does with your files, how secrets are kept out of every output, and where the enforcement lives |
 | [Velocity and Efficiency](Documentation/performance/README.md) | Benchmarking: the metric catalogue, the statistics, comparison and budgets, what was measured, and the Apple and Android boundaries |
-| [Experience](Documentation/experience/README.md) | Fourteen pages: the trace format, the twenty-four invariants, instrumentation, the derived metrics, haptics, motion, gestures, rendering, images, playback, audio and camera, accessibility, accounts, and every limitation on one page |
+| [Experience](Documentation/experience/README.md) | Fourteen pages: the trace format, the twenty-seven invariants, instrumentation, the derived metrics, haptics, motion, gestures, rendering, images, playback, audio and camera, accessibility, accounts, and every limitation on one page |
 | [Design](Documentation/design/README.md) | Eighteen pages and six playbooks: the token schema, the DTCG subset, the nine contract areas, native exports, screenshot evidence, the human visual review, what resolution cost, and every limitation on one page |
-| [Decisions](Documentation/decisions/) | Eighteen ADRs, including why there are no dependencies, no score and no plugin system |
+| [Ecosystem](Documentation/ecosystem/README.md) | The ten evidence levels, the capability policy, both platform catalogues, the support matrix, seven integration playbooks, and every limitation on one page |
+| [Intelligence](Documentation/intelligence/model-evidence.md) | The declared-model document, the eight imported metrics, the fourteen problem codes, and what a declaration does not establish |
+| [Decisions](Documentation/decisions/) | Twenty ADRs, including why there are no dependencies, no score, no plugin system, no platform version figures and no model parser |
 | [Building](Documentation/development/building.md) | Native and container workflows, the test suite, negative controls, the mutation table |
 | [AGENTS.md](AGENTS.md) | Engineering contract for AI coding agents |
 

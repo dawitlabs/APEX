@@ -11,8 +11,8 @@
 | --- | --- |
 | APEX version | 0.1.0 |
 | Project | SamplePackage |
-| Project root | `<project>` |
-| Host | Linux x86_64 |
+| Project root | `&lt;project&gt;` |
+| Host | Linux x86\_64 |
 | Run | `<run-id>` |
 | Generated | <timestamp> |
 | Overall status | **PASSED** |
@@ -21,7 +21,7 @@
 
 | Item | Count |
 | --- | --- |
-| Detected kinds | swift_package |
+| Detected kinds | swift\_package |
 | Components | swiftpm:. |
 | Sources by language | swift: 3 |
 | Production sources | 1 |
@@ -43,13 +43,13 @@ Source classification notes:
 | android.cmdline-tools | `missing` | — |
 | android.platforms | `missing` | — |
 | android.sdk | `missing` | — |
-| apple.sdk | `unsupported_on_platform` | — |
-| cocoapods | `unsupported_on_platform` | — |
+| apple.sdk | `unsupported\_on\_platform` | — |
+| cocoapods | `unsupported\_on\_platform` | — |
 | docker | `missing` | — |
-| docker.image | `not_checked` | — |
+| docker.image | `not\_checked` | — |
 | git | `available` | git version 2.43.0 |
 | gradle | `missing` | — |
-| gradle.wrapper | `not_applicable` | — |
+| gradle.wrapper | `not\_applicable` | — |
 | java | `missing` | — |
 | javac | `missing` | — |
 | jdk | `missing` | — |
@@ -58,8 +58,8 @@ Source classification notes:
 | swift | `available` | Swift version 6.1.3 (swift-6.1.3-RELEASE) |
 | swiftc | `available` | Swift version 6.1.3 (swift-6.1.3-RELEASE) |
 | swiftpm | `available` | Swift Package Manager - Swift 6.1.3 |
-| xcode | `unsupported_on_platform` | — |
-| xcodebuild | `unsupported_on_platform` | — |
+| xcode | `unsupported\_on\_platform` | — |
+| xcodebuild | `unsupported\_on\_platform` | — |
 
 ## Checks
 
@@ -82,9 +82,9 @@ Source classification notes:
 - Component: `swiftpm:.`
 - Summary: All 3 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
 - Duration: <duration>
-- Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86_64-unknown-linux-gnu)
+- Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86\_64-unknown-linux-gnu)
 - Files: 3 discovered, 3 attempted, 3 passed, 0 failed, 0 skipped
-- Command: `/usr/bin/swiftc -frontend -parse <project>/Sources/SamplePackage/Arithmetic.swift` → exit 0
+- Command: `/usr/bin/swiftc -frontend -parse &lt;project&gt;/Sources/SamplePackage/Arithmetic.swift` → exit 0
 
 Limitations:
 
@@ -97,9 +97,9 @@ Limitations:
 - Component: `swiftpm:.`
 - Summary: 1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 1 of 3 discovered Swift files were type-checked; 2 were skipped with a reason recorded.
 - Duration: <duration>
-- Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86_64-unknown-linux-gnu)
+- Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86\_64-unknown-linux-gnu)
 - Files: 3 discovered, 1 attempted, 1 passed, 0 failed, 2 skipped
-- Command: `/usr/bin/swiftc -typecheck <project>/Sources/SamplePackage/Arithmetic.swift` → exit 0
+- Command: `/usr/bin/swiftc -typecheck &lt;project&gt;/Sources/SamplePackage/Arithmetic.swift` → exit 0
 
 Limitations:
 
@@ -127,7 +127,7 @@ Limitations:
 - Component: `swiftpm:.`
 - Summary: 'swift build' completed for the default configuration on Linux.
 - Duration: <duration>
-- Command: `/usr/bin/swift build --scratch-path <home>/apex-<run-id>/swiftpm --jobs 2` → exit 0
+- Command: `/usr/bin/swift build --scratch-path &lt;home&gt;/apex-<run-id>/swiftpm --jobs 2` → exit 0
 
 Limitations:
 
@@ -135,8 +135,8 @@ Limitations:
 
 Artifacts:
 
-- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (0 bytes)
-- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (0 bytes)
+- stdout: `&lt;project&gt;/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (0 bytes)
+- stderr: `&lt;project&gt;/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (0 bytes)
 
 ### `swiftpm.test` — Swift package tests
 
@@ -149,7 +149,7 @@ Artifacts:
   - SwiftTesting: 2 executed, 0 failed (source: test-run summary)
   - XCTest: 2 executed, 0 failed (source: all-tests summary)
   - 2 files classified as test sources, which is not a test count
-- Command: `/usr/bin/swift test --scratch-path <home>/apex-<run-id>/swiftpm --jobs 2` → exit 0
+- Command: `/usr/bin/swift test --scratch-path &lt;home&gt;/apex-<run-id>/swiftpm --jobs 2` → exit 0
 
 Limitations:
 
@@ -157,8 +157,8 @@ Limitations:
 
 Artifacts:
 
-- stdout: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (0 bytes)
-- stderr: `<project>/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (0 bytes)
+- stdout: `&lt;project&gt;/.apex/evidence/logs/<run-id>/swift-<run-id>.out.log` (0 bytes)
+- stderr: `&lt;project&gt;/.apex/evidence/logs/<run-id>/swift-<run-id>.err.log` (0 bytes)
 
 ### `apple.sdk` — Apple SDK verification availability
 
