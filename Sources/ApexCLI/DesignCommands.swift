@@ -316,9 +316,12 @@ extension Commands {
     // MARK: compare
 
     func designCompare(path: String, options: DesignOptions) throws -> ApexExitCode {
+        let location = try ProjectLocation(path: path)
         if let reviewPath = options.review, let comparePath = options.compareWith {
-            let after = try DesignReview.load(url: URL(fileURLWithPath: reviewPath))
-            let before = try DesignReview.load(url: URL(fileURLWithPath: comparePath))
+            try DesignPath.requireInsideProject(reviewPath)
+            try DesignPath.requireInsideProject(comparePath)
+            let after = try DesignReview.load(url: location.root.appendingPathComponent(reviewPath))
+            let before = try DesignReview.load(url: location.root.appendingPathComponent(comparePath))
             let comparison = ReviewComparison.compare(before: before, after: after)
             try emitDesign(
                 try designRenderer(options).render(comparison, as: options.format),
@@ -331,13 +334,18 @@ extension Commands {
             terminal.failure("apex design compare needs --baseline and --candidate, or --review and --compare-with")
             return .usageError
         }
-        _ = try ProjectLocation(path: path)
+        // Project-relative, like every other path this command group takes: a
+        // bare 'evidence/baseline.json' used to be resolved against the working
+        // directory, so running the command from anywhere but the project root
+        // read the wrong file or none.
+        try DesignPath.requireInsideProject(baselinePath)
+        try DesignPath.requireInsideProject(candidatePath)
         let baseline = try ScreenshotEvidence.load(
-            url: URL(fileURLWithPath: baselinePath),
+            url: location.root.appendingPathComponent(baselinePath),
             relativePath: baselinePath
         )
         let candidate = try ScreenshotEvidence.load(
-            url: URL(fileURLWithPath: candidatePath),
+            url: location.root.appendingPathComponent(candidatePath),
             relativePath: candidatePath
         )
         for problem in baseline.validate() + candidate.validate() {

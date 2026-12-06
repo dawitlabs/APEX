@@ -578,12 +578,12 @@ enum Help {
       --target <names>    Export targets: swift, swiftui, kotlin, compose, json
       --export-to <dir>   Project-relative directory to write the export into
       --preview           With --export-to, print what would be written and write nothing
-      --baseline <path>   Baseline visual evidence record, for compare
-      --candidate <path>  Candidate visual evidence record, for compare
+      --baseline <path>   Project-relative baseline visual evidence record, for compare
+      --candidate <path>  Project-relative candidate visual evidence record, for compare
       --pixel             Ask for a per-pixel comparison, which this build reports unsupported
       --foreground <hex>  With --background, compute one contrast ratio and exit
       --background <hex>  The other half of an ad-hoc contrast computation
-      --review <path>     A design review record, for report and compare
+      --review <path>     Project-relative design review record, for report and compare
       --compare-with <p>  The earlier review, for a before-and-after
       --format <name>     terminal, json or markdown
       --output <path>     Write the report to a file instead of stdout

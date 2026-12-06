@@ -170,7 +170,14 @@ public struct DesignCheckRule<Spec: DesignRuleSpec>: SentinelRule {
             findings.append(finding(
                 context: context,
                 path: observation.source ?? DesignSystemDocument.defaultRelativePath,
-                token: "\(observation.check.rawValue)|\(observation.subject)",
+                // The message is folded in, because one subject can carry
+                // several distinct defects in one check: an icon declaring no
+                // accessibility label and naming an unresolved size token are
+                // two findings about `icon.x`, and a fingerprint over the
+                // subject alone would make baselining the first accept the
+                // second in silence. The price is that rewording a message
+                // retires that baseline entry, which is the safer direction.
+                token: "\(observation.check.rawValue)|\(observation.subject)|\(FindingFingerprint.hash(observation.message))",
                 message: observation.message,
                 locator: observation.subject,
                 evidence: observation.evidence,
