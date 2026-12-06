@@ -315,3 +315,51 @@ file: **1 of 2 failed, exit 1**, with `VIOLATED
 experience.validate.mixed.wall — time.elapsed.wall median was 177.251 ms, above
 the budget's maximum of 1.000 ms`. The file was restored from the copy
 afterwards.
+
+## Round 06: the ecosystem benchmarks
+
+Four benchmarks, 20 measured iterations each after 3 warmup, release build,
+inside the pinned `swift:6.1` container on the machine described above. All of
+them run the shipped binary through `posix_spawn`, so every figure includes
+process start, and none of them was given a budget.
+
+| Benchmark | What it does | Median wall | Median total CPU | Median max RSS | stdout |
+| --- | --- | --- | --- | --- | --- |
+| `ecosystem.inspect.fixture` | 1 source file, 3 configuration documents, 41 capabilities indexed | 18.475 ms | 18.427 ms | 25.15 MiB | 3.0 KiB |
+| `ecosystem.validate.fixture` | the same, plus 8 declarations judged | 16.873 ms | — | 25.50 MiB | 3.0 KiB |
+| `intelligence.validate.fixture` | 1 model: one artifact stat, one digest shape check, 4 metric lookups | 12.769 ms | — | 25.25 MiB | 1.2 KiB |
+| `ecosystem.inspect.repository` | 189 source files, no configuration document | 1.1964 s | 1.1682 s | 27.93 MiB | 5.9 KiB |
+
+### What these numbers do and do not say
+
+**The two fixture figures cannot be compared with each other.** They were taken
+in different runs, and the run-to-run variation on this machine is larger than
+the difference between them: `ecosystem.validate.fixture` measured **26.631 ms**
+at a one-minute load average of 4.63 and **16.873 ms** at a load average of
+3.13, which is a 37% swing on an identical workload and an identical binary.
+Reading the table as "validating is cheaper than inspecting" would be reading
+the machine's afternoon, not the code. Within the second run, where both were
+measured under the same load, validate's coefficient of variation fell from
+13.8% to 4.6%, which is the same story from the other side.
+
+**None of them is an upper bound.** Every one was measured under whatever else
+this laptop was doing, and `apex benchmark run` says so in its own output.
+
+What the four together do establish is the shape of the cost, because the
+repository workload is 65 times the fixture's wall time on 189 times the source
+files, with memory moving by 2.8 MiB. Capability detection is dominated by
+lexing source files, which is the one part that scales with the project;
+reading the configuration documents, indexing the 41 catalogued capabilities
+and evaluating a policy are all small and roughly constant. That is the
+expected shape: the detector indexes every capability signal once by value and
+reads the shared inventory rather than walking the filesystem again, so the
+only per-project term is the lexer.
+
+### No budgets were added
+
+Four workloads, measured once each, are not a basis for a threshold. The
+sixteen budgets this repository already enforces were derived from two runs
+with the derivation written down, and the 37% swing recorded above is a direct
+demonstration of why one run is not enough. A budget invented from a single
+median would fail the next time this machine was busy, and tightening it
+afterwards to stop the noise is how a gate becomes decoration.
