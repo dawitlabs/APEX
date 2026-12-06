@@ -20,6 +20,7 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0013](0013-lexical-source-analysis-boundary.md) | What a bounded lexer may claim, and the rules deferred until it cannot | Accepted |
 | [0014](0014-performance-module-split.md) | Two performance targets, so the reporting layer still cannot run a process | Accepted |
 | [0015](0015-host-process-measurement-boundary.md) | What APEX measures, and what it refuses to pretend to measure | Accepted |
+| [0016](0016-interaction-evidence-module.md) | One module for interaction and media evidence, and why APEX records none of it | Accepted |
 
 ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
 when a second ecosystem actually arrived: it extends 0004 rather than reversing
