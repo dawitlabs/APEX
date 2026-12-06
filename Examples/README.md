@@ -29,6 +29,13 @@ state of the machine it ran on, not an illustration.
 | [`experience-redaction.txt`](experience-redaction.txt) | `--redact`, and the ownership verdicts it withholds as a consequence |
 | [`experience-accessibility.txt`](experience-accessibility.txt) | Contrast and touch targets computed, and the native workflows reported as unexecuted |
 | [`experience-help.txt`](experience-help.txt) | The generated `experience` help |
+| [`design-inspect.txt`](design-inspect.txt) | What a design system declares and what resolved from it, judging nothing |
+| [`design-audit.txt`](design-audit.txt) | Twelve design checks over a clean system: two observations, no defects, and what it still does not establish |
+| [`design-audit-broken.txt`](design-audit-broken.txt) | The same checks over a system written to fail them, including one check that establishes nothing rather than passing |
+| [`design-contrast.txt`](design-contrast.txt) | One colour pair against three WCAG 2.2 standards, with no project involved |
+| [`design-export.txt`](design-export.txt) | Swift and Kotlin constants from the same tokens, with every unit the target does not have excluded rather than converted |
+| [`design-compare.txt`](design-compare.txt) | Screenshot records compared by metadata and byte digest, with no image decoded |
+| [`design-help.txt`](design-help.txt) | The generated `design` help |
 
 ## Regenerating them
 

@@ -28,6 +28,7 @@ COMMANDS
   baseline  Accept the findings a project has today, or inspect what was accepted
   benchmark Measure a declared workload, compare runs and enforce performance budgets
   experienceVerify interaction and media traces against declared lifecycle contracts
+  design    Validate a design system's tokens, contracts and declared accessibility
 
 GLOBAL OPTIONS
   --json              Machine-readable output, free of terminal escape codes
@@ -202,6 +203,18 @@ RULES IN THIS BUILD
   apple.ats-arbitrary-loads             App Transport Security is not disabled wholesale
   arch.forbidden-import                 Declared architecture boundaries are not crossed [needs configuration]
   arch.layer-cycle                      Declared layers form no dependency cycle [needs configuration]
+  design.brand-token                    A protected brand token is missing [needs configuration]
+  design.component-contract             A component does not declare a state it requires [needs configuration]
+  design.contrast-violation             A declared colour pair is below its declared contrast standard [needs configuration]
+  design.flow-contract                  A declared flow names a destination it does not declare, or lacks a recovery path it requires [needs configuration]
+  design.icon-reference                 An icon reference or declaration is incomplete [needs configuration]
+  design.incompatible-unit              A declared dimension is in another platform's unit [needs configuration]
+  design.layout-policy                  A required layout token is missing, or a spacing token cannot be compared with the declared rhythm [needs configuration]
+  design.missing-evidence               Declared visual evidence is missing or inconsistent [needs configuration]
+  design.motion-policy                  A motion declaration names the wrong kind of token, or exceeds its own nominal limit [needs configuration]
+  design.touch-target                   A declared touch target is below its declared standard [needs configuration]
+  design.typography-contract            A typography contract is not satisfied by its token [needs configuration]
+  design.unresolved-token               A declared design token does not resolve [needs configuration]
   experience.evidence-incomplete        Declared interaction evidence is missing, malformed or weaker than required [needs configuration]
   experience.lifecycle-violation        An interaction trace breaks a declared lifecycle contract [needs configuration]
   policy.expired-suppression            Suppressions are current and scoped

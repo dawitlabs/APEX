@@ -315,6 +315,36 @@ capture experience-accessibility.txt "${APEX}" experience accessibility "${FIXTU
 heading experience-help.txt "The experience help, generated from the binary."
 capture experience-help.txt "${APEX}" --help experience
 
+# Design. Deterministic for the same reason the traces are: a token document is
+# a file somebody wrote, and resolving it involves no clock, no process and no
+# timing. Two fixture projects are the subjects, because APEX's own repository
+# declares no design system — a capture of it here would show two
+# not_applicable rules and teach nothing.
+DESIGN="${REPO}/Fixtures/DesignSystemProject"
+BROKEN="${REPO}/Fixtures/BrokenDesignSystem"
+
+heading design-inspect.txt "What a project declares, and what APEX could resolve from it. The counts come from the documents; nothing here is rendered, and nothing is judged."
+capture design-inspect.txt "${APEX}" design inspect "${DESIGN}"
+
+heading design-audit.txt "Twelve checks over a clean design system. Two observations rather than defects: an off-grid spacing token and a Dynamic Type claim a point value cannot establish. Exits 0, and still prints what the audit does not establish."
+capture design-audit.txt "${APEX}" design audit "${DESIGN}"
+
+heading design-audit-broken.txt "The same twelve checks over a fixture written to fail them. Every defect names its subject and the arithmetic behind it, and one check establishes nothing at all rather than passing. Exits 1."
+capture design-audit-broken.txt "${APEX}" design audit "${BROKEN}"
+
+heading design-contrast.txt "One pair, three standards, with no project involved. The WCAG 2.2 relative-luminance arithmetic and which thresholds the ratio clears."
+capture design-contrast.txt "${APEX}" design contrast --foreground "#767C87" --background "#FFFFFF"
+
+heading design-export.txt "Native constants from the same tokens, previewed rather than written. The Kotlin target excludes every pt token with its reason instead of converting it, and says in its own header that it has never been compiled."
+capture design-export.txt "${APEX}" design export "${DESIGN}" --target swift --preview
+capture design-export.txt "${APEX}" design export "${DESIGN}" --target kotlin --preview
+
+heading design-compare.txt "Screenshot records compared by metadata and byte digest. A difference is reported and does not fail the command; an incompatible pair does, because the comparison asked for was not possible."
+capture design-compare.txt "${APEX}" design compare "${DESIGN}" --baseline evidence/baseline.json --candidate evidence/candidate.json
+
+heading design-help.txt "The design help, generated from the binary."
+capture design-help.txt "${APEX}" --help design
+
 GENERATED=(
     audit-baseline.txt audit-boundary.txt audit-sarif.json rules.txt
     doctor-linux.txt inspect-apex.txt inspect-mixed-repository.txt
@@ -323,6 +353,8 @@ GENERATED=(
     benchmarks.txt benchmark-metrics.txt
     experience-contracts.txt experience-validate.txt experience-audit.txt
     experience-redaction.txt experience-accessibility.txt experience-help.txt
+    design-inspect.txt design-audit.txt design-audit-broken.txt
+    design-contrast.txt design-export.txt design-compare.txt design-help.txt
 )
 for file in "${GENERATED[@]}"; do normalize "${file}"; done
 

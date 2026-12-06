@@ -10,10 +10,77 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Four rounds of work, all unreleased: the universal foundation that made APEX
+Five rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
-Velocity and Efficiency, the measurement engine beside both, and APEX
-Experience, which reads interaction evidence APEX did not record.
+Velocity and Efficiency, the measurement engine beside both, APEX
+Experience, which reads interaction evidence APEX did not record, and APEX
+Design, which reads the design system a project declares.
+
+### Added — APEX Design
+
+Design-system verification for Swift and Kotlin projects. Tokens, contracts,
+native exports, screenshot evidence and a human review workflow, with the
+automated half kept strictly apart from the judged half.
+
+- One new target, `ApexDesign`, depending on `ApexCore`, `ApexDiscovery`,
+  `ApexSentinel` and `ApexExperience` — so the contrast calculator and the
+  accessibility standards are reused rather than reimplemented, and a design
+  system is parsed, resolved, audited, exported and compared by code that
+  cannot spawn a process
+  ([ADR 0017](Documentation/decisions/0017-design-module-architecture.md)).
+- A DTCG 2025.10 subset: ten token types, group type inheritance, whole-value
+  aliases, composite typography, shadow and border values, `$extensions` kept
+  verbatim and never interpreted. Three types are recognised and refused by
+  name rather than guessed at.
+- Deterministic resolution with cycle detection, a bounded alias chain, a
+  provenance for every value, and sixteen diagnostic codes. **A token APEX
+  could not resolve has no value**: nothing defaults to black, white, zero or
+  an empty string, and the resolution reports `partial` rather than `complete`.
+- Themes, per-platform overrides, and units that never convert. `pt`, `dp`,
+  `sp`, `px` and `rem` are comparable only with themselves.
+- Twelve checks, every one opt-in: token resolution, protected brand tokens,
+  declared colour-pair contrast against three WCAG 2.2 standards, typography
+  contracts, platform unit compatibility, spacing rhythm, declared touch
+  targets against four standards, the icon registry, required component
+  states, flow graphs with their recovery destinations, nominal motion policy
+  and screenshot evidence. A project that declares nothing gets
+  `not_applicable`, which is not a pass.
+- A defect and an observation are different things. An off-grid spacing token,
+  a theme overriding a brand colour, a component with no named state owner, a
+  motion declaration silent about reduced motion and an Apple Dynamic Type
+  claim a point value cannot establish are observations, and never fail a
+  command.
+- Five export targets — Swift, SwiftUI, Kotlin, Compose and JSON — opt-in and
+  written only to a directory you name. Identifier collisions are refused
+  rather than renamed, literals and comments are escaped (including Kotlin's
+  `$` interpolation, `*/`, control characters and bidirectional overrides), a
+  unit the target's platform does not have is excluded with its reason, and an
+  existing file without APEX's generated header is never overwritten. **Only
+  the plain Swift target is compiled**, by the real `swiftc`, in this
+  repository's own suite; every other target says in its own header that it has
+  never been compiled here.
+- A portable screenshot-evidence model. APEX captures nothing and decodes no
+  image: a record is validated for internal consistency, and a comparison is
+  capture metadata — twelve named incompatibility reasons — plus the SHA-256 of
+  the bytes. A pixel difference is not a regression and does not fail the
+  command; an incompatible pair does. `--pixel` reports
+  `pixel_comparison_unsupported`
+  ([ADR 0018](Documentation/decisions/0018-visual-comparison-boundary.md)).
+- A structured human visual review: thirteen dimensions, four verdicts, a named
+  reviewer required, an empty observation refused, an unassessed dimension
+  recorded as unassessed — and **no score, no weighting and no aggregate
+  anywhere**, which a test asserts.
+- `apex design inspect | tokens validate | tokens resolve | audit | contrast |
+  export | compare | report`, with terminal, JSON and Markdown output, and
+  every path project-relative and confined to the project root once symlinks
+  are resolved.
+- Twelve Sentinel rules, one per check, sharing one parse and one resolution
+  through the analysis cache, with baselines, suppressions and fingerprints
+  like any other rule. All twelve report `not_applicable` on APEX itself, which
+  declares no design system.
+- Eighteen documentation pages and six advisory product-shape playbooks, two
+  ADRs, an agent skill, eight new mutation controls, and three synthetic token
+  graphs measured for what resolution, audit and export actually cost.
 
 ### Added — APEX Experience
 

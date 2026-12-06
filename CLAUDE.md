@@ -51,14 +51,16 @@ That is expected. See
 
 ## The targets
 
-Eleven. Four splits matter, and none is an adapter: `ApexReporting` does not
+Twelve. Five splits matter, and none is an adapter: `ApexReporting` does not
 depend on `ApexVerification` or `ApexBenchmark`, so the module that renders
 evidence cannot run a process; `ApexSentinel` does not either, so the engine
 that evaluates policy rules cannot run one; `ApexPerformance` does not, so
 a benchmark can be loaded, validated, compared and budgeted by code that cannot
 spawn anything; and `ApexExperience` does not, so an interaction trace can be
 imported, bounded, validated, measured and judged by code that cannot spawn
-anything either. `ApexBenchmark` is the only module that spawns and reaps.
+anything either; and `ApexDesign` does not, so a design system can be parsed,
+resolved, audited, exported and compared by code that cannot spawn anything
+either. `ApexBenchmark` is the only module that spawns and reaps.
 
 A rule's `RuleContext` carries no process runner at all. That is an
 architectural restriction, not an impossibility: Foundation is importable and
@@ -71,12 +73,13 @@ way round.
 ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
+                   │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
                    │                  ▲                                            │
                    └────── ApexReporting ◀──────────────────────────────────────────┘
 ```
 
 This graph is enforced, not described: `.apex/config.json` declares it as
-eleven layers and 73 forbidden edges — derived from the manifest by
+twelve layers and 89 forbidden edges — derived from the manifest by
 `scripts/generate-architecture-policy.sh`, not hand-written —
 `arch.forbidden-import` and
 `arch.layer-cycle` are mandatory, and `apex audit` fails the gate on a
@@ -99,12 +102,45 @@ declares no `.apex/experience.json`, because it has no interactions: both
 Experience rules correctly report `not_applicable` on it, and the demonstration
 lives in `Fixtures/InteractionProject`, whose audit genuinely fails.
 
+`ApexDesign` is the other module that reads evidence APEX did not produce, and
+its own characteristic mistake is overstating what a declaration establishes.
+**APEX renders nothing**: no screen, no image, no simulator, no device, no
+assistive technology, so every design verdict is arithmetic over declarations
+in files. **There is no score**, and nothing aggregates
+([ADR 0017](Documentation/decisions/0017-design-module-architecture.md)).
+**Nothing defaults**: an unresolved token has no value, never black, white or
+zero. **No unit converts**: `pt`, `dp`, `sp`, `px` and `rem` are comparable
+only with themselves, and an export excludes a unit the target's platform does
+not have rather than converting it. **A defect is not an observation**: an
+off-grid spacing token, a theme overriding a brand colour, a component with no
+state owner, a motion declaration silent about reduced motion and a Dynamic
+Type claim from a point value are observations, and they never fail a command.
+**No image is decoded**: comparison is capture metadata plus the SHA-256 of
+the bytes, `--pixel` reports `pixel_comparison_unsupported`, and a pixel
+difference is not a regression
+([ADR 0018](Documentation/decisions/0018-visual-comparison-boundary.md)). Only
+the plain Swift export target has ever been compiled; SwiftUI, Kotlin and
+Compose output says in its own header that it has not. Read
+[Documentation/design/limitations.md](Documentation/design/limitations.md)
+before writing a sentence about what an audit establishes. APEX declares no
+`.apex/design.json`, so all twelve Design rules report `not_applicable` on it;
+`Fixtures/DesignSystemProject` is the clean demonstration and
+`Fixtures/BrokenDesignSystem` the failing one.
+
 Nothing universal is shipped here and nothing should be added: no haptic
 strength score, no spring constants, no touch-target minimum, no rule that a
 frame over 16.67 ms was dropped, and no parser for a native trace format.
 Refresh rates vary, Apple and Material and WCAG disagree on target size in
 units that do not convert, and a guessed binary parser produces confident
 numbers that are wrong.
+
+The human half of design is part of the product, not a gap in it: thirteen
+review questions with a verdict each and no number anywhere
+([Documentation/design/visual-review.md](Documentation/design/visual-review.md)).
+Do not add a score, a weighting or an aggregate to it, and do not ship a
+universal design value — no haptic strength, no spring constant, no
+touch-target minimum beyond the published standards, no type scale, no spacing
+step and no PNG decoder.
 
 A check belongs in `ApexSwift` or `ApexKotlin`. So does an ecosystem-specific
 rule. Nothing in `ApexCore`, `ApexVerification`, `ApexSentinel`,
@@ -121,10 +157,10 @@ bounded and refuses anything outside the project root.
   precise about which count: Swift Testing's summary counts **registered**
   tests, so `N tests passed` with four Kotlin toolchain tests excluded by
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
-- For a change to Sentinel or to the performance engine,
-  `./scripts/mutation-tests.sh` as well. It breaks each of twenty-three
+- For a change to Sentinel, to the performance engine or to the design engine,
+  `./scripts/mutation-tests.sh` as well. It breaks each of thirty-one
   guards — six in Sentinel, eight in Velocity and Efficiency, eight in
-  Experience, one in the spawner — and fails if the suite
+  Experience, eight in Design, one in the spawner — and fails if the suite
   does not go red. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its

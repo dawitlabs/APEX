@@ -79,7 +79,7 @@ Components (13)
     build systems:  swiftpm
     languages:      kotlin, swift
     platforms:      unknown
-    sources:        90 production, 29 test, 6 unclassified
+    sources:        104 production, 37 test, 6 unclassified
   swiftpm:Fixtures/FailingTestsPackage
     classification: swift_package
     ecosystem:      swift
@@ -110,10 +110,10 @@ Components (13)
     sources:        1 production, 1 test, 0 unclassified
 
 Inferred classification
-  production sources:   102
-  test sources (files): 40
+  production sources:   116
+  test sources (files): 48
   unclassified sources: 6
-  by language:          java: 1, kotlin: 17, swift: 130
+  by language:          java: 1, kotlin: 17, swift: 152
 
 Manifests (22)
   Fixtures/AndroidLikeProject/app/build.gradle.kts
@@ -125,19 +125,19 @@ Manifests (22)
 Gradle wrappers (1)
   Fixtures/KotlinOnlyProject/gradle/wrapper/gradle-wrapper.properties → https://services.gradle.org/distributions/gradle-8.6-bin.zip
 
-Production sources (102)
+Production sources (116)
   Fixtures/AndroidLikeProject/app/src/main/kotlin/com/example/androidlike/MainActivity.kt [kotlin]
   Fixtures/AndroidLikeProject/core/src/main/kotlin/com/example/core/Repository.kt [kotlin]
   Fixtures/FailingTestsPackage/Sources/FailingTestsPackage/Defective.swift [swift]
   Fixtures/GradleJavaOnlyProject/src/main/java/com/example/Plain.java [java]
-  … 98 more
+  … 112 more
 
-Test sources (40)
+Test sources (48)
   Fixtures/AndroidLikeProject/app/src/androidTest/kotlin/com/example/androidlike/MainActivityInstrumentedTest.kt [kotlin]
   Fixtures/AndroidLikeProject/app/src/test/kotlin/com/example/androidlike/GreetingTest.kt [kotlin]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift [swift]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift [swift]
-  … 36 more
+  … 44 more
 
 Unclassified sources (6)
   Examples/instrumentation/AndroidComposeInstrumentation.kt [kotlin]
@@ -146,12 +146,12 @@ Unclassified sources (6)
   Fixtures/KotlinSources/SyntaxInvalid.kt [kotlin]
   … 2 more
 
-Excluded directories (5)
+Excluded directories (7)
   .apex
   .build
   .git
-  Fixtures/InteractionProject/.apex
-  … 1 more
+  Fixtures/BrokenDesignSystem/.apex
+  … 3 more
 
 Notes
   - Source classification is inferred from directory layout and file names; it is not read from any build system.

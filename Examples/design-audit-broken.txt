@@ -1,0 +1,135 @@
+# The same twelve checks over a fixture written to fail them. Every defect names its subject and the arithmetic behind it, and one check establishes nothing at all rather than passing. Exits 1.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex design audit /workspace/Fixtures/BrokenDesignSystem
+not read: evidence/never-captured.json is not a screenshot evidence record APEX could read
+apex 0.1.0 — design audit
+System:   Broken 0.0.1 (example.broken)
+Tokens:   4 of 13 resolved — PARTIAL
+
+FINDINGS  design.tokens.resolution — Token resolution
+    13 tokens did not resolve
+    x defect high [bad.name]
+      invalid-name: the name 'bad.name' contains '.', which DTCG reserves. Nothing under it was parsed.
+    x defect high [cycle.a]
+      reference-cycle: reference cycle: cycle.a -> cycle.b -> cycle.c -> cycle.a. No value was produced for any token on it.
+    x defect high [cycle.b]
+      unknown-alias: references '{cycle.c}', which did not itself resolve. No value was substituted.
+    x defect high [cycle.c]
+      unknown-alias: references '{cycle.a}', which did not itself resolve. No value was substituted.
+    x defect high [dangling.missing]
+      unknown-alias: references '{ok.nothing-here}', which no token document declares. No value was substituted.
+    x defect high [mismatch.wrong]
+      type-mismatch: is duration but references '{cycle.a}', which is dimension. DTCG requires an alias to resolve to the same type and APEX does not coerce.
+    x defect high [no-type.orphan]
+      undeclared-type: no $type on this token or any group above it. APEX does not infer a type from the value's shape.
+    x defect high [space.bad-unit]
+      invalid-unit: 'em' is not a unit this build accepts. Supported: px, rem, pt, dp, sp.
+    x defect high [space.bare]
+      invalid-unit: a dimension must be written as {"value": n, "unit": u}. A bare number has no unit and APEX will not choose one.
+    x defect high [type.incomplete]
+      invalid-value: a typography token needs every slot DTCG defines; missing: fontWeight, letterSpacing, lineHeight
+    x defect high [unknown]
+      unknown-type: 'vibe' is not a DTCG token type. Supported: border, color, cubicBezier, dimension, duration, fontFamily, fontWeight, number, shadow, typography
+    x defect high [unsupported]
+      unsupported-type: 'gradient' is a DTCG type this build does not implement. Nothing under this group was parsed; it is reported rather than skipped.
+    x defect high [wide.p3]
+      unsupported-color-space: colorSpace 'display-p3' is not sRGB. APEX computes luminance and contrast in sRGB only and will not convert from another space: the conversion needs a white point and transfer function the document does not state.
+FINDINGS  design.brand.protected-tokens — Protected brand tokens
+    2 protected tokens checked across 0 themes
+    x defect high [ok.gone]
+      declared a protected brand token but it does not resolve in the base theme
+FINDINGS  design.color.contrast — Declared colour-pair contrast
+    1 declared pair evaluated from 3 declarations
+    x defect high [missing-token]
+      foreground token 'ok.absent' is not a resolved colour token
+    x defect medium [unknown-theme@midnight]
+      names theme 'midnight', which the design system does not declare
+    x defect high [faint-on-white]
+      contrast 1.59:1 is below the 4.5:1 requirement
+      ratio 1.59493 against 4.5 (WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA)
+FINDINGS  design.typography.contracts — Typography contracts
+    2 typography contracts evaluated
+    x defect high [body]
+      names token 'type.incomplete', which does not resolve
+    x defect high [not-typography]
+      names token 'ok.white', which is color, not typography
+FINDINGS  design.units.platform — Platform unit compatibility
+    2 dimensions checked against the platform their contract declares
+    x defect high [wrong-unit/space.android]
+      is dp but apple_hig is written in ios_points
+      16dp
+FINDINGS  design.layout.rhythm — Spacing rhythm
+    3 spacing and inset tokens checked
+    x defect high [space.android]
+      is in dp but the rhythm's step is in pt, so the two cannot be compared
+      16dp against a 8pt step
+    - observation low [space.six]
+      is not a whole multiple of the declared 8pt step
+      6pt is 0.75 steps
+    x defect high [space.edge-not-declared]
+      is declared a required inset token but does not resolve
+FINDINGS  design.layout.touch-targets — Declared touch targets
+    2 1 check(s) established nothing. None of them is a pass.
+touch targets evaluated from 2 declarations
+    x defect high [too-small]
+      6.0x6.0 ios_points has a 6.0 ios_points side, below the 44.0 ios_points minimum
+      6 against 44 (Apple Human Interface Guidelines, 44x44 pt minimum hit target)
+    - observation low [wrong-unit]
+      the size is declared in android_dp and Apple Human Interface Guidelines, 44x44 pt minimum hit target is written in ios_points. APEX does not convert between platform logical units or to a physical length
+FINDINGS  design.icons.registry — Icon registry and references
+    1 icon declared, 1 referenced by components
+    x defect high [button/default]
+      shows icon 'not-registered', which the registry does not declare
+    x defect medium [icon.x]
+      declares no accessibility label. An icon that carries meaning needs one; a decorative icon should be declared with an empty label rather than none.
+    - observation low [icon.x]
+      no Apple symbol name is declared for this icon
+    x defect high [icon.x]
+      names token 'space.gone', which does not resolve
+FINDINGS  design.components.states — Required component states
+    1 component, 3 required states checked
+    x defect high [button]
+      requires the 'pressed' state but declares no tokens for it
+    x defect high [button]
+      requires the 'disabled' state but declares no tokens for it
+    x defect high [button/default/label]
+      names token 'ok.not-a-token', which does not resolve
+    x defect medium [button/default]
+      names motion token 'ok.white', which is color, not duration
+    - observation informational [button]
+      declares 3 required states but names no state owner
+FINDINGS  design.flows.graph — Declared flow graphs
+    1 flow checked for missing references, unreachable destinations and the recovery paths they require
+    x defect high [checkout/ghost]
+      is an entry point that names no declared destination
+    x defect high [checkout/start]
+      transitions to 'nowhere', which the flow does not declare
+    x defect medium [checkout/orphan]
+      is declared but cannot be reached from any entry point
+    x defect high [checkout]
+      requires a destination of kind 'failure' and declares none
+    x defect high [checkout]
+      requires a destination of kind 'offline' and declares none
+FINDINGS  design.motion.policy — Declared motion policy
+    2 motion declarations evaluated against their own nominal limits
+    x defect high [press]
+      names 'ok.white', which is color, not duration
+    x defect high [sheet]
+      names 'space.six', which is dimension, not duration
+NOT EXECUTED  design.evidence.visual — Visual evidence records
+    1 evidence records are declared and none was loaded
+
+37 defect(s), 4 observation(s), 1 check(s) that established nothing.
+Established nothing: design.evidence.visual (not executed)
+
+- Every verdict is about what .apex/design.json and the token documents declare. APEX rendered no screen, opened no image, ran no simulator and ran no assistive technology.
+- A design system that passes every check here can still be hard to use: composition, hierarchy, density, iconographic consistency and perceived responsiveness are judgements, and Documentation/design/visual-review.md is the workflow for them.
+- Absence of an observation is never a pass for a check reported not_applicable, skipped or not_executed.
+
+$ echo $?
+1

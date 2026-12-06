@@ -272,6 +272,55 @@ Owner identifiers never appear in a report: they print as `<scope>:<12 hex>`.
 Do not attempt to recover one, and prefer `--redact` for a trace leaving the
 machine, which withholds every ownership verdict and says so.
 
+## Using APEX's design evidence
+
+`apex design` reads the design system a project declares: `.apex/design.json`,
+the token documents it names, and the screenshot and review records it names.
+Like `experience`, it runs nothing and has no authorization flag.
+
+```sh
+apex design inspect .                        # what is declared, and what resolved
+apex design tokens resolve . --theme dark    # follow every alias
+apex design audit .                          # twelve checks
+apex design contrast --foreground "#767C87" --background "#FFFFFF"
+apex design export . --target swift --preview
+apex design compare . --baseline evidence/before.json --candidate evidence/after.json
+```
+
+Six rules for reporting what it says, each a sentence an agent writes wrongly:
+
+1. **APEX rendered nothing.** No screen, no image, no simulator, no device, no
+   assistive technology. Say "the declared tokens satisfy the declared
+   contracts", never "the interface is correct" or "the design is accessible".
+2. **There is no score.** No total, no grade, no percentage. If asked for one
+   number, give the defect count and the outcome per check, and say the rest is
+   a judgement.
+3. **A defect is not an observation.** Defects fail the command. An off-grid
+   spacing token, a theme overriding a brand colour, a component with no state
+   owner, a motion declaration silent about reduced motion and a Dynamic Type
+   claim from a point value are observations about declared policy, and may be
+   deliberate. Never report one as a problem without saying which it is.
+4. **Four of the six check outcomes establish nothing**: `not_applicable`,
+   `skipped`, `not_executed` and `inconclusive`. "No contrast issues" when no
+   colour pair was declared is the characteristic false claim — APEX pairs no
+   colours by itself. The audit prints how many checks established nothing;
+   name them.
+5. **A pixel difference is not a regression, and identical bytes are not a
+   pass.** No image is decoded: comparison is capture metadata plus a SHA-256,
+   `--pixel` reports `pixel_comparison_unsupported`, and an incompatible pair
+   fails the command while a difference does not. APEX also cannot tell which
+   screens were never captured.
+6. **Only the plain Swift export target has ever been compiled.** SwiftUI,
+   Kotlin and Compose output has never been compiled on this host, each file
+   says so in its own header, and so should you. A unit the target's platform
+   does not have is excluded with its reason, never converted: `pt`, `dp`,
+   `sp`, `px` and `rem` do not convert.
+
+A review record is one or more people's judgement with a verdict per dimension
+and no number anywhere. Report it as their judgement, never as something APEX
+established, and never aggregate it. A dimension nobody assessed is
+`not_assessed` — not approved.
+
 ## Authorization
 
 Evaluating a manifest, building, running tests, or running a benchmark executes
@@ -346,9 +395,9 @@ outside a container.
 - A gate you have never seen fail is not a gate. Break what it watches, watch it
   go red, then restore the file **from a copy you made**, never with
   `git checkout -- <path>`, which throws away uncommitted work.
-  `./scripts/mutation-tests.sh` does this for twenty-three bypasses — six in
-  Sentinel, eight in the performance engine, eight in Experience and one in the
-  spawner — and it refuses to count a
+  `./scripts/mutation-tests.sh` does this for thirty-one bypasses — six in
+  Sentinel, eight in the performance engine, eight in Experience, eight in
+  Design and one in the spawner — and it refuses to count a
   mutation that did not compile or a filter that selected no test: a zero-test
   mutation run is an invalid control, not a pass.
 
@@ -360,6 +409,9 @@ including failure, and state in `limitations` what a reader must not conclude.
 
 A check belongs in its ecosystem's adapter, `ApexSwift` or `ApexKotlin`, and a
 new ecosystem is a new target plus one line in `Sources/ApexCLI/Adapters.swift`.
+A design check is the one exception to "nothing universal": it lives in
+`ApexDesign` because a token document is not a language, and it still may not
+ship a value nobody asked for.
 The guide is
 [Documentation/guides/adapter-development.md](Documentation/guides/adapter-development.md),
 and the shared machinery it lists — process execution, authorization,
@@ -412,6 +464,21 @@ source file gets counted twice.
 - Do not make a benchmark look better by narrowing what it measures, disabling a
   rule or dropping an iteration. A faster run that covered less is not a faster
   run.
+- Do not add an aesthetic score, a beauty rating or any aggregate over design
+  dimensions, and do not describe a design audit as establishing that an
+  interface looks good or works well
+  ([ADR 0017](Documentation/decisions/0017-design-module-architecture.md)).
+- Do not ship a universal design value: no haptic strength, no spring constant,
+  no touch-target minimum beyond the published standards, no type scale, no
+  spacing step, and no rule that a frame over 16.67 ms was dropped.
+- Do not write an image decoder or a pixel-difference percentage. The boundary
+  is [ADR 0018](Documentation/decisions/0018-visual-comparison-boundary.md), and
+  a guessed decoder produces confident numbers that are wrong.
+- Do not convert a design unit to another, and do not let a token default to
+  black, white, zero or an empty string when it did not resolve.
+- Do not overwrite a file in a project that does not carry APEX's generated
+  header, and do not write a token file into a project except on an explicit
+  export or migration.
 - Do not install a toolchain, pull an image, or make a network call to work
   around a missing capability. Report the blocker instead; that is the whole
   point of the `unsupported` outcome.

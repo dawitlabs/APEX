@@ -1,0 +1,22 @@
+# One pair, three standards, with no project involved. The WCAG 2.2 relative-luminance arithmetic and which thresholds the ratio clears.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex design contrast --foreground #767C87 --background #FFFFFF
+apex 0.1.0 — accessibility policy evidence
+
+1 requirement(s): 1 violated
+
+VIOLATED  command-line [text_contrast]
+    contrast 4.20:1 is below the 4.5:1 requirement
+    against: WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA
+
+Limitations
+  - Every verdict here is about declared values. APEX rendered nothing, inspected no screen and ran no assistive technology.
+  - Reduced motion, focus restoration, screen-reader interaction and colour independence are not computable from colour tokens. They are recorded as native workflows and reported as unexecuted.
+
+$ echo $?
+1

@@ -5,8 +5,10 @@
 Dependencies run one way, with no cycles. A module exists only where it has an
 implemented responsibility.
 
-Ten targets, in ten declared layers. The graph below is not a description: it is
-declared in `.apex/config.json` as 10 layers and 59 forbidden edges, and
+Twelve targets, in twelve declared layers. The graph below is not a
+description: it is declared in `.apex/config.json` as 12 layers and 89
+forbidden edges, derived from the manifest by
+`scripts/generate-architecture-policy.sh` rather than hand-written, and
 `arch.forbidden-import` and `arch.layer-cycle` are mandatory rules, so
 `apex audit` on this repository fails on a crossing.
 
@@ -14,6 +16,7 @@ declared in `.apex/config.json` as 10 layers and 59 forbidden edges, and
 ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    ▲       ◀── ApexSentinel ◀────┼── ApexSwift, ApexKotlin ◀── ApexCLI
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
+                   │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
                    │                  ▲                                            │
                    └────── ApexReporting ◀──────────────────────────────────────────┘
 ```
@@ -26,6 +29,8 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
 | `ApexSwift` | The Swift adapter: six checks | Kotlin, reporting, the CLI |
 | `ApexKotlin` | The Kotlin adapter: four checks | Swift, reporting, the CLI |
 | `ApexSentinel` | The rule engine, the policy, the bounded file reader, the lexer, thirteen rules | Running anything, and any particular adapter |
+| `ApexExperience` | The interaction trace format, twenty-four invariants, eighteen derived metrics, the contrast calculator, the accessibility evaluator, two rules | **How to run a process**, and what the application actually did |
+| `ApexDesign` | Design tokens and their resolution, the nine contract areas, twelve checks and rules, five export renderers, screenshot evidence, the review record | **How to run a process**, and how anything looks |
 | `ApexPerformance` | Metrics, statistics, benchmark definitions and evidence, comparison, budgets, the evidence store, external import | **How to run a process** |
 | `ApexBenchmark` | `posix_spawn` plus a blocking `wait4`, the host environment readers, the benchmark runner | Reporting, and any particular language |
 | `ApexReporting` | Persisting run records, rendering them, comparing two of them, rendering findings and benchmark evidence | How checks work, and **how to run a process** |
@@ -36,7 +41,7 @@ reachable from reporting. Adding an ecosystem is a new target plus one line in
 `Sources/ApexCLI/Adapters.swift`. There is no plugin loader and no runtime
 registration ([ADR 0008](../decisions/0008-static-adapter-registry.md)).
 
-Four rules keep this honest:
+Five rules keep this honest:
 
 - **Reporting cannot execute anything.** `ApexReporting` depends on `ApexCore`,
   `ApexDiscovery`, `ApexSentinel` and `ApexPerformance`, and on none of
@@ -55,6 +60,15 @@ Four rules keep this honest:
   are architectural restrictions backed by the declared layer graph and a test,
   not compiler-enforced impossibilities
   ([ADR 0012](../decisions/0012-sentinel-rule-engine.md)).
+
+- **Neither imported-evidence module can run a process either.**
+  `ApexExperience` and `ApexDesign` both sit below the executing modules, so an
+  interaction trace and a design system are imported, bounded, validated and
+  judged by code that cannot spawn anything. `ApexDesign` depends on
+  `ApexExperience` for one reason: the contrast calculator and the
+  accessibility standards already live there, and a second copy would be a
+  second answer
+  ([ADR 0017](../decisions/0017-design-module-architecture.md)).
 
 - **Argument handling never reaches business logic.** `ApexCLI` parses and
   validates, then calls into typed APIs. `Commands` works on validated values.

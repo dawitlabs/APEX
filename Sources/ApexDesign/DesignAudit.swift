@@ -379,7 +379,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: defects ? .findings : (observations.isEmpty ? .passed : .findings),
-            summary: "\(brand.protectedTokens.count) protected tokens checked across \(themed.count) themes",
+            summary: "\(tally(brand.protectedTokens.count, "protected token")) checked across \(tally(themed.count, "theme"))",
             observations: observations,
             limitations: [
                 "Brand preservation beyond token identity — whether the result still looks like the brand — is a judgement and is not evaluated here.",
@@ -526,7 +526,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: outcome,
-            summary: "\(inspected) declared pairs evaluated from \(declaredPairs) declarations",
+            summary: "\(tally(inspected, "declared pair")) evaluated from \(tally(declaredPairs, "declaration"))",
             observations: observations,
             limitations: report.limitations + [
                 "A palette that satisfies every declared pair does not make the application WCAG-conformant: conformance is a property of rendered content, and most of an application's colour combinations are not in this list.",
@@ -656,7 +656,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: observations.contains(where: { $0.kind == .defect }) ? .findings : .passed,
-            summary: "\(document.typography.count) typography contracts evaluated",
+            summary: "\(tally(document.typography.count, "typography contract")) evaluated",
             observations: observations,
             limitations: [
                 "A valid typography token is not readable text. Rendered line length, hyphenation, the font's actual metrics, localized expansion and the font being installed at all are outside a token file.",
@@ -720,7 +720,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: inspected == 0 ? .notApplicable : (observations.isEmpty ? .passed : .findings),
-            summary: "\(inspected) dimensions checked against the platform their contract declares",
+            summary: "\(tally(inspected, "dimension")) checked against the platform their contract declares",
             observations: observations,
             inspectedCount: inspected
         )
@@ -804,7 +804,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: inspected == 0 ? .notApplicable : (observations.contains(where: { $0.kind == .defect }) ? .findings : .passed),
-            summary: "\(inspected) spacing and inset tokens checked",
+            summary: "\(tally(inspected, "spacing and inset token")) checked",
             observations: observations,
             limitations: [
                 "Alignment, density, visual hierarchy and whether a layout actually breathes are not computable from spacing tokens. Overflow and clipping need rendered geometry, which APEX does not have.",
@@ -890,7 +890,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: requirements.isEmpty ? .inconclusive : (observations.contains(where: { $0.kind == .defect }) ? .findings : .passed),
-            summary: "\(requirements.count) touch targets evaluated from \(document.layout.touchTargets.count) declarations",
+            summary: "\(tally(requirements.count, "touch target")) evaluated from \(tally(document.layout.touchTargets.count, "declaration"))",
             observations: observations,
             limitations: report.limitations + [
                 "A declared size is not a hit area: a view's gesture region, its insets and anything overlapping it decide what a finger can reach, and none of that is in a token file.",
@@ -984,7 +984,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: observations.contains(where: { $0.kind == .defect }) ? .findings : .passed,
-            summary: "\(document.icons.count) icons declared, \(Set(referenced).count) referenced by components",
+            summary: "\(tally(document.icons.count, "icon")) declared, \(Set(referenced).count) referenced by components",
             observations: observations,
             inspectedCount: document.icons.count
         )
@@ -1066,7 +1066,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: observations.contains(where: { $0.kind == .defect }) ? .findings : .passed,
-            summary: "\(document.components.count) components, \(inspected) required states checked",
+            summary: "\(tally(document.components.count, "component")), \(tally(inspected, "required state")) checked",
             observations: observations,
             limitations: [
                 "A declared state is not an implemented state. Whether the built component renders it, announces it or can be reached by keyboard needs the application.",
@@ -1157,7 +1157,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: observations.isEmpty ? .passed : .findings,
-            summary: "\(document.flows.count) flows checked for missing references, unreachable destinations and the recovery paths they require",
+            summary: "\(tally(document.flows.count, "flow")) checked for missing references, unreachable destinations and the recovery paths they require",
             observations: observations,
             limitations: [
                 "A connected graph is not an intuitive application. Discoverability, cognitive load and task completion need users; the review guidance is in Documentation/design/ux-flows.md.",
@@ -1250,7 +1250,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: observations.contains(where: { $0.kind == .defect }) ? .findings : .passed,
-            summary: "\(document.motion.count) motion declarations evaluated against their own nominal limits",
+            summary: "\(tally(document.motion.count, "motion declaration")) evaluated against their own nominal limits",
             observations: observations,
             limitations: [
                 "No verdict here is about smoothness. A dropped frame is not visible in a duration token, and APEX ships no rule that a frame over any threshold was dropped.",
@@ -1298,7 +1298,7 @@ public struct DesignAuditor: Sendable {
         return DesignEvaluation(
             check: check,
             outcome: observations.isEmpty ? .passed : .findings,
-            summary: "\(captures) captures across \(loadedEvidence.count) records validated for internal consistency",
+            summary: "\(tally(captures, "capture")) across \(tally(loadedEvidence.count, "record")) validated for internal consistency",
             observations: observations,
             limitations: [
                 "This validates the metadata a capture declares. APEX captured nothing, and a pixel-identical screenshot is not evidence of good design.",
@@ -1306,4 +1306,10 @@ public struct DesignAuditor: Sendable {
             inspectedCount: captures
         )
     }
+}
+
+/// "1 theme", "2 themes". A summary that says "1 themes" is read as carelessness
+/// about the number too.
+func tally(_ number: Int, _ singular: String, plural: String? = nil) -> String {
+    "\(number) \(number == 1 ? singular : plural ?? singular + "s")"
 }

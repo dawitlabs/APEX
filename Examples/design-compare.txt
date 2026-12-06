@@ -1,0 +1,26 @@
+# Screenshot records compared by metadata and byte digest. A difference is reported and does not fail the command; an incompatible pair does, because the comparison asked for was not possible.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex design compare /workspace/Fixtures/DesignSystemProject --baseline evidence/baseline.json --candidate evidence/candidate.json
+apex 0.1.0 — visual evidence comparison
+
+BYTES DIFFER  ledger-dark
+    the image bytes differ. Whether that is a regression is a judgement, and APEX does not make it.
+NOT COMPARABLE  ledger-large-text
+    the two captures have different viewport dimensions, so they are not the same visual workload
+    - different_viewport: the two captures have different viewport dimensions, so they are not the same visual workload
+IDENTICAL BYTES  ledger-light
+    the image bytes are identical
+
+3 pair(s): 1 differ, 1 not comparable, 0 established nothing.
+
+- A pixel difference is not a regression, and a pixel-identical capture is not evidence of good design. Both verdicts need a reviewer.
+- This build compares capture metadata and, where both captures carry one, the SHA-256 of the image bytes. It decodes no image, so it reports no difference percentage, no anti-aliasing tolerance and no per-region difference.
+- Identical bytes establish that two files are the same file. They do not establish that the interface is correct, that the capture is current, or that it came from the build it names.
+
+$ echo $?
+1

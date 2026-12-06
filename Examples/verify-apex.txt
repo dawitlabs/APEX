@@ -27,13 +27,13 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 125 sources)
+    swiftpm:.                          swift_package (swift, 147 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 102
-  test sources:       40  (files, not tests)
+  production sources: 116
+  test sources:       48  (files, not tests)
   unclassified:       6
   manifests:          22
 
@@ -62,15 +62,15 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 120 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 120 discovered, 120 attempted, 120 passed, 0 failed, 0 skipped
+      All 142 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 142 discovered, 142 attempted, 142 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 120 discovered Swift files were type-checked; 107 were skipped with a reason recorded.
-      files: 120 discovered, 13 attempted, 13 passed, 0 failed, 107 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 142 discovered Swift files were type-checked; 129 were skipped with a reason recorded.
+      files: 142 discovered, 13 attempted, 13 passed, 0 failed, 129 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
-      Manifest declares 11 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDiscovery, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+      Manifest declares 12 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDesign, ApexDiscovery, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
 
   NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
@@ -78,7 +78,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             29 test source files discovered (files, not tests)
+             37 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -100,7 +100,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-35 recorded limitations are hidden; run with --verbose or read the JSON report.
+36 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0

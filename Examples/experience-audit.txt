@@ -43,6 +43,30 @@ Rules
       No architecture declared: set sentinel.architecture.layers to enable this rule.
   SKIP          arch.layer-cycle
       No architecture declared: set sentinel.architecture.layers to enable this rule.
+  N/A           design.brand-token
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.component-contract
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.contrast-violation
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.flow-contract
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.icon-reference
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.incompatible-unit
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.layout-policy
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.missing-evidence
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.motion-policy
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.touch-target
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.typography-contract
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.unresolved-token
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
   CLEAN         experience.evidence-incomplete
       3 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
       inspected 4 files
@@ -73,7 +97,7 @@ Why this audit did not pass
   - 1 new finding at or above the 'medium' threshold
 
 Cost
-  15 rule evaluations over 0 source files in scope
+  27 rule evaluations over 0 source files in scope
   read 4 files, 25912 bytes, in <duration>
 
 $ echo $?

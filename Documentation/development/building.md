@@ -264,6 +264,33 @@ performance result better than the truth.
 | A violated budget reported as satisfied | the `observed > maximum` branch made unreachable | `A statistic above the maximum is violated and gates` and `A warn-only budget records the real outcome and does not gate` — 2 of 12 |
 | Lost coverage dropped silently | `benchmarksMissingFromCurrent` set to empty | `A benchmark the baseline measured and this run did not is lost coverage and gates` — 1 of 13 |
 
+#### Eight more, added in Round 05.1 for the design engine
+
+Run on 2026-12-06 in the same container, through
+`./scripts/mutation-tests.sh`. Each one is a way to make a design system look
+better than it is.
+
+| Mutation | Where | What went red |
+| --- | --- | --- |
+| A reference cycle accepted | the cycle guard in `TokenResolver.substitute` removed | 2 of 17: `A token that aliases itself is a cycle, not a value` and `A reference cycle is rejected, and no token on it is given a value` |
+| A dangling reference defaulted | an unresolvable reference given a placeholder value instead of failing | 2 of 54: `An alias naming a token nothing declares produces no value and no default` and `A complete resolution means every declared token resolved` |
+| A contrast violation passes | the ratio comparison in the colour check inverted | 4 of 34, including `A pair below its standard is a defect, with the ratio and the standard named` |
+| A missing component state ignored | the required-state diff in the component check emptied | 5 of 26, including `A state slot naming a token that does not resolve is a defect at the slot` |
+| Incompatible units accepted | `DimensionUnit.isComparable(with:)` made to return true | 3 of 15, including `No two platform units are comparable, and only identity is` |
+| Source escaping bypassed | `SourceLiteral.quoted` returns the text unescaped | 5 of 15, including `A quote, a backslash and a newline in token text cannot close the literal early` |
+| Incompatible screenshots compared | the compatibility guard in `VisualComparer` removed | 5 of 36, including `An incompatible pair fails the comparison and is never called a difference` |
+| Missing evidence passes | the unloaded-record branch returns `.passed` | 1 of 17: `A declared evidence record that was not loaded is not_executed, and never a pass` |
+
+Two of these taught something. `design-incompatible-units-accepted` went red on
+a mutation to a method that **nothing called**: `isComparable(with:)` existed
+and the audit compared units with a bare `!=` in three places, so the API was
+dead and the check was duplicating it by hand. And
+`design-missing-evidence-passes` was not caught at first, because the rule
+layer downgrades a `.passed` evaluation to `.inconclusive` when a token
+document is unreadable, which masked the mutation: the control only works
+against a test that observes the auditor's own outcome, which is why
+`declaredEvidenceNotLoaded()` exists.
+
 The harness earned its keep twice in this round. The missing-metric mutation
 first produced source that would not compile, and it was reported as
 `BROKEN MUTATION: the source no longer compiles, so nothing was tested` rather

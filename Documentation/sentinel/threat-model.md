@@ -108,7 +108,7 @@ are printed, and neither is counted as assurance.
 - **SARIF is written to the 2.1.0 specification and has not been validated
   against the published schema**, because that needs the schema document and
   APEX makes no network calls. The output says so in its own properties.
-- **Fifteen rules are fifteen rules.** A clean audit is not a secure
+- **Twenty-seven rules are twenty-seven rules.** A clean audit is not a secure
   application. There is no dataflow analysis, no reachability, no CVE data.
 - **Lexical analysis has a ceiling.** Conditional compilation is not evaluated,
   a dependency introduced by a build file or a transitive re-export is

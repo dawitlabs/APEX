@@ -20,11 +20,12 @@ one drifts.
 
 ## What Sentinel is
 
-Fifteen rules over six categories, chosen for evidence quality rather than
-count. The brief asked for roughly 8 to 12; thirteen survived it, two
+Twenty-seven rules over seven categories, chosen for evidence quality rather
+than count. The brief asked for roughly 8 to 12; thirteen survived it, two
 candidates were dropped rather than shipped weak (see
-[ADR 0013](../decisions/0013-lexical-source-analysis-boundary.md)), and
-Experience added two rather than a dozen.
+[ADR 0013](../decisions/0013-lexical-source-analysis-boundary.md)), Experience
+added two rather than a dozen, and Design added twelve — one per design check,
+so a design audit and a policy audit cannot disagree.
 
 | Category | Rules |
 | --- | --- |
@@ -33,10 +34,12 @@ Experience added two rather than a dozen.
 | supply_chain | wrapper checksum and distribution transport, repository transport, lockfiles |
 | configuration | suppressions are current and scoped; required verification has evidence |
 | experience | declared interaction invariants are not violated; interaction evidence can support a verdict |
+| design | the twelve design checks: token resolution, brand tokens, contrast, typography, platform units, spacing rhythm, touch targets, icons, component states, flow graphs, motion and screenshot evidence |
 
 Both Experience rules require configuration, so neither fires on a project that
 declares no contract, and both report `not_applicable` on APEX's own
-repository, which has no interactions. The second one exists because the
+repository, which has no interactions. All twelve Design rules behave the same
+way and report `not_applicable` here too: APEX declares no design system. The second one exists because the
 dangerous failure is not a violation: it is a green audit that is green because
 the evidence never arrived. See
 [Documentation/experience/](../experience/README.md).
@@ -45,7 +48,8 @@ the evidence never arrived. See
 
 - **Not an application-security audit.** It reads configuration and source
   text. It does no taint analysis, no dataflow, no reachability. A clean audit
-  says the fifteen rules found nothing, and nothing more.
+  says the rules that ran found nothing, and nothing more — read how many
+  established nothing before reading it as more than that.
 - **Not a CVE audit.** There is no advisory source and no network access, so
   no rule claims a dependency is vulnerable.
 - **Not a scanner.** Nothing is sent anywhere, no credential is tested against

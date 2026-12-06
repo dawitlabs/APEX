@@ -229,6 +229,7 @@ than guessing which application you meant.
 | `apex baseline` | Accepts the findings a project has today, or inspects what was accepted | No |
 | `apex benchmark` | Declares, measures, compares and budgets performance | Only with `--allow-benchmark-execution` |
 | `apex experience` | Validates, inspects and measures interaction evidence you provide | Never. It reads a trace and runs nothing |
+| `apex design` | Inspects, resolves, audits, exports and compares a design system | Never. It reads documents and renders nothing |
 
 Exit codes, the same everywhere:
 
@@ -513,6 +514,30 @@ Rules
       No architecture declared: set sentinel.architecture.layers to enable this rule.
   SKIP          arch.layer-cycle
       No architecture declared: set sentinel.architecture.layers to enable this rule.
+  N/A           design.brand-token
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.component-contract
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.contrast-violation
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.flow-contract
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.icon-reference
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.incompatible-unit
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.layout-policy
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.missing-evidence
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.motion-policy
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.touch-target
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.typography-contract
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
+  N/A           design.unresolved-token
+      .apex/design.json does not exist, so this project declares no design system. Nothing was examined.
   CLEAN         experience.evidence-incomplete
       3 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
       inspected 4 files
@@ -543,7 +568,7 @@ Why this audit did not pass
   - 1 new finding at or above the 'medium' threshold
 
 Cost
-  15 rule evaluations over 0 source files in scope
+  27 rule evaluations over 0 source files in scope
   read 4 files, 25912 bytes, in <duration>
 
 $ echo $?
@@ -622,6 +647,256 @@ frame, a battery or a thermal state. Those integrations are designed and written
 down in [apple.md](Documentation/performance/apple.md) and
 [android.md](Documentation/performance/android.md), and none of them has
 executed here.
+
+## Design systems
+
+Design tokens, declared contracts and the evidence around them. **APEX renders
+nothing**: no screen, no image, no simulator, no device, no assistive
+technology, so every verdict here is arithmetic over declarations in files.
+
+```sh
+apex design inspect .                        # what is declared, and what resolved
+apex design tokens resolve . --theme dark    # follow every alias, in a theme
+apex design audit .                          # twelve checks
+apex design contrast --foreground "#767C87" --background "#FFFFFF"
+apex design export . --target swift --preview
+apex design compare . --baseline evidence/before.json --candidate evidence/after.json
+```
+
+A DTCG 2025.10 subset — ten token types, aliases, themes, composites —
+resolved deterministically with cycle detection and a provenance for every
+value. Twelve checks over typography, colour, units, spacing, touch targets,
+icons, component states, flow graphs, motion and screenshot records. Five
+export targets, of which one has ever been compiled. The same twelve checks run
+inside `apex audit` as Sentinel rules.
+
+Five properties matter more than the checks:
+
+- **There is no score.** No total, no grade, no percentage, nothing to
+  optimise. A design system that passes every check can still be hard to use,
+  and the audit says so every time it runs
+  ([ADR 0017](Documentation/decisions/0017-design-module-architecture.md)).
+- **Nothing defaults.** A token APEX could not resolve has no value: not black,
+  not white, not zero. The resolution reports `partial` and names each failure.
+- **No unit converts.** `pt`, `dp`, `sp`, `px` and `rem` are comparable only
+  with themselves. A token in a unit the export target's platform does not have
+  is excluded with its reason, never converted.
+- **Every contract is opt-in.** APEX pairs no colours, chooses no grid, ships no
+  type scale, requires no component state and endorses no animation duration. A
+  project that declares nothing gets `not_applicable`, which is not a pass.
+- **A pixel difference is not a regression.** Screenshot comparison is capture
+  metadata plus the SHA-256 of the bytes; no image is decoded, `--pixel` reports
+  `pixel_comparison_unsupported`, and a difference does not fail the command
+  ([ADR 0018](Documentation/decisions/0018-visual-comparison-boundary.md)).
+
+A clean system, audited. The two observations are the interesting part: an
+off-grid spacing token and a Dynamic Type claim that a point value cannot
+establish are notes about declared policy, not defects, and they never fail
+anything.
+
+<!-- apex:example design-audit.txt -->
+```text
+$ /workspace/.build/debug/apex design audit /workspace/Fixtures/DesignSystemProject
+apex 0.1.0 — design audit
+System:   Ledger 0.4.0 (example.ledger)
+Tokens:   61 of 61 resolved — COMPLETE
+          theme dark: 61 of 61 — COMPLETE
+
+PASSED  design.tokens.resolution — Token resolution
+    61 of 61 tokens resolved, 16 through an alias
+PASSED  design.brand.protected-tokens — Protected brand tokens
+    2 protected tokens checked across 1 theme
+PASSED  design.color.contrast — Declared colour-pair contrast
+    4 declared pairs evaluated from 4 declarations
+PASSED  design.typography.contracts — Typography contracts
+    2 typography contracts evaluated
+    - observation informational [body-copy]
+      Dynamic Type cannot be established from a point value: on Apple platforms scaling is a property of the text style the view uses
+PASSED  design.units.platform — Platform unit compatibility
+    6 dimensions checked against the platform their contract declares
+PASSED  design.layout.rhythm — Spacing rhythm
+    8 spacing and inset tokens checked
+    - observation low [space.optical-nudge]
+      is not a whole multiple of the declared 4pt step
+      6pt is 1.5 steps
+PASSED  design.layout.touch-targets — Declared touch targets
+    1 touch target evaluated from 1 declaration
+PASSED  design.icons.registry — Icon registry and references
+    2 icons declared, 1 referenced by components
+PASSED  design.components.states — Required component states
+    2 components, 5 required states checked
+PASSED  design.flows.graph — Declared flow graphs
+    1 flow checked for missing references, unreachable destinations and the recovery paths they require
+PASSED  design.motion.policy — Declared motion policy
+    2 motion declarations evaluated against their own nominal limits
+PASSED  design.evidence.visual — Visual evidence records
+    3 captures across 1 record validated for internal consistency
+
+0 defect(s), 2 observation(s), 0 check(s) that established nothing.
+
+- Every verdict is about what .apex/design.json and the token documents declare. APEX rendered no screen, opened no image, ran no simulator and ran no assistive technology.
+- A design system that passes every check here can still be hard to use: composition, hierarchy, density, iconographic consistency and perceived responsiveness are judgements, and Documentation/design/visual-review.md is the workflow for them.
+- Absence of an observation is never a pass for a check reported not_applicable, skipped or not_executed.
+
+$ echo $?
+0
+```
+<!-- /apex:example -->
+
+The same twelve checks over a fixture written to fail them. Every defect names
+its subject and the arithmetic behind it, and one check establishes nothing at
+all rather than passing.
+
+<!-- apex:example design-audit-broken.txt -->
+```text
+$ /workspace/.build/debug/apex design audit /workspace/Fixtures/BrokenDesignSystem
+not read: evidence/never-captured.json is not a screenshot evidence record APEX could read
+apex 0.1.0 — design audit
+System:   Broken 0.0.1 (example.broken)
+Tokens:   4 of 13 resolved — PARTIAL
+
+FINDINGS  design.tokens.resolution — Token resolution
+    13 tokens did not resolve
+    x defect high [bad.name]
+      invalid-name: the name 'bad.name' contains '.', which DTCG reserves. Nothing under it was parsed.
+    x defect high [cycle.a]
+      reference-cycle: reference cycle: cycle.a -> cycle.b -> cycle.c -> cycle.a. No value was produced for any token on it.
+    x defect high [cycle.b]
+      unknown-alias: references '{cycle.c}', which did not itself resolve. No value was substituted.
+    x defect high [cycle.c]
+      unknown-alias: references '{cycle.a}', which did not itself resolve. No value was substituted.
+    x defect high [dangling.missing]
+      unknown-alias: references '{ok.nothing-here}', which no token document declares. No value was substituted.
+    x defect high [mismatch.wrong]
+      type-mismatch: is duration but references '{cycle.a}', which is dimension. DTCG requires an alias to resolve to the same type and APEX does not coerce.
+    x defect high [no-type.orphan]
+      undeclared-type: no $type on this token or any group above it. APEX does not infer a type from the value's shape.
+    x defect high [space.bad-unit]
+      invalid-unit: 'em' is not a unit this build accepts. Supported: px, rem, pt, dp, sp.
+    x defect high [space.bare]
+      invalid-unit: a dimension must be written as {"value": n, "unit": u}. A bare number has no unit and APEX will not choose one.
+    x defect high [type.incomplete]
+      invalid-value: a typography token needs every slot DTCG defines; missing: fontWeight, letterSpacing, lineHeight
+    x defect high [unknown]
+      unknown-type: 'vibe' is not a DTCG token type. Supported: border, color, cubicBezier, dimension, duration, fontFamily, fontWeight, number, shadow, typography
+    x defect high [unsupported]
+      unsupported-type: 'gradient' is a DTCG type this build does not implement. Nothing under this group was parsed; it is reported rather than skipped.
+    x defect high [wide.p3]
+      unsupported-color-space: colorSpace 'display-p3' is not sRGB. APEX computes luminance and contrast in sRGB only and will not convert from another space: the conversion needs a white point and transfer function the document does not state.
+FINDINGS  design.brand.protected-tokens — Protected brand tokens
+    2 protected tokens checked across 0 themes
+    x defect high [ok.gone]
+      declared a protected brand token but it does not resolve in the base theme
+FINDINGS  design.color.contrast — Declared colour-pair contrast
+    1 declared pair evaluated from 3 declarations
+    x defect high [missing-token]
+      foreground token 'ok.absent' is not a resolved colour token
+    x defect medium [unknown-theme@midnight]
+      names theme 'midnight', which the design system does not declare
+    x defect high [faint-on-white]
+      contrast 1.59:1 is below the 4.5:1 requirement
+      ratio 1.59493 against 4.5 (WCAG 2.2 SC 1.4.3 Contrast (Minimum), level AA)
+FINDINGS  design.typography.contracts — Typography contracts
+    2 typography contracts evaluated
+    x defect high [body]
+      names token 'type.incomplete', which does not resolve
+    x defect high [not-typography]
+      names token 'ok.white', which is color, not typography
+FINDINGS  design.units.platform — Platform unit compatibility
+    2 dimensions checked against the platform their contract declares
+    x defect high [wrong-unit/space.android]
+      is dp but apple_hig is written in ios_points
+      16dp
+FINDINGS  design.layout.rhythm — Spacing rhythm
+    3 spacing and inset tokens checked
+    x defect high [space.android]
+      is in dp but the rhythm's step is in pt, so the two cannot be compared
+      16dp against a 8pt step
+    - observation low [space.six]
+      is not a whole multiple of the declared 8pt step
+      6pt is 0.75 steps
+    x defect high [space.edge-not-declared]
+      is declared a required inset token but does not resolve
+FINDINGS  design.layout.touch-targets — Declared touch targets
+    2 1 check(s) established nothing. None of them is a pass.
+touch targets evaluated from 2 declarations
+    x defect high [too-small]
+      6.0x6.0 ios_points has a 6.0 ios_points side, below the 44.0 ios_points minimum
+      6 against 44 (Apple Human Interface Guidelines, 44x44 pt minimum hit target)
+    - observation low [wrong-unit]
+      the size is declared in android_dp and Apple Human Interface Guidelines, 44x44 pt minimum hit target is written in ios_points. APEX does not convert between platform logical units or to a physical length
+FINDINGS  design.icons.registry — Icon registry and references
+    1 icon declared, 1 referenced by components
+    x defect high [button/default]
+      shows icon 'not-registered', which the registry does not declare
+    x defect medium [icon.x]
+      declares no accessibility label. An icon that carries meaning needs one; a decorative icon should be declared with an empty label rather than none.
+    - observation low [icon.x]
+      no Apple symbol name is declared for this icon
+    x defect high [icon.x]
+      names token 'space.gone', which does not resolve
+FINDINGS  design.components.states — Required component states
+    1 component, 3 required states checked
+    x defect high [button]
+      requires the 'pressed' state but declares no tokens for it
+    x defect high [button]
+      requires the 'disabled' state but declares no tokens for it
+    x defect high [button/default/label]
+      names token 'ok.not-a-token', which does not resolve
+    x defect medium [button/default]
+      names motion token 'ok.white', which is color, not duration
+    - observation informational [button]
+      declares 3 required states but names no state owner
+FINDINGS  design.flows.graph — Declared flow graphs
+    1 flow checked for missing references, unreachable destinations and the recovery paths they require
+    x defect high [checkout/ghost]
+      is an entry point that names no declared destination
+    x defect high [checkout/start]
+      transitions to 'nowhere', which the flow does not declare
+    x defect medium [checkout/orphan]
+      is declared but cannot be reached from any entry point
+    x defect high [checkout]
+      requires a destination of kind 'failure' and declares none
+    x defect high [checkout]
+      requires a destination of kind 'offline' and declares none
+FINDINGS  design.motion.policy — Declared motion policy
+    2 motion declarations evaluated against their own nominal limits
+    x defect high [press]
+      names 'ok.white', which is color, not duration
+    x defect high [sheet]
+      names 'space.six', which is dimension, not duration
+NOT EXECUTED  design.evidence.visual — Visual evidence records
+    1 evidence records are declared and none was loaded
+
+37 defect(s), 4 observation(s), 1 check(s) that established nothing.
+Established nothing: design.evidence.visual (not executed)
+
+- Every verdict is about what .apex/design.json and the token documents declare. APEX rendered no screen, opened no image, ran no simulator and ran no assistive technology.
+- A design system that passes every check here can still be hard to use: composition, hierarchy, density, iconographic consistency and perceived responsiveness are judgements, and Documentation/design/visual-review.md is the workflow for them.
+- Absence of an observation is never a pass for a check reported not_applicable, skipped or not_executed.
+
+$ echo $?
+1
+```
+<!-- /apex:example -->
+
+Native constants are previewed rather than written, and the Kotlin target
+excludes every `pt` token with its reason instead of converting it:
+[design-export.txt](Examples/design-export.txt) has both targets in full.
+
+
+The automated half ends there. For composition, hierarchy, density,
+iconographic consistency and perceived responsiveness there are thirteen
+questions and a structured record with a verdict per dimension and no number
+anywhere: [visual-review.md](Documentation/design/visual-review.md).
+
+See [Documentation/design/](Documentation/design/README.md), and
+[limitations.md](Documentation/design/limitations.md) for every boundary on one
+page. Six product-shape playbooks —
+[social feed, short-form video, messaging, fitness, audio streaming and
+productivity](Documentation/design/playbooks/README.md) — list the contracts
+worth declaring for each shape; they are advisory and APEX ships none of their
+values.
 
 ## Example output
 
@@ -789,13 +1064,13 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 125 sources)
+    swiftpm:.                          swift_package (swift, 147 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 102
-  test sources:       40  (files, not tests)
+  production sources: 116
+  test sources:       48  (files, not tests)
   unclassified:       6
   manifests:          22
 
@@ -824,15 +1099,15 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 120 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 120 discovered, 120 attempted, 120 passed, 0 failed, 0 skipped
+      All 142 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 142 discovered, 142 attempted, 142 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 120 discovered Swift files were type-checked; 107 were skipped with a reason recorded.
-      files: 120 discovered, 13 attempted, 13 passed, 0 failed, 107 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 13 of 142 discovered Swift files were type-checked; 129 were skipped with a reason recorded.
+      files: 142 discovered, 13 attempted, 13 passed, 0 failed, 129 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
-      Manifest declares 11 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDiscovery, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+      Manifest declares 12 targets (ApexBenchmark, ApexCLI, ApexCore, ApexDesign, ApexDiscovery, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
 
   NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
@@ -840,7 +1115,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             29 test source files discovered (files, not tests)
+             37 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -862,7 +1137,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-35 recorded limitations are hidden; run with --verbose or read the JSON report.
+36 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0
@@ -1194,12 +1469,13 @@ it to a public issue.
 | [Architecture](Documentation/architecture/overview.md) | Module graph, data flow, the process-execution seam |
 | [Planned modules](Documentation/architecture/modules.md) | The ten engineering capabilities and their evidence boundaries |
 | [Adapter development](Documentation/guides/adapter-development.md) | How to add an ecosystem, written from the two that exist |
-| [Sentinel](Documentation/sentinel/README.md) | The fifteen policy rules, the eight outcomes, severity versus evidence quality, and what an audit does not establish |
+| [Sentinel](Documentation/sentinel/README.md) | The policy rules — twenty-seven now, twelve of them the design rules — the eight outcomes, severity versus evidence quality, and what an audit does not establish |
 | [Sentinel adoption](Documentation/sentinel/adoption.md) | Baselines, suppressions and gating a policy in CI without hiding anything |
 | [Sentinel threat model](Documentation/sentinel/threat-model.md) | What APEX does with your files, how secrets are kept out of every output, and where the enforcement lives |
 | [Velocity and Efficiency](Documentation/performance/README.md) | Benchmarking: the metric catalogue, the statistics, comparison and budgets, what was measured, and the Apple and Android boundaries |
 | [Experience](Documentation/experience/README.md) | Fourteen pages: the trace format, the twenty-four invariants, instrumentation, the derived metrics, haptics, motion, gestures, rendering, images, playback, audio and camera, accessibility, accounts, and every limitation on one page |
-| [Decisions](Documentation/decisions/) | Sixteen ADRs, including why there are no dependencies, no score and no plugin system |
+| [Design](Documentation/design/README.md) | Eighteen pages and six playbooks: the token schema, the DTCG subset, the nine contract areas, native exports, screenshot evidence, the human visual review, what resolution cost, and every limitation on one page |
+| [Decisions](Documentation/decisions/) | Eighteen ADRs, including why there are no dependencies, no score and no plugin system |
 | [Building](Documentation/development/building.md) | Native and container workflows, the test suite, negative controls, the mutation table |
 | [AGENTS.md](AGENTS.md) | Engineering contract for AI coding agents |
 

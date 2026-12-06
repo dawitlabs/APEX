@@ -20,7 +20,29 @@ committed.
 Verification scratch is **not** written inside the project. It goes to a
 per-run directory under the system temporary directory, created with
 owner-only permissions, and is removed when the run returns. The only files
-APEX writes into a project are the evidence records and captured output above.
+APEX writes into a project are the evidence records and captured output above —
+and, on an explicit `apex design export --export-to <dir>`, the generated
+token files in the directory you name, each carrying APEX's generated header
+and never overwriting a file that lacks it.
+
+Two kinds of evidence are **declared by the project and read, never written**,
+each with its own schema version and each refused rather than partially read
+when the version is unknown:
+
+```
+.apex/
+├── benchmarks.json                     benchmark definitions, schema 1
+├── experience.json                     interaction contracts, schema 1
+├── design.json                         the design system, schema 1
+├── traces/*.json                       interaction traces, schema 1
+└── <paths design.json names>           token documents (DTCG), screenshot
+                                        evidence records (schema 1), review
+                                        records (schema 1)
+```
+
+Every path in those documents is project-relative, rejected if it is absolute,
+contains `..`, or resolves outside the project root once symlinks are
+resolved. None of them is executed, and none is rewritten by a read.
 
 ## Versioning
 

@@ -90,6 +90,30 @@ does not produce itself.
   are boundaries, and the native accessibility workflows are reported as
   unexecuted rather than passed.
 
+## Shipped — Design
+
+Design-system verification, and the second kind of evidence APEX does not
+produce itself.
+
+- One module, `ApexDesign`, reusing the contrast calculator and accessibility
+  standards from `ApexExperience`. A DTCG 2025.10 subset of ten token types,
+  deterministic resolution with cycle detection and per-value provenance,
+  themes and platform overrides, and units that never convert
+  ([ADR 0017](Documentation/decisions/0017-design-module-architecture.md)).
+- Twelve opt-in checks and twelve matching Sentinel rules, over tokens, brand
+  tokens, declared contrast, typography, platform units, spacing rhythm, touch
+  targets, icons, component states, flow graphs, nominal motion and screenshot
+  evidence. A defect fails; an observation about declared policy does not.
+- `apex design inspect | tokens validate | tokens resolve | audit | contrast |
+  export | compare | report`, five export targets of which one is compiled,
+  and a structured human review with thirteen dimensions and no score.
+- What Design does **not** do: render a screen, decode an image, capture a
+  screenshot, score anything, default an unresolved token, convert a unit,
+  compare pixels, ship a universal design value, or establish that an
+  interface looks good
+  ([ADR 0018](Documentation/decisions/0018-visual-comparison-boundary.md),
+  [limitations.md](Documentation/design/limitations.md)).
+
 ## Next — the Swift concurrency check Round 04 proposed and did not build
 
 Round 04's write-up proposed verifying Swift 6 strict concurrency and it was

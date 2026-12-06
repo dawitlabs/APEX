@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex rules list
-APEX 0.1.0 — 15 Sentinel rules
+APEX 0.1.0 — 27 Sentinel rules
 
 architecture
   arch.forbidden-import                 HIGH     any     lexical  (needs configuration)
@@ -37,6 +37,30 @@ supply chain
     Components commit a resolved-dependency lockfile
 
 configuration
+  design.brand-token                    HIGH     any     structured  (needs configuration)
+    A protected brand token is missing
+  design.component-contract             HIGH     any     structured  (needs configuration)
+    A component does not declare a state it requires
+  design.contrast-violation             HIGH     any     derived  (needs configuration)
+    A declared colour pair is below its declared contrast standard
+  design.flow-contract                  HIGH     any     structured  (needs configuration)
+    A declared flow names a destination it does not declare, or lacks a recovery path it requires
+  design.icon-reference                 HIGH     any     structured  (needs configuration)
+    An icon reference or declaration is incomplete
+  design.incompatible-unit              HIGH     any     structured  (needs configuration)
+    A declared dimension is in another platform's unit
+  design.layout-policy                  HIGH     any     structured  (needs configuration)
+    A required layout token is missing, or a spacing token cannot be compared with the declared rhythm
+  design.missing-evidence               MEDIUM   any     structured  (needs configuration)
+    Declared visual evidence is missing or inconsistent
+  design.motion-policy                  MEDIUM   any     structured  (needs configuration)
+    A motion declaration names the wrong kind of token, or exceeds its own nominal limit
+  design.touch-target                   HIGH     any     derived  (needs configuration)
+    A declared touch target is below its declared standard
+  design.typography-contract            HIGH     any     structured  (needs configuration)
+    A typography contract is not satisfied by its token
+  design.unresolved-token               HIGH     any     structured  (needs configuration)
+    A declared design token does not resolve
   experience.evidence-incomplete        MEDIUM   any     structured  (needs configuration)
     Declared interaction evidence is missing, malformed or weaker than required
   experience.lifecycle-violation        HIGH     any     structured  (needs configuration)

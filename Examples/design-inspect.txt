@@ -1,0 +1,36 @@
+# What a project declares, and what APEX could resolve from it. The counts come from the documents; nothing here is rendered, and nothing is judged.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex design inspect /workspace/Fixtures/DesignSystemProject
+apex 0.1.0 — design system
+System:     Ledger 0.4.0 (example.ledger)
+Brand:      Ledger, 2 protected token(s)
+Platforms:  Apple
+Documents:  tokens/primitives.json, tokens/semantic.json
+
+Tokens:     61 resolved of 61 declared — COMPLETE
+            45 literal, 16 through an alias
+            color         25
+            dimension     19
+            number        2
+            fontFamily    2
+            fontWeight    3
+            duration      3
+            cubicBezier   2
+            typography    3
+            shadow        1
+            border        1
+
+Themes:     dark (dark, 3 override(s))
+Contracts:  2 typography, 4 colour pair(s), 2 component(s), 2 icon(s), 1 flow(s), 2 motion
+Layout:     1 rhythm(s), 1 touch target(s), 2 required inset token(s)
+Evidence:   evidence/baseline.json
+
+Nothing here is a judgement about the design. This is what the project declares and what APEX could resolve from it.
+
+$ echo $?
+0

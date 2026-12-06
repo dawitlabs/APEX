@@ -300,6 +300,16 @@ wrong:
 - **Fewer benchmarks is lost coverage**, and `compare` exits 1 for it. That is
   not a clean comparison.
 
+## When this is the wrong skill
+
+`apex audit` ships twelve `design.*` rules, so a policy audit on a project with
+a design system reports design findings. They read `.apex/design.json`, its
+token documents and its evidence records, and the vocabulary around them —
+defect against observation, four outcomes that establish nothing, units that do
+not convert, what a screenshot comparison does not establish — is the
+`apex-design` skill's. Load that one for anything about tokens, contrast,
+component states, exports or visual evidence.
+
 ## Reporting back
 
 State these separately, and omit none of them:

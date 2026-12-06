@@ -1,0 +1,51 @@
+# Twelve checks over a clean design system. Two observations rather than defects: an off-grid spacing token and a Dynamic Type claim a point value cannot establish. Exits 0, and still prints what the audit does not establish.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex design audit /workspace/Fixtures/DesignSystemProject
+apex 0.1.0 — design audit
+System:   Ledger 0.4.0 (example.ledger)
+Tokens:   61 of 61 resolved — COMPLETE
+          theme dark: 61 of 61 — COMPLETE
+
+PASSED  design.tokens.resolution — Token resolution
+    61 of 61 tokens resolved, 16 through an alias
+PASSED  design.brand.protected-tokens — Protected brand tokens
+    2 protected tokens checked across 1 theme
+PASSED  design.color.contrast — Declared colour-pair contrast
+    4 declared pairs evaluated from 4 declarations
+PASSED  design.typography.contracts — Typography contracts
+    2 typography contracts evaluated
+    - observation informational [body-copy]
+      Dynamic Type cannot be established from a point value: on Apple platforms scaling is a property of the text style the view uses
+PASSED  design.units.platform — Platform unit compatibility
+    6 dimensions checked against the platform their contract declares
+PASSED  design.layout.rhythm — Spacing rhythm
+    8 spacing and inset tokens checked
+    - observation low [space.optical-nudge]
+      is not a whole multiple of the declared 4pt step
+      6pt is 1.5 steps
+PASSED  design.layout.touch-targets — Declared touch targets
+    1 touch target evaluated from 1 declaration
+PASSED  design.icons.registry — Icon registry and references
+    2 icons declared, 1 referenced by components
+PASSED  design.components.states — Required component states
+    2 components, 5 required states checked
+PASSED  design.flows.graph — Declared flow graphs
+    1 flow checked for missing references, unreachable destinations and the recovery paths they require
+PASSED  design.motion.policy — Declared motion policy
+    2 motion declarations evaluated against their own nominal limits
+PASSED  design.evidence.visual — Visual evidence records
+    3 captures across 1 record validated for internal consistency
+
+0 defect(s), 2 observation(s), 0 check(s) that established nothing.
+
+- Every verdict is about what .apex/design.json and the token documents declare. APEX rendered no screen, opened no image, ran no simulator and ran no assistive technology.
+- A design system that passes every check here can still be hard to use: composition, hierarchy, density, iconographic consistency and perceived responsiveness are judgements, and Documentation/design/visual-review.md is the workflow for them.
+- Absence of an observation is never a pass for a check reported not_applicable, skipped or not_executed.
+
+$ echo $?
+0

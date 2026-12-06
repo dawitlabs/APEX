@@ -142,7 +142,7 @@
             "apexSeverity" : "medium"
           },
           "ruleId" : "supply.insecure-repository",
-          "ruleIndex" : 13
+          "ruleIndex" : 25
         }
       ],
       "tool" : {
@@ -271,6 +271,246 @@
               },
               "shortDescription" : {
                 "text" : "Declared layers form no dependency cycle"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A protected brand token is missing. This rule does not establish: Brand preservation beyond token identity — whether the result still looks like the brand — is a judgement and is not evaluated here."
+              },
+              "id" : "design.brand-token",
+              "name" : "DesignBrandToken",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A protected brand token is missing"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A component does not declare a state it requires. This rule does not establish: A declared state is not an implemented state. Whether the built component renders it, announces it to a screen reader or can be reached by keyboard needs the application and a device. APEX reads no view code. A component implemented without its declared tokens is not visible here."
+              },
+              "id" : "design.component-contract",
+              "name" : "DesignComponentContract",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A component does not declare a state it requires"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A declared colour pair is below its declared contrast standard. This rule does not establish: Computed from two declared sRGB values. It is not the contrast of anything rendered: a gradient, an image, an overlay, a blur, a blend mode or a wide-gamut display behind these colours changes the answer and none of them is declared in a token file. A palette satisfying every declared pair does not make an application WCAG-conformant. Conformance is a property of rendered content, and most of an application's colour combinations are not in this list. APEX pairs no tokens by itself. A combination the owner did not declare was not examined, so absence of a finding covers only the declared pairs."
+              },
+              "id" : "design.contrast-violation",
+              "name" : "DesignContrastViolation",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A declared colour pair is below its declared contrast standard"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A declared flow names a destination it does not declare, or lacks a recovery path it requires. This rule does not establish: A connected graph is not an intuitive application. Discoverability, cognitive load and task completion need users. This graph is what the owner declared, not what the application does. APEX did not read the navigation code."
+              },
+              "id" : "design.flow-contract",
+              "name" : "DesignFlowContract",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A declared flow names a destination it does not declare, or lacks a recovery path it requires"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "An icon reference or declaration is incomplete. This rule does not establish: Declared stroke widths being equal is not optical consistency, and differing widths are not inconsistency: optical weight depends on the drawing. APEX does not know whether a named SF Symbol or Material Symbol exists: availability depends on the OS version, and a guessed table would be wrong on some device."
+              },
+              "id" : "design.icon-reference",
+              "name" : "DesignIconReference",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "An icon reference or declaration is incomplete"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A declared dimension is in another platform's unit. This rule does not establish: This is about the unit a token is written in, not about the size anything renders at. A device's scale factor, which decides the physical size, is not in a token file."
+              },
+              "id" : "design.incompatible-unit",
+              "name" : "DesignIncompatibleUnit",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A declared dimension is in another platform's unit"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A required layout token is missing, or a spacing token cannot be compared with the declared rhythm. This rule does not establish: Alignment, density, visual hierarchy and whether a layout actually breathes are not computable from spacing tokens. Overflow and clipping need rendered geometry, which APEX does not have. APEX requires no grid. A four-point and an eight-point system are both correct, and so is neither."
+              },
+              "id" : "design.layout-policy",
+              "name" : "DesignLayoutPolicy",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A required layout token is missing, or a spacing token cannot be compared with the declared rhythm"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "Declared visual evidence is missing or inconsistent. This rule does not establish: This validates metadata. APEX captured nothing, decoded no image and compared no pixels. A consistent record is not a good screenshot, and a pixel-identical capture is not evidence of good design."
+              },
+              "id" : "design.missing-evidence",
+              "name" : "DesignMissingEvidence",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "Declared visual evidence is missing or inconsistent"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A motion declaration names the wrong kind of token, or exceeds its own nominal limit. This rule does not establish: Nominal, not measured: a duration token is the number in the file, not the time an animation took on a device. A measured figure comes from an ApexExperience trace. No verdict here is about smoothness. A dropped frame is not visible in a duration token, and APEX ships no rule that a frame over any threshold was dropped."
+              },
+              "id" : "design.motion-policy",
+              "name" : "DesignMotionPolicy",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A motion declaration names the wrong kind of token, or exceeds its own nominal limit"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A declared touch target is below its declared standard. This rule does not establish: A declared size is not a hit area: a view's gesture region, its insets and anything overlapping it decide what a finger can reach, and none of that is in a token file. Apple, Material and WCAG state their minima in units that do not convert. APEX compares each declaration only against the standard it names."
+              },
+              "id" : "design.touch-target",
+              "name" : "DesignTouchTarget",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A declared touch target is below its declared standard"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A typography contract is not satisfied by its token. This rule does not establish: A valid typography token is not readable text. Rendered line length, hyphenation, the font's actual metrics, localized expansion and the font being installed at all are outside a token file. APEX does not check that a declared family exists on any device, and Dynamic Type cannot be established from a point value: on Apple platforms scaling is a property of the text style the view uses."
+              },
+              "id" : "design.typography-contract",
+              "name" : "DesignTypographyContract",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A typography contract is not satisfied by its token"
+              }
+            },
+            {
+              "defaultConfiguration" : {
+                "level" : "warning"
+              },
+              "fullDescription" : {
+                "text" : "A declared design token does not resolve. This rule does not establish: A resolved token is a value the documents declare. Whether the application uses it, and what it renders as, is not established here. APEX parses the subset of DTCG 2025.10 documented in Documentation/design/dtcg-subset.md. A token of a type outside that subset is reported as unsupported, which is also not a pass."
+              },
+              "id" : "design.unresolved-token",
+              "name" : "DesignUnresolvedToken",
+              "properties" : {
+                "apexRuleVersion" : 1,
+                "category" : "configuration",
+                "tags" : [
+                  "configuration"
+                ]
+              },
+              "shortDescription" : {
+                "text" : "A declared design token does not resolve"
               }
             },
             {
