@@ -384,6 +384,31 @@ heading ecosystem-help.txt "The ecosystem and intelligence help, generated from 
 capture ecosystem-help.txt "${APEX}" --help ecosystem
 capture ecosystem-help.txt "${APEX}" --help intelligence
 
+# -----------------------------------------------------------------------------
+# Release certification
+# -----------------------------------------------------------------------------
+
+RC="${REPO}/Fixtures/ReleaseCandidateProject"
+RC_BROKEN="${REPO}/Fixtures/BrokenReleaseCandidate"
+
+heading certify-plan.txt "What genuine native verification would take, and what this host can actually do. Seventeen steps, each with its blocker, its owner, its commands and whether it costs money. Nothing is installed and nothing is dispatched; the command always exits 0."
+capture certify-plan.txt "${APEX}" certify plan "${RC}"
+
+heading certify-gate.txt "The demonstration candidate against its own internal_testing policy, on portable evidence: a SwiftPM build, host-process tests and a recomputed artifact digest. The assurance statement at the end is what a pass means, and it is not store approval."
+capture certify-gate.txt "${APEX}" certify gate "${RC}" --stage internal_testing
+
+heading certify-gate-production.txt "The same candidate at production, which fails — and must. physical_device_testing and signature_verified report unsupported because this host has no device and no signing toolchain, and a mandatory requirement with unsupported fails the gate rather than passing with a caveat."
+capture certify-gate-production.txt "${APEX}" certify gate "${RC}" --stage production
+
+heading certify-gate-broken.txt "Every way a release candidate can fail, in one fixture: a build that never ran, a test record with zero executed tests, a digest that does not match the bytes on disk, a dirty working tree, an expired waiver and a report nobody passed in. Each failure names its own reason. Exits 1."
+capture certify-gate-broken.txt "${APEX}" certify gate "${RC_BROKEN}" --stage internal_testing
+
+heading certify-inspect-refused.txt "An artifact APEX refuses to read, and why. The refusal is the answer: nothing was extracted, nothing was guessed, and the exit code is 1."
+capture certify-inspect-refused.txt "${APEX}" certify inspect "${RC}/artifacts/ledger-1.4.0.bin"
+
+heading certify-help.txt "The certify help, generated from the binary."
+capture certify-help.txt "${APEX}" --help certify
+
 heading experience-authorization.txt "The authorization contract: a grant used and then withdrawn is verified; a route with no grant, a withdrawn consent spent afterwards and one account's grant used for another are three critical violations, with both account identifiers hashed."
 capture experience-authorization.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/authorization-verified.json"
 capture experience-authorization.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/authorization-violations.json"
@@ -403,6 +428,8 @@ GENERATED=(
     ecosystem-audit.txt ecosystem-help.txt
     intelligence-metrics.txt intelligence-validate.txt
     intelligence-validate-broken.txt experience-authorization.txt
+    certify-plan.txt certify-gate.txt certify-gate-production.txt
+    certify-gate-broken.txt certify-inspect-refused.txt certify-help.txt
 )
 for file in "${GENERATED[@]}"; do normalize "${file}"; done
 
