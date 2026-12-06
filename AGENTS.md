@@ -225,6 +225,53 @@ Before quoting a figure for this repository, read
 it records the conditions, the two-run variation of about 25% on the
 maintainer's machine, and the confounds in the one optimization that was made.
 
+## Using APEX's interaction evidence
+
+`apex experience` reads a trace the project's own instrumentation wrote. It is
+the only evidence in APEX that APEX did not produce, and it runs nothing ever —
+there is no authorization flag, because there is nothing to authorize.
+
+```sh
+apex experience contracts --invariants       # what can be declared, and what each needs
+apex experience validate . --file traces/checkout.json
+apex experience measure . --file traces/checkout.json
+apex experience synthesize --output /tmp/t.json   # a reproducible trace, declared synthetic
+```
+
+Five rules for reporting what it says. Each one is a sentence an agent is
+likely to write wrongly:
+
+1. **"APEX verified the trace", not "APEX verified the application."** Every
+   import rewrites the effective provenance to `imported` and keeps the
+   producer's claim. A trace establishes what it reports, and nothing about
+   what it omits: APEX cannot tell whether the producer recorded everything
+   that happened.
+2. **Never say a haptic fired, a frame was displayed, a sound was heard or an
+   image was seen.** A `haptic.emitted` is a request the application recorded.
+   A `playback.ready` is a callback. Say "the application recorded emitting
+   feedback", which is both shorter and true.
+3. **Absence of a finding is not a pass.** Five outcomes are not a pass and all
+   five exit non-zero: `violations`, `inconclusive`, `not_applicable`,
+   `no_invariant_declared`, `evidence_defective`. "No violations" on a scenario
+   no contract claims means nothing was checked. Quote the outcome.
+4. **A trace-derived number is not a host-process measurement and not a device
+   measurement.** Every one is labelled `trace_derived` /
+   `interaction_trace`, and `PerformanceComparator` refuses to compare across
+   methods. One iteration is one recorded run of a scenario under conditions
+   APEX cannot see.
+5. **A missing metric is `unavailable` with a reason, never zero**, and with
+   `requiredMetrics` declared it is also a high-severity violation. Do not
+   report a gap as a good number.
+
+Accessibility has its own trap: a `requires_native_verification` requirement is
+**unexecuted** — not passed, not failed, not skipped. APEX ran no screen reader
+and nothing it could run would tell the truth about one. Never write that a
+screen is accessible because a policy's computed requirements were satisfied.
+
+Owner identifiers never appear in a report: they print as `<scope>:<12 hex>`.
+Do not attempt to recover one, and prefer `--redact` for a trace leaving the
+machine, which withholds every ownership verdict and says so.
+
 ## Authorization
 
 Evaluating a manifest, building, running tests, or running a benchmark executes
@@ -299,8 +346,9 @@ outside a container.
 - A gate you have never seen fail is not a gate. Break what it watches, watch it
   go red, then restore the file **from a copy you made**, never with
   `git checkout -- <path>`, which throws away uncommitted work.
-  `./scripts/mutation-tests.sh` does this for fourteen bypasses, six in
-  Sentinel and eight in the performance engine, and it refuses to count a
+  `./scripts/mutation-tests.sh` does this for twenty-three bypasses — six in
+  Sentinel, eight in the performance engine, eight in Experience and one in the
+  spawner — and it refuses to count a
   mutation that did not compile or a filter that selected no test: a zero-test
   mutation run is an invalid control, not a pass.
 

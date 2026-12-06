@@ -23,7 +23,7 @@ error while loading shared libraries: libswiftSwiftOnoneSupport.so: cannot open 
 That is expected. See
 [Documentation/development/building.md](Documentation/development/building.md).
 
-## The four mistakes to avoid in this repository
+## The five mistakes to avoid in this repository
 
 1. **Reporting a test run you did not read.** `swift test` prints `Executed N
    tests` three times per suite in XCTest and once more for Swift Testing.
@@ -37,7 +37,12 @@ That is expected. See
    `scripts/generate-examples.sh`, which also splices the README's blocks
    between their `<!-- apex:example ... -->` markers. Regenerate them; do not
    hand-edit them, and do not invent output.
-4. **Writing "works" where the truth is "implemented".** The Kotlin adapter
+4. **Calling an uncompiled example compiled.** `Examples/instrumentation/`
+   holds two native sketches that have **never been built** on this host —
+   there is no Xcode, no iOS SDK, no `kotlinc`, no Gradle, no JVM. The portable
+   producer lives in `Tests/ApexTests/PortableProducerExample.swift` precisely
+   so that the one claim of execution can be true, and four tests drive it.
+5. **Writing "works" where the truth is "implemented".** The Kotlin adapter
    compiles, is unit-tested, and its toolchain-dependent checks have never run
    on this host: there is no `kotlinc`, no Gradle and no JVM on `PATH`. Four
    tests are `.enabled(if: kotlinToolchainAvailable)` and report as skipped.
@@ -46,12 +51,14 @@ That is expected. See
 
 ## The targets
 
-Ten. Three splits matter, and none is an adapter: `ApexReporting` does not
+Eleven. Four splits matter, and none is an adapter: `ApexReporting` does not
 depend on `ApexVerification` or `ApexBenchmark`, so the module that renders
 evidence cannot run a process; `ApexSentinel` does not either, so the engine
-that evaluates policy rules cannot run one; and `ApexPerformance` does not, so
+that evaluates policy rules cannot run one; `ApexPerformance` does not, so
 a benchmark can be loaded, validated, compared and budgeted by code that cannot
-spawn anything. `ApexBenchmark` is the only module that spawns and reaps.
+spawn anything; and `ApexExperience` does not, so an interaction trace can be
+imported, bounded, validated, measured and judged by code that cannot spawn
+anything either. `ApexBenchmark` is the only module that spawns and reaps.
 
 A rule's `RuleContext` carries no process runner at all. That is an
 architectural restriction, not an impossibility: Foundation is importable and
@@ -69,9 +76,35 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
 ```
 
 This graph is enforced, not described: `.apex/config.json` declares it as
-ten layers and 59 forbidden edges, `arch.forbidden-import` and
+eleven layers and 73 forbidden edges — derived from the manifest by
+`scripts/generate-architecture-policy.sh`, not hand-written —
+`arch.forbidden-import` and
 `arch.layer-cycle` are mandatory, and `apex audit` fails the gate on a
 crossing. Run it before claiming a dependency change is clean.
+
+`ApexExperience` is the one module that reads evidence APEX did not produce.
+Five things follow, and getting any of them wrong is the characteristic mistake
+here: **every import rewrites the effective provenance to `imported`** and keeps
+the producer's claim; **an emitted event is never proof of physical output**, so
+a haptic event is a request and a readiness callback is a callback; **every
+invariant is opt-in**, so absence of a finding is not a pass and five outcomes
+exist that are not one; **every derived number is `trace_derived` /
+`interaction_trace`** and cannot be compared with a host-process measurement;
+and **a metric the events cannot yield is `unavailable` with the missing event
+named, never zero**. Read
+[ADR 0016](Documentation/decisions/0016-interaction-evidence-module.md) and
+[Documentation/experience/limitations.md](Documentation/experience/limitations.md)
+before writing a sentence about what a trace establishes. APEX's own repository
+declares no `.apex/experience.json`, because it has no interactions: both
+Experience rules correctly report `not_applicable` on it, and the demonstration
+lives in `Fixtures/InteractionProject`, whose audit genuinely fails.
+
+Nothing universal is shipped here and nothing should be added: no haptic
+strength score, no spring constants, no touch-target minimum, no rule that a
+frame over 16.67 ms was dropped, and no parser for a native trace format.
+Refresh rates vary, Apple and Material and WCAG disagree on target size in
+units that do not convert, and a guessed binary parser produces confident
+numbers that are wrong.
 
 A check belongs in `ApexSwift` or `ApexKotlin`. So does an ecosystem-specific
 rule. Nothing in `ApexCore`, `ApexVerification`, `ApexSentinel`,
@@ -89,8 +122,9 @@ bounded and refuses anything outside the project root.
   tests, so `N tests passed` with four Kotlin toolchain tests excluded by
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
 - For a change to Sentinel or to the performance engine,
-  `./scripts/mutation-tests.sh` as well. It breaks each of fourteen guards —
-  six in Sentinel, eight in Velocity and Efficiency — and fails if the suite
+  `./scripts/mutation-tests.sh` as well. It breaks each of twenty-three
+  guards — six in Sentinel, eight in Velocity and Efficiency, eight in
+  Experience, one in the spawner — and fails if the suite
   does not go red. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its
@@ -123,7 +157,7 @@ overall score, no runtime adapter discovery. Reversing one of those is a new
 ADR, not an edit.
 
 For Sentinel specifically: a rule's worth is its evidence, not its existence.
-Thirteen rules with stated limitations beat fifty heuristics, and
+Fifteen rules with stated limitations beat fifty heuristics, and
 [ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)
 already records which attractive rules were deferred and why — force unwrapping
 (`!` is ambiguous without types), concurrency escape hatches (Round 04), and

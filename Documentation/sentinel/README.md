@@ -20,10 +20,11 @@ one drifts.
 
 ## What Sentinel is
 
-Thirteen rules over five categories, chosen for evidence quality rather than
-count. The brief asked for roughly 8 to 12; thirteen is what survived, and two
+Fifteen rules over six categories, chosen for evidence quality rather than
+count. The brief asked for roughly 8 to 12; thirteen survived it, two
 candidates were dropped rather than shipped weak (see
-[ADR 0013](../decisions/0013-lexical-source-analysis-boundary.md)).
+[ADR 0013](../decisions/0013-lexical-source-analysis-boundary.md)), and
+Experience added two rather than a dozen.
 
 | Category | Rules |
 | --- | --- |
@@ -31,12 +32,20 @@ candidates were dropped rather than shipped weak (see
 | security | Android cleartext and debuggable, Apple ATS, credentials in URLs |
 | supply_chain | wrapper checksum and distribution transport, repository transport, lockfiles |
 | configuration | suppressions are current and scoped; required verification has evidence |
+| experience | declared interaction invariants are not violated; interaction evidence can support a verdict |
+
+Both Experience rules require configuration, so neither fires on a project that
+declares no contract, and both report `not_applicable` on APEX's own
+repository, which has no interactions. The second one exists because the
+dangerous failure is not a violation: it is a green audit that is green because
+the evidence never arrived. See
+[Documentation/experience/](../experience/README.md).
 
 ## What Sentinel is not
 
 - **Not an application-security audit.** It reads configuration and source
   text. It does no taint analysis, no dataflow, no reachability. A clean audit
-  says the thirteen rules found nothing, and nothing more.
+  says the fifteen rules found nothing, and nothing more.
 - **Not a CVE audit.** There is no advisory source and no network access, so
   no rule claims a dependency is vulnerable.
 - **Not a scanner.** Nothing is sent anywhere, no credential is tested against
@@ -151,3 +160,4 @@ paths, `..` traversal and symlinks leaving the project root are refused.
 - [Threat model](threat-model.md)
 - [ADR 0012: a rule engine beside verification](../decisions/0012-sentinel-rule-engine.md)
 - [ADR 0013: the boundary of lexical source analysis](../decisions/0013-lexical-source-analysis-boundary.md)
+- [ADR 0016: one module for interaction and media evidence](../decisions/0016-interaction-evidence-module.md)
