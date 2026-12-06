@@ -453,6 +453,83 @@ jobs:
             revoked-authorization-reusable cross-account-authorization-ignored \
             report-markdown-escaping-bypassed
 
+      - name: A release gate passes one stage, fails another, and refuses without a policy
+        run: |
+          set -euo pipefail
+          .build/release/apex certify gate Fixtures/ReleaseCandidateProject --stage internal_testing
+          if .build/release/apex certify gate Fixtures/ReleaseCandidateProject --stage production; then
+            echo "a production gate passed on a host with no device and no signing toolchain"
+            exit 1
+          fi
+          if .build/release/apex certify gate Fixtures/BrokenReleaseCandidate --stage internal_testing; then
+            echo "the broken release candidate passed its gate"
+            exit 1
+          fi
+          # No policy at all is a usage error, not a pass: APEX declares no
+          # .apex/release.json of its own.
+          code=0
+          .build/release/apex certify gate . --stage production || code=$?
+          test "${code}" -eq 2
+
+      - name: A hostile artifact is refused, and its contents are not read
+        run: |
+          set -euo pipefail
+          code=0
+          .build/release/apex certify inspect Fixtures/ReleaseCandidateProject/artifacts/ledger-1.4.0.bin > out.txt || code=$?
+          test "${code}" -eq 1
+          grep -qF 'not a ZIP archive APEX can read' out.txt
+          # The plan names its blockers and costs rather than installing anything.
+          .build/release/apex certify plan . > plan.txt
+          grep -qF 'unsupported' plan.txt
+
+      # Eight ways somebody could make a release gate approve a build it has no
+      # evidence for, plus the two artifact-reading boundaries it rests on.
+      - name: Certification gates fail when broken
+        run: |
+          RUNNER=env ./scripts/mutation-tests.sh \
+            certification-mandatory-requirement-ignored certification-zero-tests-accepted \
+            certification-unsupported-counts-as-pass certification-expired-waiver-applies \
+            certification-declared-digest-accepted certification-dirty-tree-ignored \
+            certification-imported-evidence-counts-as-local certification-hostile-archive-still-read \
+            certification-unsafe-entry-name-allowed certification-terminal-escaping-bypassed
+
+      # Terminal output is the other trust boundary, and the one Round 06 left
+      # open. A project name must not be able to drive the reader's terminal.
+      - name: Untrusted text cannot drive the terminal
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cp -R Fixtures/BrokenEcosystemProject/. "${work}/"
+          # The escapes are written as JSON escapes, which is the only way a
+          # control byte reaches a string in a valid document: \u001b for ESC
+          # and \u0007 for the BEL that terminates an OSC sequence.
+          python3 - "${work}/.apex/config.json" <<'PY'
+          import sys
+          path = sys.argv[1]
+          text = open(path).read()
+          old = '"name": "BrokenEcosystemFixture"'
+          assert text.count(old) == 1, "the fixture's project name moved"
+          payload = r"Demo\u001b[2J\u001b]8;;http://example.invalid\u0007click\u001b]8;;\u0007"
+          open(path, "w").write(text.replace(old, '"name": "%s"' % payload))
+          PY
+          .build/release/apex ecosystem validate "${work}" > report.txt || true
+          # The positive control: the value did reach the report, so the
+          # absences below are the boundary working rather than nothing printed.
+          grep -qF 'click' report.txt
+          if grep -qF "$(printf '\033')" report.txt; then
+            echo "project text put an escape sequence into a terminal report"
+            exit 1
+          fi
+          if grep -qF "$(printf '\a')" report.txt; then
+            echo "project text put a BEL into a terminal report"
+            exit 1
+          fi
+
+      # The test counts in every report must come from the toolchain's own
+      # structured output, not from a transcript XCTest prints three times.
+      - name: Test counts reconcile against the xUnit output
+        run: ./scripts/test-accounting.sh
+
       # The documentation examples must be reproducible from this binary. The
       # script regenerates them into a temporary directory, normalizes the
       # fields that differ between two identical runs, and diffs the result

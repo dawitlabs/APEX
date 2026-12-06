@@ -14,6 +14,14 @@
 # Mutations are restored from a file copy, never from git: `git checkout --`
 # would also discard uncommitted work in the same file.
 #
+# Every mutant is compiled into its own scratch tree, never `.build`. Before
+# Round 07 the mutants were built where `swift build` builds, so a run that
+# restored every source file still left `.build/debug/apex` and the test bundle
+# holding compiled mutated behaviour: a binary that looked like the one the
+# repository's own gates had just approved and was not. The run now ends by
+# rebuilding the ordinary binary from the restored sources and printing its
+# SHA-256, and the mutant tree is deleted.
+#
 # Usage: ./scripts/mutation-tests.sh [name ...]
 set -uo pipefail
 
@@ -21,6 +29,9 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 BACKUP="$(mktemp -d)"
 RUNNER="${RUNNER:-./scripts/swift-docker.sh}"
+# Mutants compile here. Relative, because the path is used inside the container
+# where the repository is mounted at a different prefix.
+MUTANT_SCRATCH="${APEX_MUTATION_SCRATCH:-.build/mutants}"
 
 restore() {
     local relative saved
@@ -35,7 +46,14 @@ restore() {
     MUTATED=()
 }
 
-trap 'restore; rm -rf "$BACKUP"' EXIT INT TERM
+# The mutant tree goes with the backup: nothing a mutation compiled outlives
+# the run.
+cleanup() {
+    restore
+    rm -rf "$BACKUP"
+    rm -rf "$ROOT/$MUTANT_SCRATCH"
+}
+trap cleanup EXIT INT TERM
 
 MUTATED=()
 
@@ -90,7 +108,10 @@ check() {
         return
     fi
     local log="$BACKUP/$name.log"
-    $RUNNER swift test --filter "$filter" > "$log" 2>&1
+    # --scratch-path keeps every mutant object out of .build/debug, so the
+    # binary the repository's gates approved is never overwritten by one
+    # carrying a deliberate bypass.
+    $RUNNER swift test --scratch-path "$MUTANT_SCRATCH" --filter "$filter" > "$log" 2>&1
     local code=$?
 
     # A mutation that will not compile demonstrates nothing: the suite "failed",
@@ -495,10 +516,12 @@ fi
 if selected invalid-model-metadata-accepted; then
     mutate Sources/ApexEcosystem/IntelligenceValidation.swift \
         'case .artifactAbsent, .artifactIsDirectory, .inputSchemaMissing,
-             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared:
+             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared,
+             .digestNotComputed:
             return true' \
         'case .artifactSizeMismatch, .artifactAbsent, .artifactIsDirectory, .inputSchemaMissing,
-             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared:
+             .outputSchemaMissing, .noWorkloadDeclared, .processingBoundaryUndeclared,
+             .digestNotComputed:
             return true'
     check invalid-model-metadata-accepted "IntelligenceEvidenceTests|EcosystemCLITests" \
         "A declared model artifact whose byte count does not match the file on disk is no longer a defect, so a document describing a different model validates."
@@ -543,6 +566,158 @@ if selected report-markdown-escaping-bypassed; then
         var result = ""'
     check report-markdown-escaping-bypassed "SafeTextTests|EcosystemCLITests" \
         "Text out of the inspected project reaches a Markdown report unescaped, so a committed path can put a link, a table column or raw HTML into a report attached to a pull request."
+fi
+
+# --- release certification ----------------------------------------------------
+#
+# Eight ways somebody could make `apex certify gate` approve a release it has
+# no evidence for, plus the two boundaries the artifact readers rest on. Each
+# one is a single edit a reviewer might wave through.
+
+if selected certification-mandatory-requirement-ignored; then
+    mutate Sources/ApexCertification/CertificationGate.swift \
+        '    public var blockers: [RequirementResult] {
+        results.filter { $0.mandatory && !$0.outcome.satisfiesMandatory }
+    }' \
+        '    public var blockers: [RequirementResult] {
+        []
+    }'
+    check certification-mandatory-requirement-ignored "CertificationGateTests|CertifyCLITests" \
+        "A mandatory requirement that did not pass stops blocking the gate, so every release passes whatever its evidence says."
+fi
+
+if selected certification-zero-tests-accepted; then
+    mutate Sources/ApexCertification/CertificationEvidence.swift \
+        '    public var satisfiesNonzeroExecution: Bool {
+        guard let executed else { return false }
+        return executed > 0
+    }' \
+        '    public var satisfiesNonzeroExecution: Bool {
+        true
+    }'
+    check certification-zero-tests-accepted "CertificationGateTests|CertifyCLITests" \
+        "A test record reporting zero executed tests satisfies a requirement that tests have run, so a suite that skipped everything certifies a release."
+fi
+
+if selected certification-unsupported-counts-as-pass; then
+    mutate Sources/ApexCertification/CertificationGate.swift \
+        '    public var satisfiesMandatory: Bool { self == .passed || self == .waived }' \
+        '    public var satisfiesMandatory: Bool { self != .failed }'
+    check certification-unsupported-counts-as-pass "CertificationGateTests|CertifyCLITests" \
+        "An outcome this host could not establish counts as a pass, so a production gate succeeds on a machine with no Xcode, no device and no signing tool."
+fi
+
+if selected certification-expired-waiver-applies; then
+    mutate Sources/ApexCertification/CertificationEvidence.swift \
+        '        guard instant < expiresAt else { return false }
+        return stages.isEmpty || stages.contains(stage)' \
+        '        return stages.isEmpty || stages.contains(stage)'
+    check certification-expired-waiver-applies "CertificationGateTests" \
+        "A waiver stays in force past its expiry, so an exception accepted once never has to be reviewed again."
+fi
+
+if selected certification-declared-digest-accepted; then
+    mutate Sources/ApexCertification/CertificationGate.swift \
+        '            case .absent, .declared:
+                return result(
+                    .incomplete,
+                    "no digest was computed for the artifact, so the declared one establishes nothing about its bytes"
+                )' \
+        '            case .absent, .declared:
+                return result(
+                    .passed,
+                    "no digest was computed for the artifact, so the declared one establishes nothing about its bytes"
+                )'
+    check certification-declared-digest-accepted "CertificationGateTests" \
+        "A digest nobody recomputed satisfies the digest requirement, so a document claiming the right hash is enough to certify any bytes."
+fi
+
+if selected certification-dirty-tree-ignored; then
+    mutate Sources/ApexCertification/CertificationGate.swift \
+        '            if candidate.source.dirty == true {
+                return result(
+                    .failed,
+                    "the working tree was dirty when this evidence was recorded, so the artifact cannot be attributed to \(revision)",' \
+        '            if candidate.source.dirty == false {
+                return result(
+                    .failed,
+                    "the working tree was dirty when this evidence was recorded, so the artifact cannot be attributed to \(revision)",'
+    check certification-dirty-tree-ignored "CertificationGateTests|CertifyCLITests" \
+        "An artifact built from a dirty working tree satisfies source correspondence, so a release is attributed to a revision it cannot be rebuilt from."
+fi
+
+if selected certification-imported-evidence-counts-as-local; then
+    mutate Sources/ApexCertification/CertificationEvidence.swift \
+        '    public var isLocallyExecuted: Bool { self == .localExecution }' \
+        '    public var isLocallyExecuted: Bool { self != .declared }'
+    check certification-imported-evidence-counts-as-local "CertificationGateTests" \
+        "Evidence that arrived as a document counts as evidence APEX executed, so a requireLocalExecution requirement is satisfied by a file somebody wrote."
+fi
+
+if selected certification-hostile-archive-still-read; then
+    mutate Sources/ApexCertification/ArchiveInventory.swift \
+        '        case .pathTraversal, .absolutePath, .windowsAbsolutePath, .symlink,
+             .duplicateEntry, .entryCountExceeded, .uncompressedSizeExceeded,
+             .compressionRatioExceeded, .unsafeEntryName, .malformedMetadata,
+             .archiveTooLarge, .inconsistentMetadata:
+            return true
+        case .nestedArchive:
+            return false' \
+        '        case .nestedArchive, .pathTraversal, .absolutePath, .windowsAbsolutePath,
+             .symlink, .duplicateEntry, .entryCountExceeded, .uncompressedSizeExceeded,
+             .compressionRatioExceeded, .unsafeEntryName, .malformedMetadata,
+             .archiveTooLarge, .inconsistentMetadata:
+            return false'
+    check certification-hostile-archive-still-read "ArchiveSecurityTests|CertifyCLITests" \
+        "No archive defect marks an artifact as unsafe to extract, so a report tells a consumer it is safe to unzip an archive carrying a traversing name or a symbolic link."
+fi
+
+if selected certification-unsafe-entry-name-allowed; then
+    mutate Sources/ApexCertification/ArchiveInventory.swift \
+        '    public static func unsafeNameReason(_ name: String) -> String? {' \
+        '    public static func unsafeNameReason(_ name: String) -> String? {
+        if true { return nil }'
+    check certification-unsafe-entry-name-allowed "ArchiveSecurityTests" \
+        "An entry name carrying a control character, an escape sequence or a newline is no longer unsafe, so a crafted name reaches a report as structure."
+fi
+
+if selected certification-terminal-escaping-bypassed; then
+    mutate Sources/ApexReporting/TerminalLine.swift \
+        '        public mutating func appendInterpolation(_ value: String) {
+            accumulated += SafeText.plain(value)
+        }' \
+        '        public mutating func appendInterpolation(_ value: String) {
+            accumulated += value
+        }'
+    check certification-terminal-escaping-bypassed "TerminalEscapingTests|CertifyCLITests" \
+        "A value interpolated into a terminal line is no longer sanitized, so an artifact entry name or a project name can drive the reader terminal: clear the screen, move the cursor over a real count, open a hyperlink or write the clipboard."
+fi
+
+# --- the ordinary binary ------------------------------------------------------
+#
+# Nothing above wrote to .build/debug, but saying so is not evidence. This
+# rebuilds from the restored sources and prints the binary's digest, so the
+# thing left on disk after a mutation run is one that was built from pristine
+# source and can be named.
+printf '\n=== the ordinary binary ===\n'
+restore
+if git -C "$ROOT" diff --quiet -- Sources Tests; then
+    printf 'sources restored: git reports no difference under Sources or Tests.\n'
+else
+    printf 'SOURCES NOT RESTORED: git reports changes under Sources or Tests.\n'
+    git -C "$ROOT" diff --name-only -- Sources Tests | sed 's/^/  /'
+    FAILED=$((FAILED + 1))
+fi
+rm -rf "$ROOT/$MUTANT_SCRATCH"
+if $RUNNER swift build > "$BACKUP/rebuild.log" 2>&1; then
+    printf 'rebuilt .build/debug/apex from the restored sources.\n'
+    if command -v sha256sum > /dev/null 2>&1 && [ -f "$ROOT/.build/debug/apex" ]; then
+        printf 'sha256: %s\n' "$(sha256sum "$ROOT/.build/debug/apex" | cut -d' ' -f1)"
+    fi
+else
+    printf 'REBUILD FAILED: the restored sources do not compile.\n'
+    sed -n 's/^.*error: /  /p' "$BACKUP/rebuild.log" | sort -u | head -5
+    FAILED=$((FAILED + 1))
 fi
 
 printf '\n'
