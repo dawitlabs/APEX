@@ -207,7 +207,7 @@ public struct DesignRenderer: Sendable {
     }
 
     public func markdown(_ report: DesignAuditReport) -> String {
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# Design audit — \(report.systemName) \(report.systemVersion)")
         lines.append("")
         lines.append("| Check | Outcome | Inspected | Defects | Observations |")
@@ -242,7 +242,7 @@ public struct DesignRenderer: Sendable {
         for limitation in report.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: export

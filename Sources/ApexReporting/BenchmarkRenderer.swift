@@ -147,7 +147,7 @@ public struct BenchmarkRenderer: Sendable {
     }
 
     public func markdown(_ run: BenchmarkRun) -> String {
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# Benchmark evidence — \(run.projectName)")
         lines.append("")
         lines.append("| Field | Value |")
@@ -167,10 +167,10 @@ public struct BenchmarkRenderer: Sendable {
         for result in run.results {
             lines.append("## \(result.benchmarkID) — \(Self.label(for: result.outcome))")
             lines.append("")
-            lines.append(result.summary)
+            lines.append("\(result.summary)")
             lines.append("")
             if !result.description.isEmpty {
-                lines.append(result.description)
+                lines.append("\(result.description)")
                 lines.append("")
             }
             lines.append("| Metric | Unit | Scope | Method | n | Median | Mean | Min | Max |")
@@ -200,7 +200,7 @@ public struct BenchmarkRenderer: Sendable {
             }
             lines.append("")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func render(_ run: BenchmarkRun, as format: ReportFormat) throws -> String {
@@ -284,7 +284,7 @@ public struct BenchmarkRenderer: Sendable {
     }
 
     public func markdown(_ comparison: PerformanceComparison) -> String {
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# Benchmark comparison")
         lines.append("")
         lines.append("Baseline `\(comparison.baselineRunID)` → current `\(comparison.currentRunID)`, on the \(comparison.statistic.rawValue), tolerance \(toleranceText(comparison.tolerance)).")
@@ -310,7 +310,7 @@ public struct BenchmarkRenderer: Sendable {
             }
             lines.append("")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func render(_ comparison: PerformanceComparison, as format: ReportFormat) throws -> String {
@@ -358,7 +358,7 @@ public struct BenchmarkRenderer: Sendable {
     }
 
     public func markdown(_ report: BudgetReport) -> String {
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# Performance budgets")
         lines.append("")
         lines.append("| Budget | Benchmark | Metric | Statistic | Outcome | Observed | Threshold |")
@@ -374,7 +374,7 @@ public struct BenchmarkRenderer: Sendable {
             lines.append("- **\(evaluation.budgetID)**: \(evaluation.summary)")
         }
         lines.append("")
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func render(_ report: BudgetReport, as format: ReportFormat) throws -> String {

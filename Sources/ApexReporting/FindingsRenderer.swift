@@ -254,7 +254,7 @@ public struct FindingsRenderer: Sendable {
     // MARK: Markdown
 
     public func markdown(_ report: AuditReport) -> String {
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# APEX policy audit")
         lines.append("")
         lines.append("| | |")
@@ -326,7 +326,7 @@ public struct FindingsRenderer: Sendable {
                 }
                 lines.append("- **Fingerprint**: `\(finding.fingerprint)`")
                 lines.append("")
-                lines.append(finding.message)
+                lines.append("\(finding.message)")
                 lines.append("")
                 lines.append("**Remediation.** \(finding.remediation)")
                 lines.append("")
@@ -395,7 +395,7 @@ public struct FindingsRenderer: Sendable {
         lines.append("| Bytes read | \(report.resources.bytesRead) |")
         lines.append("| Duration | \(String(format: "%.2f", report.resources.durationSeconds))s |")
         lines.append("")
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: JSON

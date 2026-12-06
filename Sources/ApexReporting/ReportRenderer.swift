@@ -266,7 +266,7 @@ public struct ReportRenderer: Sendable {
 
     public func markdown(_ record: RunRecord) -> String {
         let evidence = record.evidence
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# APEX verification report")
         lines.append("")
         lines.append("| Field | Value |")
@@ -393,7 +393,7 @@ public struct ReportRenderer: Sendable {
         lines.append("- A check recorded as `SKIP`, `NOT RUN` or `UNSUPPORTED` establishes nothing about the project.")
         lines.append("- Syntax parsing is not compilation, and a successful build is not a successful test run.")
         lines.append("")
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     // MARK: JSON

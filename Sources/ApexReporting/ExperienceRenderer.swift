@@ -148,7 +148,7 @@ public struct ExperienceRenderer: Sendable {
     }
 
     public func markdown(_ verification: TraceVerification) -> String {
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# Interaction trace verification")
         lines.append("")
         lines.append("| Field | Value |")
@@ -195,7 +195,7 @@ public struct ExperienceRenderer: Sendable {
         for limitation in verification.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func render(_ verification: TraceVerification, as format: ReportFormat) throws -> String {
@@ -290,7 +290,7 @@ public struct ExperienceRenderer: Sendable {
     }
 
     public func markdown(_ report: AccessibilityReport) -> String {
-        var lines: [String] = []
+        var lines: [MarkdownLine] = []
         lines.append("# Accessibility policy evidence")
         lines.append("")
         lines.append("| Requirement | Kind | Outcome | Observed | Threshold | Standard |")
@@ -306,7 +306,7 @@ public struct ExperienceRenderer: Sendable {
         for limitation in report.limitations {
             lines.append("- \(limitation)")
         }
-        return lines.joined(separator: "\n")
+        return lines.joinedDocument()
     }
 
     public func render(_ report: AccessibilityReport, as format: ReportFormat) throws -> String {
