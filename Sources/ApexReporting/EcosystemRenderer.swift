@@ -98,7 +98,11 @@ public struct EcosystemRenderer: Sendable {
             lines.append("| Capability | Detected from | Reaches |")
             lines.append("| --- | --- | --- |")
             for descriptor in descriptors {
-                let signals = descriptor.signals.map { "\($0.kind.title) `\($0.value)`" }.joined(separator: ", ")
+                // Assembled as structure on purpose, so each value inside it
+                // is escaped here rather than by the interpolation.
+                let signals = descriptor.signals
+                    .map { "\(SafeText.markdown($0.kind.title)) `\(SafeText.markdown($0.value))`" }
+                    .joined(separator: ", ")
                 lines.append(
                     "| `\(descriptor.id)` | \(raw: signals.isEmpty ? "_nothing_" : signals) | \(descriptor.reachableLevels.map(\.rawValue).joined(separator: ", ")) |"
                 )
@@ -173,7 +177,11 @@ public struct EcosystemRenderer: Sendable {
         if let componentID = report.componentID {
             lines.append("| Component | `\(componentID)` |")
         }
-        lines.append("| Policy | \(report.policyPath.map { "`\($0)`" } ?? "_none declared_") |")
+        if let policyPath = report.policyPath {
+            lines.append("| Policy | `\(policyPath)` |")
+        } else {
+            lines.append("| Policy | _none declared_ |")
+        }
         lines.append("| Capabilities observed | \(report.detection.capabilityIDs.count) |")
         lines.append("| Observations | \(report.detection.observations.count) |")
         lines.append("| Source files in scope | \(report.detection.sourceFileCount) |")
@@ -201,6 +209,15 @@ public struct EcosystemRenderer: Sendable {
                 lines.append("- \(failure)")
             }
             lines.append("")
+            let rationales = report.evaluations.filter { $0.rationale != nil && $0.outcome.failsGate }
+            if !rationales.isEmpty {
+                lines.append("Why each was declared:")
+                lines.append("")
+                for evaluation in rationales {
+                    lines.append("- `\(evaluation.capabilityID)`: \(evaluation.rationale)")
+                }
+                lines.append("")
+            }
         }
 
         if !report.detection.observations.isEmpty {

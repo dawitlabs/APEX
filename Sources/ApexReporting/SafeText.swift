@@ -36,7 +36,7 @@ import Foundation
 /// the Markdown path only because Markdown has no way to represent them.
 public enum SafeText {
     /// Characters that act on the renderer instead of appearing in it.
-    static func isControl(_ scalar: Unicode.Scalar) -> Bool {
+    public static func isControl(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x00...0x1F, 0x7F, 0x80...0x9F: return true
         // Line and paragraph separators: a line break Markdown cannot show.
@@ -48,19 +48,39 @@ public enum SafeText {
         }
     }
 
-    /// Inline Markdown metacharacters. `|` is here because of tables; `<` and
-    /// `>` because a Markdown renderer may pass raw HTML through.
+    /// Inline Markdown metacharacters, backslash-escaped.
     private static let escapable: Set<Character> = [
-        "\\", "`", "*", "_", "[", "]", "<", ">", "|", "~",
+        "\\", "`", "*", "_", "[", "]", "|", "~",
     ]
 
-    /// Strips the control characters and folds tabs and newlines to spaces.
-    /// Used where the output is plain text rather than Markdown.
+    /// Characters given as HTML entities instead of a backslash escape. A
+    /// backslash-escaped `<` is a literal `<` in CommonMark, but an entity
+    /// cannot be read as the start of a tag by any renderer, including one with
+    /// loose raw-HTML handling. `&` comes with them: without it, a value
+    /// containing `&lt;` would render as `<`.
+    private static let entities: [Character: String] = [
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    ]
+
+    /// True for a character that only breaks a line: a tab, a newline, a
+    /// carriage return, or the CRLF pair, which Swift reads as one character.
+    private static func isLineBreak(_ character: Character) -> Bool {
+        !character.unicodeScalars.isEmpty && character.unicodeScalars.allSatisfy {
+            $0.value == 0x09 || $0.value == 0x0A || $0.value == 0x0D
+        }
+    }
+
+    /// Strips the control characters and folds tabs and line breaks to one
+    /// space each. Used where the output is plain text rather than Markdown.
+    ///
+    /// A line break becomes a space rather than being dropped, because
+    /// dropping it joins the text on either side into one token: `a\r\nb`
+    /// would read as `ab`.
     public static func plain(_ raw: String) -> String {
         var result = ""
         result.reserveCapacity(raw.count)
         for character in raw {
-            if character == "\n" || character == "\r" || character == "\t" {
+            if isLineBreak(character) {
                 result.append(" ")
                 continue
             }
@@ -75,6 +95,10 @@ public enum SafeText {
         var result = ""
         result.reserveCapacity(raw.count)
         for character in plain(raw) {
+            if let entity = entities[character] {
+                result += entity
+                continue
+            }
             if escapable.contains(character) { result.append("\\") }
             result.append(character)
         }

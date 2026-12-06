@@ -103,6 +103,7 @@ enum ExperienceFixtures {
         motion: MotionPolicy = MotionPolicy(),
         images: ImagePolicy = ImagePolicy(),
         playback: PlaybackPolicy = PlaybackPolicy(),
+        authorization: AuthorizationPolicy = AuthorizationPolicy(),
         requiredDeclaredProvenance: TraceProvenance? = nil,
         requiredMetrics: [String] = []
     ) -> ScenarioContract {
@@ -117,6 +118,7 @@ enum ExperienceFixtures {
             motion: motion,
             images: images,
             playback: playback,
+            authorization: authorization,
             requiredDeclaredProvenance: requiredDeclaredProvenance,
             requiredMetrics: requiredMetrics
         )
