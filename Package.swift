@@ -11,7 +11,7 @@ let package = Package(
             targets: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
-                "ApexExperience", "ApexReporting",
+                "ApexExperience", "ApexDesign", "ApexReporting",
             ]
         ),
     ],
@@ -55,19 +55,35 @@ let package = Package(
             name: "ApexExperience",
             dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance"]
         ),
+        // The design domain: the DTCG token subset, the resolution engine, the
+        // design-system document, the design policy evaluator, the native token
+        // exports, the screenshot evidence model and its own Sentinel rules.
+        // Depends on ApexExperience for the contrast calculator and the touch
+        // target model rather than carrying a second copy, and like
+        // ApexExperience it depends on neither ApexVerification nor
+        // ApexBenchmark, so a design system can be parsed, resolved, judged and
+        // exported by code that cannot spawn a process
+        // ([ADR 0017](Documentation/decisions/0017-design-module-architecture.md)).
+        .target(
+            name: "ApexDesign",
+            dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexExperience"]
+        ),
         // Renders and compares evidence. Deliberately cannot execute anything:
         // it does not link either engine, either adapter or the benchmark
         // executor.
         .target(
             name: "ApexReporting",
-            dependencies: ["ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance", "ApexExperience"]
+            dependencies: [
+                "ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance", "ApexExperience",
+                "ApexDesign",
+            ]
         ),
         .executableTarget(
             name: "ApexCLI",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
-                "ApexExperience", "ApexReporting",
+                "ApexExperience", "ApexDesign", "ApexReporting",
             ]
         ),
         .testTarget(
@@ -75,7 +91,7 @@ let package = Package(
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexSwift", "ApexKotlin", "ApexPerformance", "ApexBenchmark",
-                "ApexExperience", "ApexReporting",
+                "ApexExperience", "ApexDesign", "ApexReporting",
             ]
         ),
     ],
