@@ -546,6 +546,147 @@ records a device *class* ("iPhone 16 (simulator)"), an OS version and a
 viewport. There is no field for a serial number, an advertising identifier, an
 installation id or an account.
 
+### A hostile property list, entitlements file or Android manifest
+
+A capability inventory reads documents from the inspected repository, and all
+four kinds are attacker-controlled by anyone who can open a pull request.
+
+**Every one is parsed by the bounded XML reader in `ApexCore`**, which refuses
+DOCTYPE and every markup declaration, so no entity is ever expanded: there is
+no XXE path, no external entity fetch and no billion-laughs expansion, because
+the reader refuses the declaration rather than bounding the expansion. It also
+bounds bytes, nesting depth, element count, attribute count and text length,
+and expands only the five predefined entities plus numeric character
+references.
+
+**A binary property list is refused rather than guessed at.** `bplist00` is
+recognised and reported as unreadable, because a hand-rolled binary reader over
+untrusted input is the most dangerous code this repository could contain.
+
+**Every document is read through `ProjectFileReader`**: 1 MiB per file, 128 MiB
+in total, confined to the project root *after* symlinks are resolved, refusing
+absolute paths and `..`. A document symlinked to `/etc/passwd` is not read, and
+a test exercises exactly that.
+
+**An unreadable document makes the detection incomplete, which fails the gate
+rather than passing it.** This is the security-relevant consequence of the
+`inconclusive` outcome: an attacker who makes `Info.plist` unparseable cannot
+thereby make a required capability read as absent and a prohibited one read as
+clean. They get a failure that names the document.
+
+### A capability policy as an attack surface
+
+`.apex/capabilities.json` is itself project-controlled, and the gate reads it.
+
+**A policy that cannot be acted on is refused at load:** an empty capability
+id, a duplicate declaration, a `required` or `prohibited` declaration with no
+rationale, and `requireConfigurationEvidence` on a prohibition. **A capability
+id this build does not know is `unknown_capability`, which fails** — not an
+error, because a policy written for a newer APEX must stay readable by an older
+one, and not absence, because that would let an attacker disable a requirement
+by misspelling it.
+
+The rationale is free text from the repository and lands in a report. It is
+escaped: see Markdown injection below.
+
+### A hostile model declaration
+
+`.apex/intelligence.json` names artifact paths and measurement-record paths,
+both project-controlled.
+
+**No model artifact is parsed, in any format** — not Core ML, not ONNX, not
+LiteRT — so there is no binary parser over a large attacker-supplied file at
+all. APEX performs one filesystem stat on the artifact to compare its size with
+the declaration, and never opens it.
+
+**Every path is validated inside the project root** at document validation
+time, before any filesystem access: an absolute path or one containing `..` is
+refused rather than resolved. A declared SHA-256 is pattern-checked and never
+used to fetch, name or execute anything.
+
+**Nothing is downloaded and nothing is executed.** A model is a file APEX knows
+the size of.
+
+### Markdown and report injection
+
+This is the threat Round 06 found open and closed.
+
+Almost every string in an APEX report comes out of the inspected project: file
+paths, identifiers, token names, rule messages assembled from source text, a
+trace producer's notes, a capability rationale, a model id. Markdown reports
+are routinely attached to pull requests, pasted into issues and rendered by
+chat clients. None of that text was escaped.
+
+**Every Markdown renderer now accumulates `MarkdownLine`**, a type that cannot
+be built from a `String` variable. A literal in the renderer's own source is
+the renderer's structure and passes through; every interpolated value goes
+through `SafeText`, which removes the C0 and C1 ranges, DEL, the line and
+paragraph separators, the zero-width characters and the bidirectional overrides,
+then escapes the inline Markdown metacharacters and emits `<`, `>` and `&` as
+HTML entities. A committed file named `` `x`](http://example.invalid) `` can no
+longer put a link in a report, a stray pipe cannot add a table column, a fence
+cannot open a code block, and a right-to-left override cannot make a path read
+as its reverse while staying invisible.
+
+The one deliberate escape hatch is `\(raw:)`, which is ugly to write and easy
+to grep for; the single use of it in the codebase escapes the values it
+assembles itself.
+
+**This does not make a report safe to render, and nothing here claims it
+does.** It makes APEX unable to *introduce* Markdown or HTML structure. What a
+particular renderer does downstream — one with its own extensions, a template
+engine that interpolates the output again, a chat client that linkifies bare
+text, a viewer that resolves a relative reference — is outside this boundary.
+Treat a report as untrusted content wherever it lands, and do not render one as
+HTML without a sanitizer.
+
+JSON output is not escaped and does not need to be: `JSONEncoder` encodes a
+string as a string.
+
+**Terminal output is a separate problem this fix does not solve.** `SafeText`
+is applied on the Markdown path; the terminal renderers emit their own ANSI
+escape sequences for colour, and an injected escape in project text is
+indistinguishable at the output boundary from the renderer's own. The mitigation
+available today is `--json` or `--no-color` for untrusted input, and it is
+recorded as an outstanding defect rather than described as handled.
+
+### Cross-account data in capability and authorization evidence
+
+Three kinds of identifier reach APEX through this round's work.
+
+**A capability scope is a declared string**, such as `health.read.workouts` or
+`route:account-settings`, and it is printed as written. It is documented as a
+scope rather than an identifier: a producer that writes an account id into one
+has written it into the report, and the schema says so.
+
+**An authorization's owner is `ResourceOwner`**, which is the existing
+mechanism: compared and hashed, never printed. The authorization invariants
+report `account:1c8f262020cc`, not an email address, and a test asserts the raw
+identifiers do not appear in the violation detail.
+
+**A model's account-scoped inputs are a boolean.** There is no field anywhere
+in `.apex/intelligence.json` for a user, an account, a device or an
+installation.
+
+**No health value, record identifier or date range exists in any schema.**
+Every health fixture in this repository is synthetic and describes no real
+person. APEX does not read HealthKit or Health Connect, on anybody's behalf,
+and could not: the module that evaluates these contracts cannot spawn a process
+or reach a network.
+
+### Unauthorized native execution
+
+Nothing in this round can execute anything. `ApexEcosystem` depends on neither
+`ApexVerification` nor `ApexBenchmark`, so it holds no process runner at all,
+and the layer graph enforces it: `.apex/config.json` declares the forbidden
+edges, `arch.forbidden-import` is mandatory, and `apex audit` fails the gate on
+a crossing.
+
+No Apple or Android code has been executed by APEX, no simulator or emulator
+has been started, no device has been touched, no push service has been
+contacted, no notification has been sent, and no model has been loaded or run.
+Those are not mitigations of a risk; they are things APEX cannot do.
+
 ## What is not a boundary
 
 **The subprocess runner is not a sandbox.** It bounds output, applies timeouts,
@@ -571,3 +712,16 @@ application-security certification.
 **Platform capability detection is not a guarantee.** `available` means a
 tool's version command exited 0. It does not prove the tool will work on your
 project.
+
+**Escaping Markdown is not sanitizing a report.** See Markdown and report
+injection above: APEX guarantees that it does not introduce structure, not that
+the result is safe for every renderer.
+
+**Terminal output is not escaped.** An ANSI escape sequence in project text
+cannot be distinguished at the output boundary from the renderer's own colour
+codes. Use `--json` or `--no-color` for input you do not trust.
+
+**A capability inventory is not an integration guarantee.** A satisfied
+requirement means a signal was found in a file somebody committed. It is not
+evidence that the capability is in the built product, available on a device,
+granted by a user, or that any native code ran.

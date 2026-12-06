@@ -23,6 +23,8 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0016](0016-interaction-evidence-module.md) | One module for interaction and media evidence, and why APEX records none of it | Accepted |
 | [0017](0017-design-module-architecture.md) | One module for design evidence, and why APEX judges no aesthetics | Accepted |
 | [0018](0018-visual-comparison-boundary.md) | Screenshot evidence without an image decoder | Accepted |
+| [0019](0019-ecosystem-module-architecture.md) | Ten evidence levels, one module, and no guessed platform facts | Accepted |
+| [0020](0020-intelligence-evidence-boundary.md) | On-device model evidence without a model parser | Accepted |
 
 ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
 when a second ecosystem actually arrived: it extends 0004 rather than reversing
