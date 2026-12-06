@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "declarations": [
+    {
+      "capability": "android.notifications",
+      "requirement": "required",
+      "rationale": "A finished session is announced by notification, and the action opens its summary.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "android.workmanager",
+      "requirement": "required",
+      "rationale": "Sessions are reconciled with the server in work that survives process death."
+    },
+    {
+      "capability": "android.foreground-service",
+      "requirement": "required",
+      "rationale": "A long sync runs as a user-visible data-sync service.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "android.health-connect",
+      "requirement": "required",
+      "rationale": "A session is written back as a Health Connect record, which is the product's reason to exist.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "android.app-links",
+      "requirement": "required",
+      "rationale": "A summary link in an email must open the app rather than a chooser.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "android.biometric",
+      "requirement": "optional",
+      "rationale": "Re-authentication before export is offered where the device supports it."
+    },
+    {
+      "capability": "android.location",
+      "requirement": "prohibited",
+      "rationale": "The product deliberately collects no location: a session is entered by hand."
+    },
+    {
+      "capability": "android.play-billing",
+      "requirement": "prohibited",
+      "rationale": "There is no in-app purchase, and adding one is a decision nobody has taken."
+    }
+  ]
+}

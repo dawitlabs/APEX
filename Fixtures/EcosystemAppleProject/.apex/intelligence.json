@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "id": "session-tagger",
+      "version": "2.1.0",
+      "format": "core_ml",
+      "artifact": {
+        "path": "Models/SessionTagger.mlmodel",
+        "declaredByteCount": 132
+      },
+      "runtime": {
+        "identity": "Core ML",
+        "requestedBackend": "neural_engine",
+        "deviceCapability": "A device with a neural engine; the runtime falls back to CPU where there is none.",
+        "quantization": "int8"
+      },
+      "inputs": [
+        { "name": "notes", "dataType": "string", "shape": "[1]" },
+        { "name": "durationMinutes", "dataType": "float32", "shape": "[1]" }
+      ],
+      "outputs": [
+        { "name": "label", "dataType": "string", "shape": "[1]" },
+        { "name": "confidence", "dataType": "float32", "shape": "[1]" }
+      ],
+      "privacy": {
+        "processingBoundary": "on_device",
+        "accountScopedInputs": true,
+        "consentRequired": true,
+        "prohibitedBoundaries": ["network", "analytics"]
+      },
+      "workloads": [
+        {
+          "id": "cold-start",
+          "description": "Load the model and run one inference on a freshly launched process.",
+          "requiredMetrics": [
+            "intelligence.model.load.latency",
+            "intelligence.inference.first.latency"
+          ]
+        },
+        {
+          "id": "steady-state",
+          "description": "Run inference repeatedly on a warmed model.",
+          "requiredMetrics": [
+            "intelligence.inference.warm.latency",
+            "intelligence.inference.peak.memory"
+          ]
+        }
+      ],
+      "fallbackBehaviour": "When the model is unavailable or inference fails, the session is saved untagged and the user is offered the tag list by hand. Nothing is sent off the device."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>invalid.example.ecosystemfixture</string>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>remote-notification</string>
+        <string>processing</string>
+    </array>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>invalid.example.ecosystemfixture.refresh</string>
+    </array>
+    <key>NSHealthShareUsageDescription</key>
+    <string>Read workout samples so a session can be summarised.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>Write a completed session back as a workout.</string>
+</dict>
+</plist>

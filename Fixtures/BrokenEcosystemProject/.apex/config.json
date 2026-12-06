@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 3,
+  "project": {
+    "name": "BrokenEcosystemFixture"
+  },
+  "verification": {
+    "allowBuildExecution": false,
+    "allowManifestExecution": false,
+    "allowTestExecution": false,
+    "checks": [
+      "swift.syntax"
+    ],
+    "maximumParallelProcesses": 2,
+    "timeoutSeconds": 600
+  }
+}

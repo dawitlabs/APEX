@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>invalid.example.brokenecosystem</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Attach a place to a session.</string>
+</dict>
+</plist>

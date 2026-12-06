@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "declarations": [
+    {
+      "capability": "apple.user-notifications",
+      "requirement": "required",
+      "rationale": "A session summary is delivered by notification, so the product does not work without it.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "apple.associated-domains",
+      "requirement": "required",
+      "rationale": "A summary link in an email must open the app rather than the website.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "apple.background-tasks",
+      "requirement": "required",
+      "rationale": "Sessions are reconciled with the server while the app is not in the foreground."
+    },
+    {
+      "capability": "apple.healthkit",
+      "requirement": "required",
+      "rationale": "A session is written back as a workout, which is the product's reason to exist.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "apple.widgetkit",
+      "requirement": "optional",
+      "rationale": "A home screen summary is planned but not shipped."
+    },
+    {
+      "capability": "apple.activitykit",
+      "requirement": "required",
+      "rationale": "A live session is presented on the lock screen for its duration.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "apple.core-location",
+      "requirement": "prohibited",
+      "rationale": "The product deliberately collects no location: a session is entered by hand."
+    },
+    {
+      "capability": "apple.storekit",
+      "requirement": "prohibited",
+      "rationale": "There is no in-app purchase, and adding one is a decision nobody has taken."
+    }
+  ]
+}

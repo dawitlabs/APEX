@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 3,
+  "project": {
+    "name": "EcosystemAndroidFixture"
+  },
+  "verification": {
+    "allowBuildExecution": false,
+    "allowManifestExecution": false,
+    "allowTestExecution": false,
+    "checks": [],
+    "maximumParallelProcesses": 2,
+    "timeoutSeconds": 600
+  }
+}

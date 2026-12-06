@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "declarations": [
+    {
+      "capability": "apple.healthkit",
+      "requirement": "required",
+      "rationale": "The product claims to write sessions back as workouts, and nothing in the repository integrates HealthKit at all."
+    },
+    {
+      "capability": "apple.user-notifications",
+      "requirement": "required",
+      "rationale": "A session summary is delivered by notification, so the push entitlement has to be configured and not only imported.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "apple.core-location",
+      "requirement": "prohibited",
+      "rationale": "The product deliberately collects no location, and this repository both imports Core Location and declares its usage string."
+    },
+    {
+      "capability": "apple.storekit",
+      "requirement": "prohibited",
+      "rationale": "There is no in-app purchase in this product."
+    },
+    {
+      "capability": "apple.future-framework",
+      "requirement": "required",
+      "rationale": "A capability id no build of APEX knows, so it stays unknown rather than being reported as absent."
+    }
+  ]
+}

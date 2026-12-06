@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "id": "tagger",
+      "version": "",
+      "format": "core_ml",
+      "artifact": {
+        "path": "Models/Tagger.onnx",
+        "declaredByteCount": 4096,
+        "declaredSHA256": "not-a-digest"
+      },
+      "runtime": {
+        "identity": "",
+        "requestedBackend": "neural_engine"
+      },
+      "privacy": {
+        "accountScopedInputs": true,
+        "consentRequired": true,
+        "prohibitedBoundaries": ["network"]
+      },
+      "workloads": [
+        {
+          "id": "warm",
+          "description": "Run inference repeatedly on a warmed model.",
+          "requiredMetrics": [
+            "intelligence.inference.warm.latency",
+            "intelligence.inference.accuracy"
+          ],
+          "measurementRecord": "evidence/warm-inference.json"
+        }
+      ]
+    }
+  ]
+}
