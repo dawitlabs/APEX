@@ -19,6 +19,9 @@ extension Commands {
         var events: Int?
         var seed: UInt64?
         var redact: Bool
+        /// `apex network simulate --fault`. Defaulted so that every other
+        /// construction of this type is unchanged.
+        var fault: String? = nil
     }
 
     // MARK: contracts

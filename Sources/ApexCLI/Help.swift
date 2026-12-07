@@ -20,6 +20,7 @@ enum Help {
         ("intelligence", "Validate declared on-device model metadata and its imported measurements"),
         ("evidence", "Read a report's envelope, and whether it is evidence about this release"),
         ("reliability", "Retry, deadline and durable-record invariants over an interaction trace"),
+        ("network", "HTTP, cache, stream and queue invariants, and a deterministic fault simulator"),
         ("certify", "Inspect a built artifact and gate a release against a stage policy"),
         ("context", "Write the engineering context document a coding agent reads"),
         ("checkpoint", "Record or read a structured handoff for the next session"),
@@ -726,6 +727,69 @@ enum Help {
       apex intelligence validate ./MyApp --format markdown --output models.md
     """
 
+    static let network = """
+    apex network — requests, caches, streams and queues
+
+    USAGE
+      apex network inspect [path] [options]
+      apex network validate [path] --file <trace> [options]
+      apex network simulate [--fault <name>] [--seed <n>] [--output <path>]
+
+    inspect prints the twenty-six network invariants with what each one needs
+    and what it cannot establish, ten metrics, the twenty-four network event
+    kinds, each HTTP method's retry safety, and the eleven simulated faults.
+    It reads no trace.
+
+    validate runs the same verifier as `apex experience validate` and reports
+    only the network invariants and metrics, because while a sync is failing
+    the other invariants are noise. Exit 1 on a violation.
+
+    simulate builds the events a named defect produces, from a virtual clock
+    and a seed, and judges them against APEX's own contract. The same fault and
+    seed produce the same bytes. Its exit code is inverted on purpose: a fault
+    whose invariant did not fire exits 1, because a simulator that has stopped
+    reproducing its defect reads as evidence.
+
+    WHAT IT IS NOT
+      APEX opens no socket, resolves no name, completes no handshake and sends
+      no request. Every verdict is about events an application recorded about
+      its own traffic, so none of it establishes what a server received,
+      stored or returned, and a transportSecurity of tls is the producer's
+      claim rather than a verified certificate chain.
+
+      APEX ships no networking number: no timeout, no retry ceiling, no
+      backoff curve, no heartbeat interval, no redirect limit, no queue bound
+      and no freshness lifetime. Every field is unset until the project
+      declares it, and an invariant nothing declares is never evaluated, which
+      is not a pass.
+
+      A simulated trace establishes that these invariants fire on these
+      events. It establishes nothing about any application.
+
+      The static counterpart already ships and is not duplicated here:
+      apple.ats-arbitrary-loads, android.cleartext-traffic,
+      android.network-security-cleartext and supply.credential-in-url read the
+      platform configuration. These invariants read the requests that went out.
+
+    OPTIONS
+      --file <path>      the interaction trace to read
+      --fault <name>     which defect to simulate; `inspect` lists them
+      --seed <n>         the seed the simulation is generated from
+      --output <path>    write the simulated trace here
+      --format <fmt>     terminal or json
+      --producer <name>  override the producer recorded in the trace
+      --redact           remove every owner identifier before verifying
+
+    EXAMPLES
+      apex network inspect
+      apex network validate --file traces/sync.json
+      apex network simulate --fault cross-user-cache --seed 7
+      apex network simulate --fault clean --output /tmp/clean.json
+
+    SEE ALSO
+      Documentation/network/limitations.md
+    """
+
     static let reliability = """
     apex reliability — retries, deadlines and durable records
 
@@ -1092,6 +1156,7 @@ enum Help {
         case "intelligence": return intelligence
         case "evidence": return evidence
         case "reliability": return reliability
+        case "network": return network
         case "certify": return certify
         case "context": return context
         case "checkpoint": return checkpoint

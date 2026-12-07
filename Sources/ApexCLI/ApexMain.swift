@@ -29,6 +29,7 @@ struct ApexMain {
         "intelligence": ["metrics"],
         "evidence": [],
         "reliability": ["metrics", "invariants"],
+        "network": ["metrics", "invariants", "redact"],
         "certify": ["save"],
         "context": [],
         "checkpoint": [],
@@ -60,6 +61,7 @@ struct ApexMain {
         "intelligence": ["format", "output"],
         "evidence": ["format", "output", "report", "component", "expect-digest"],
         "reliability": ["format", "output", "file", "producer"],
+        "network": ["format", "output", "file", "producer", "fault", "seed"],
         "certify": [
             "format", "output", "stage", "candidate", "policy", "file",
             "expect-composition", "approved-framework", "audit-report",
@@ -84,6 +86,7 @@ struct ApexMain {
         "intelligence": ["inspect", "validate"],
         "evidence": ["inspect", "validate"],
         "reliability": ["inspect", "validate"],
+        "network": ["inspect", "validate", "simulate"],
         "certify": ["plan", "inspect", "import", "gate", "report"],
         "checkpoint": ["create", "inspect"],
         "mcp": ["serve", "tools"],
@@ -452,6 +455,30 @@ struct ApexMain {
                     return try commands.reliabilityValidate(path: path, options: options)
                 default:
                     return try commands.reliabilityInspect(path: path, options: options)
+                }
+            case "network":
+                let options = Commands.ExperienceOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    filePath: input.value("file"),
+                    producer: input.value("producer"),
+                    save: false,
+                    showMetrics: input.boolean("metrics"),
+                    showInvariants: input.boolean("invariants"),
+                    scenarios: nil,
+                    events: nil,
+                    seed: try input.unsignedInteger("seed"),
+                    redact: input.boolean("redact"),
+                    fault: input.value("fault")
+                )
+                switch subcommand {
+                case "validate":
+                    return try commands.networkValidate(path: path, options: options)
+                case "simulate":
+                    return try commands.networkSimulate(path: path, options: options)
+                default:
+                    return try commands.networkInspect(path: path, options: options)
                 }
             case "evidence":
                 let options = Commands.EvidenceOptions(
