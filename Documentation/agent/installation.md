@@ -88,6 +88,11 @@ only; APEX installs there.
 A configuration file that parses is not a working integration, and this table
 is the reason the README says "prepared" where it does.
 
+The last row is the open one, and
+[model-validation.md](model-validation.md) is what closing it would take: seven
+stages, the four that are unverified, and the exact instructions and prompt for
+a session the owner authorizes.
+
 ## Uninstalling
 
 ```sh

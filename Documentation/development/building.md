@@ -382,6 +382,30 @@ what it recorded before the first mutation, so an unrestored mutation is
 reported even in an untracked file, and a tree that was already dirty does not
 read as a failure. It also fails if any backup copy is left behind.
 
+### Negative controls for the evidence a gate reads
+
+Five more, added in Round 09, because `apex certify gate` reads reports other
+commands write and three of its readers were looking for keys no command
+produces:
+
+```sh
+./scripts/mutation-tests.sh certification-audit-report-key-wrong \
+    certification-design-report-key-wrong \
+    certification-accessibility-needs-no-device \
+    performance-trace-budget-unreachable \
+    ecosystem-plist-array-member-ignored
+```
+
+Two of the five were **not caught** on their first run, which is the point of
+running them: `certification-design-report-key-wrong` had no test behind it
+until the reference application declared a `design_checks` requirement, and
+`performance-trace-budget-unreachable` selected no test at all because its
+filter named a suite that does not exist. Both are caught now. A control that
+reports a pass without having run is indistinguishable from a healthy one in
+the exit code, so read the output.
+
+`scripts/mutation-tests.sh` breaks sixty-two guards in total.
+
 ## Layout
 
 ```

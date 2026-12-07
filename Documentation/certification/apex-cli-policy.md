@@ -88,3 +88,69 @@ Not that the binary is correct, not that it is safe to run, not that anybody
 has approved its distribution. The assurance sentence `apex certify gate`
 prints says exactly that, and installing this policy would not change it
 ([ADR 0021](../decisions/0021-certification-module-architecture.md)).
+
+## Round 09: the nine areas a CLI release should cover
+
+The nine questions a release of this binary should have to answer, and which of
+them the certification engine can judge. Four of the nine have **no
+`ReleaseRequirementID`**, and no case was invented for them: a requirement is a
+distinct question with a distinct piece of evidence behind it, and adding an
+enumeration case whose evidence is "a CI job said so" would make the gate's
+vocabulary weaker rather than wider. Those four are gated by a check in the
+repository instead, and the table says which.
+
+| # | What a release must establish | Judged by | Status |
+| --- | --- | --- | --- |
+| 1 | It compiles, in release configuration | `native_compilation` | In the policy, all three stages |
+| 2 | The suite ran, and nothing failed | `native_tests_executed`, `no_failed_tests` | In the policy, all three stages. `scripts/test-accounting.sh` is where the count comes from |
+| 3 | The CLI surface behaves as documented | — | `scripts/generate-examples.sh --check`: every `Examples/` file and every README block is re-captured from the binary and compared byte for byte |
+| 4 | The MCP server interoperates | — | `scripts/mcp-conformance.py`: 32 checks over a real pipe, including the refusals. It is APEX's own client, so this is protocol conformance and not third-party interoperability |
+| 5 | The artifact is the one that was tested | `artifact_digest_verified` plus `source_correspondence` | `source_correspondence` is in the policy now; the digest is added when a release is cut, because its `expectedValue` is that build's SHA-256 |
+| 6 | It runs on the host environments claimed | — | `apex doctor` reports the host's capabilities, and the only environment ever tested is `swift:6.1` on Linux x86_64. Nothing else may be claimed |
+| 7 | The security rules report nothing | `security_rules` | In the policy from `internal_testing`, naming `arch.forbidden-import`, `arch.layer-cycle` and `supply.credential-in-url` |
+| 8 | The documentation matches the code | — | the same `generate-examples.sh --check` as area 3, plus `scripts/mutation-tests.sh`, which fails when a guard a document describes has no test behind it |
+| 9 | The distribution archive is usable | — | **new in Round 09**: the archive must carry `Skills/` beside the binary, because `apex agent install`, `uninstall`, `status` and `doctor` all read the skills from disk and nothing is embedded in the executable |
+
+### Area 9 in full, because it is a real adoption blocker
+
+A developer who downloads only the binary gets this from four of the agent
+commands:
+
+```
+error: no Skills directory found beside the project or the binary; pass --skills <directory>
+```
+
+The design decision behind that is deliberate: a skill is one file on disk,
+installed into whichever client the operator uses, and a copy compiled into the
+executable would be a second canonical source that drifts from the first. The
+consequence is a packaging requirement rather than a code change:
+
+```
+apex-<version>-<platform>/
+  apex                  the binary
+  Skills/               the ten skill directories, exactly as the repository holds them
+```
+
+Reversing the decision — embedding the skills — would be an ADR, not an edit.
+
+### What is deliberately still absent
+
+`design_checks`, `performance_budgets`, `accessibility_evidence`,
+`native_integration_evidence`, `declared_permissions` and
+`runtime_composition`. APEX's own repository declares no design system, no
+interaction trace, no capability policy and no native integration, so each of
+those would report `skipped` or `not_applicable` — which establishes nothing —
+or `unsupported`, which fails a mandatory requirement for a reason unconnected
+to the code. The fixtures are where those requirements are demonstrated:
+`Fixtures/ReferenceApplication` declares all four and
+[reference-application.md](../engineering/reference-application.md) records
+what each one reported.
+
+**No existing native application policy was weakened.** `production` still
+requires `physical_device_testing`, `signature_verified` and
+`native_integration_evidence`, and the reference application's `production`
+stage still fails on this host with three blockers, which is the correct
+outcome.
+
+**Nothing was published.** No release, no tag, no archive, no formula, no
+registry entry.

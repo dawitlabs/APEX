@@ -18,6 +18,12 @@ implementation.
 | [audio-streaming.md](audio-streaming.md) | Background playback with a persistent now-playing surface |
 | [productivity.md](productivity.md) | Dense tables, multi-select, keyboard and pointer |
 
+Three of the six shapes also have an **engineering** playbook in
+[Documentation/playbooks/](../../playbooks/) — the client architecture, the
+native implementation, the failure scenarios and the commands that judge them.
+It points back here for the declarations rather than restating them, so this
+directory stays the one list of what to declare per shape.
+
 ## How to use one
 
 1. Read the shape's failure modes. They are the states that ship broken.
