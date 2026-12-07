@@ -382,9 +382,15 @@ struct InstrumentedTransportClient {
         attempt: Int = 1,
         deadline: TimeInterval? = nil,
         cancelAfter: TimeInterval? = nil,
-        followRedirect: Bool = false
+        followRedirect: Bool = false,
+        idempotencyKey: String? = nil,
+        method: HTTPMethod = .get,
+        statusFailure: FailureCategory? = nil
     ) -> RequestOutcome {
-        recorder.record(.operationStarted, at: now(), operationID: operation, generation: 1, attempt: attempt)
+        if attempt == 1 {
+            recorder.record(.operationStarted, at: now(), operationID: operation, generation: 1,
+                            attempt: attempt, idempotencyKey: idempotencyKey)
+        }
 
         guard let connection = try? connect() else {
             recorder.record(
@@ -398,13 +404,16 @@ struct InstrumentedTransportClient {
                         attributes: attributes(endpoint: path))
 
         let correlation = "\(operation)-\(attempt)"
-        let head = "GET \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Correlation-Id: \(correlation)\r\n\r\n"
+        var head = "\(method.rawValue.uppercased()) \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+        head += "X-Correlation-Id: \(correlation)\r\n"
+        if let idempotencyKey { head += "Idempotency-Key: \(idempotencyKey)\r\n" }
+        head += "\r\n"
         send(connection, head)
         recorder.record(
             .requestSent, at: now(), operationID: operation, attempt: attempt,
             deadlineNanoseconds: deadline.map { now() + Int64($0 * 1_000_000_000) },
-            idempotencyKey: nil,
-            attributes: attributes(method: .get, endpoint: path, requestBytes: head.utf8.count, correlationID: correlation)
+            idempotencyKey: idempotencyKey,
+            attributes: attributes(method: method, endpoint: path, requestBytes: head.utf8.count, correlationID: correlation)
         )
 
         // One budget covers both cases: whichever of the two fires first is the
@@ -445,7 +454,7 @@ struct InstrumentedTransportClient {
         recorder.record(
             .responseReceived, at: now(), operationID: operation, attempt: attempt,
             attributes: attributes(
-                method: .get, status: response.status, endpoint: path,
+                method: method, status: response.status, endpoint: path,
                 responseBytes: response.body.utf8.count, correlationID: correlation
             )
         )
@@ -480,10 +489,53 @@ struct InstrumentedTransportClient {
             return .truncated(received: response.body.utf8.count, declared: declared)
         }
 
+        if response.status >= 400 {
+            recorder.record(
+                .operationFailed, at: now(), operationID: operation,
+                failureReason: "the server answered \(response.status)",
+                failureCategory: statusFailure ?? .unknown, attempt: attempt
+            )
+            recorder.record(.connectionClosed, at: now(), operationID: operation,
+                            attributes: attributes(endpoint: path))
+            return .completed(status: response.status, bytes: response.body.utf8.count)
+        }
         recorder.record(.operationCompleted, at: now(), operationID: operation, attempt: attempt)
         recorder.record(.connectionClosed, at: now(), operationID: operation,
                         attributes: attributes(endpoint: path))
         return .completed(status: response.status, bytes: response.body.utf8.count)
+    }
+
+    /// Records a retry of `operation`. The failure it follows was recorded by
+    /// the request that failed, so this emits only the retry: a producer that
+    /// writes its own `operation.failed` here would record the failure twice
+    /// and trip terminal reentry.
+    mutating func retry(operation: String, attempt: Int, idempotencyKey: String? = nil) {
+        recorder.record(.operationRetried, at: now(), operationID: operation,
+                        attempt: attempt, idempotencyKey: idempotencyKey)
+    }
+
+    /// Records a retry and then nothing: the operation spent an attempt and
+    /// reached no terminal event, which is what an exhausted budget with a
+    /// silent outcome looks like.
+    mutating func recordRetryWithoutTerminal(operation: String, attempt: Int, idempotencyKey: String? = nil) {
+        recorder.record(.operationRetried, at: now(), operationID: operation,
+                        attempt: attempt, idempotencyKey: idempotencyKey)
+    }
+
+    /// Records a commit of `record`. Used to drive duplicate-commit scenarios
+    /// where the same logical write settles twice.
+    mutating func commit(record: String, key: String?) {
+        recorder.record(.persistenceBegan, at: now(), recordID: record, idempotencyKey: key)
+        recorder.record(.persistenceCommitted, at: now(), recordID: record, idempotencyKey: key)
+    }
+
+    /// Records a message delivered at `offset`, whatever the previous one was.
+    /// Lets a test drive an offset that goes backwards over real traffic.
+    mutating func deliver(operation: String, offset: Int64) {
+        recorder.record(
+            .streamMessage, at: now(), operationID: operation, resourceID: operation,
+            attributes: attributes(streamOffset: offset)
+        )
     }
 
     // MARK: A stream
@@ -1072,3 +1124,318 @@ struct LocalTransportTests {
     }
 }
 
+
+/// Bounded distributed-correctness scenarios over the same real transport.
+///
+/// Five properties a distributed client is asked about, driven over a socket
+/// rather than over a hand-built trace: duplicate delivery, idempotency,
+/// ordering, conflict handling and partition recovery.
+///
+/// **None of these establishes a distributed guarantee.** Not linearizability,
+/// not exactly-once delivery, not partition tolerance. There is one server, one
+/// client, one machine and no clock skew. What each one establishes is that the
+/// events a client recorded while really doing the thing reach the invariant
+/// the owner declared, and that the invariant decides the way the contract
+/// says. Whether a server honours an idempotency key is the server's behaviour,
+/// which APEX never saw and this test does not test.
+@Suite("Distributed correctness, bounded and real", .serialized)
+struct DistributedCorrectnessTests {
+    private func verify(_ trace: InteractionTrace, _ contract: ScenarioContract) throws -> ScenarioVerification {
+        let scenario = try #require(trace.scenarios.first)
+        return LifecycleVerifier.verify(
+            scenario: scenario,
+            contract: contract,
+            limits: .default,
+            declaredProvenance: trace.declaredProvenance
+        )
+    }
+
+    private func contract(
+        id: String,
+        retry: RetryPolicy = RetryPolicy(),
+        http: HTTPSemanticsPolicy = HTTPSemanticsPolicy(),
+        stream: StreamPolicy = StreamPolicy(),
+        records: [PersistenceContract] = []
+    ) -> ScenarioContract {
+        ScenarioContract(
+            id: id,
+            description: id,
+            scenarios: [IdentityPattern(id)],
+            operations: [OperationContract(operations: IdentityPattern("*"), retry: retry)],
+            records: records,
+            network: NetworkPolicy(http: http, streams: stream)
+        )
+    }
+
+    // MARK: Idempotency
+
+    @Test("A retried unsafe method carrying the same key over real traffic satisfies the contract")
+    func keyedRetryIsSatisfied() throws {
+        let server = try LoopbackServer(script: [
+            .respond(status: 503, body: "try-again"),
+            .respond(status: 201, body: "created"),
+        ])
+        server.start()
+        defer { server.stop() }
+
+        var client = InstrumentedTransportClient(port: server.port, traceID: "dist-keyed")
+        client.begin(scenario: "dist.keyed", contract: "dist.keyed")
+        let key = "charge-7f3a"
+        client.request(path: "/v1/charges", operation: "charge.create", attempt: 1,
+                       deadline: 5, idempotencyKey: key, method: .post, statusFailure: .unavailable)
+        client.retry(operation: "charge.create", attempt: 2, idempotencyKey: key)
+        client.request(path: "/v1/charges", operation: "charge.create", attempt: 2,
+                       deadline: 5, idempotencyKey: key, method: .post)
+        let trace = client.finish()
+
+        #expect(server.waitForConnections(2) == 2)
+
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.keyed",
+                retry: RetryPolicy(maximumAttempts: 3, retryableFailures: [.unavailable], requireIdempotencyKey: true),
+                http: HTTPSemanticsPolicy(requireIdempotencyKeyForUnsafeMethods: true, retryableStatuses: [.serverError])
+            )
+        )
+        #expect(verification.violations.isEmpty, "\(verification.violations.map(\.invariantID))")
+        #expect(verification.evaluatedInvariants.contains("reliability.idempotency-key-missing"),
+                "evaluated and held, rather than never asked")
+    }
+
+    @Test("The same traffic with no key is reported, so the keyed case was not a silence")
+    func unkeyedRetryIsAViolation() throws {
+        let server = try LoopbackServer(script: [
+            .respond(status: 503, body: "try-again"),
+            .respond(status: 201, body: "created"),
+        ])
+        server.start()
+        defer { server.stop() }
+
+        var client = InstrumentedTransportClient(port: server.port, traceID: "dist-unkeyed")
+        client.begin(scenario: "dist.keyed", contract: "dist.keyed")
+        client.request(path: "/v1/charges", operation: "charge.create", attempt: 1, deadline: 5,
+                       method: .post, statusFailure: .unavailable)
+        client.retry(operation: "charge.create", attempt: 2)
+        client.request(path: "/v1/charges", operation: "charge.create", attempt: 2, deadline: 5, method: .post)
+        let trace = client.finish()
+
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.keyed",
+                retry: RetryPolicy(maximumAttempts: 3, retryableFailures: [.unavailable], requireIdempotencyKey: true),
+                http: HTTPSemanticsPolicy(requireIdempotencyKeyForUnsafeMethods: true)
+            )
+        )
+        #expect(verification.violations.contains { $0.invariantID == "reliability.idempotency-key-missing" },
+                "\(verification.violations.map(\.invariantID))")
+        #expect(verification.violations.contains { $0.invariantID == "http.unsafe-method-retried-unkeyed" },
+                "a retried POST with no key is the critical one: \(verification.violations.map(\.invariantID))")
+    }
+
+    // MARK: Duplicate delivery
+
+    @Test("One logical write that settles twice under one key is a duplicate commit")
+    func duplicateCommitIsReported() throws {
+        let server = try LoopbackServer(script: [.respond(status: 200, body: "ok")])
+        server.start()
+        defer { server.stop() }
+
+        var client = InstrumentedTransportClient(port: server.port, traceID: "dist-duplicate")
+        client.begin(scenario: "dist.duplicate", contract: "dist.duplicate")
+        client.request(path: "/v1/sync", operation: "sync.push", deadline: 5, idempotencyKey: "rec-1", method: .put)
+        // The server acknowledged once; the client committed twice. Exactly the
+        // shape a duplicate delivery leaves behind.
+        client.commit(record: "activity-1", key: "rec-1")
+        client.commit(record: "activity-1", key: "rec-1")
+        let trace = client.finish()
+
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.duplicate",
+                records: [PersistenceContract(records: IdentityPattern("activity-*"), forbidDuplicateCommits: true)]
+            )
+        )
+        #expect(verification.violations.contains { $0.invariantID == "persistence.duplicate-commit" },
+                "\(verification.violations.map(\.invariantID))")
+    }
+
+    @Test("The same write settling once under the same contract holds")
+    func singleCommitHolds() throws {
+        var client = InstrumentedTransportClient(port: 1, traceID: "dist-single")
+        client.begin(scenario: "dist.duplicate", contract: "dist.duplicate")
+        client.commit(record: "activity-1", key: "rec-1")
+        let trace = client.finish()
+
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.duplicate",
+                records: [PersistenceContract(records: IdentityPattern("activity-*"), forbidDuplicateCommits: true)]
+            )
+        )
+        #expect(verification.violations.isEmpty, "\(verification.violations.map(\.invariantID))")
+        #expect(verification.evaluatedInvariants.contains("persistence.duplicate-commit"))
+    }
+
+    // MARK: Ordering
+
+    @Test("An offset that goes backwards over real traffic is an ordering violation")
+    func offsetRegressionIsReported() throws {
+        let messages = (1...4).map { "msg-\($0)" }
+        let server = try LoopbackServer(script: [.messages(messages, dropAfter: nil)])
+        server.start()
+        defer { server.stop() }
+
+        var client = InstrumentedTransportClient(port: server.port, traceID: "dist-order")
+        client.begin(scenario: "dist.order", contract: "dist.order")
+        let result = client.stream(path: "/v1/live", operation: "live.subscribe", expected: messages.count)
+        #expect(result.delivered == messages.count, "all four arrived before the ordering fault was injected")
+        // Redelivery behind the high-water mark: the one case that actually
+        // repeats data, as distinct from resuming at it.
+        client.deliver(operation: "live.subscribe", offset: 5)
+        let trace = client.finish()
+
+        let verification = try verify(
+            trace,
+            contract(id: "dist.order", stream: StreamPolicy(requireMonotonicOffsets: true))
+        )
+        #expect(verification.violations.contains { $0.invariantID == "stream.offset-regression" },
+                "\(verification.violations.map(\.invariantID))")
+    }
+
+    // MARK: Conflict handling
+
+    @Test("A retry after a conflict the contract did not make retryable is reported")
+    func conflictRetryIsReported() throws {
+        let server = try LoopbackServer(script: [
+            .respond(status: 409, body: "conflict"),
+            .respond(status: 200, body: "ok"),
+        ])
+        server.start()
+        defer { server.stop() }
+
+        var client = InstrumentedTransportClient(port: server.port, traceID: "dist-conflict")
+        client.begin(scenario: "dist.conflict", contract: "dist.conflict")
+        client.request(path: "/v1/doc", operation: "doc.save", attempt: 1, deadline: 5,
+                       idempotencyKey: "doc-1", method: .put, statusFailure: .conflict)
+        client.retry(operation: "doc.save", attempt: 2, idempotencyKey: "doc-1")
+        client.request(path: "/v1/doc", operation: "doc.save", attempt: 2, deadline: 5,
+                       idempotencyKey: "doc-1", method: .put)
+        let trace = client.finish()
+
+        // A conflict is retryable on a collaborative document and not on a
+        // payment, which is why the contract decides and FailureCategory's own
+        // advisory property never does. This contract says it is not.
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.conflict",
+                retry: RetryPolicy(maximumAttempts: 3, retryableFailures: [.unavailable], requireIdempotencyKey: true),
+                http: HTTPSemanticsPolicy(requireIdempotencyKeyForUnsafeMethods: true)
+            )
+        )
+        #expect(verification.violations.contains { $0.invariantID == "reliability.retry-after-non-retryable-failure" },
+                "\(verification.violations.map(\.invariantID))")
+    }
+
+    @Test("The identical traffic under a contract that declares conflict retryable holds")
+    func conflictRetryIsAllowedWhenDeclared() throws {
+        let server = try LoopbackServer(script: [
+            .respond(status: 409, body: "conflict"),
+            .respond(status: 200, body: "ok"),
+        ])
+        server.start()
+        defer { server.stop() }
+
+        var client = InstrumentedTransportClient(port: server.port, traceID: "dist-conflict-ok")
+        client.begin(scenario: "dist.conflict", contract: "dist.conflict")
+        client.request(path: "/v1/doc", operation: "doc.save", attempt: 1, deadline: 5,
+                       idempotencyKey: "doc-1", method: .put, statusFailure: .conflict)
+        client.retry(operation: "doc.save", attempt: 2, idempotencyKey: "doc-1")
+        client.request(path: "/v1/doc", operation: "doc.save", attempt: 2, deadline: 5,
+                       idempotencyKey: "doc-1", method: .put)
+        let trace = client.finish()
+
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.conflict",
+                retry: RetryPolicy(maximumAttempts: 3, retryableFailures: [.conflict], requireIdempotencyKey: true),
+                http: HTTPSemanticsPolicy(requireIdempotencyKeyForUnsafeMethods: true)
+            )
+        )
+        #expect(verification.violations.contains { $0.invariantID == "reliability.retry-after-non-retryable-failure" } == false,
+                "the contract is what decided, not the category: \(verification.violations.map(\.invariantID))")
+    }
+
+    // MARK: Partition recovery
+
+    @Test("A real connection refusal, then a listener, then a successful retry: nothing exhausted silently")
+    func partitionRecovers() throws {
+        // The partition: a bound-then-closed port, so connect() really is
+        // refused. Guessing a free port number would be the flake.
+        let vacated = try LoopbackServer(script: [])
+        let deadPort = vacated.port
+        vacated.stop()
+
+        var client = InstrumentedTransportClient(port: deadPort, traceID: "dist-partition")
+        client.begin(scenario: "dist.partition", contract: "dist.partition")
+        let refused = client.request(path: "/v1/sync", operation: "sync.push", attempt: 1,
+                                     deadline: 1, idempotencyKey: "sync-1", method: .put)
+        #expect(refused == .connectionDropped, "the port really refused the connection")
+
+        // The partition heals. A new server, a new port, the same operation and
+        // the same key: a second attempt, not a second operation.
+        let healed = try LoopbackServer(script: [.respond(status: 200, body: "ok")])
+        healed.start()
+        defer { healed.stop() }
+        var reconnected = InstrumentedTransportClient(port: healed.port, traceID: "dist-partition")
+        reconnected.begin(scenario: "dist.partition", contract: "dist.partition")
+        reconnected.retry(operation: "sync.push", attempt: 2, idempotencyKey: "sync-1")
+        let recovered = reconnected.request(path: "/v1/sync", operation: "sync.push", attempt: 2,
+                                            deadline: 5, idempotencyKey: "sync-1", method: .put)
+        let trace = reconnected.finish()
+
+        #expect(recovered == .completed(status: 200, bytes: 2))
+        #expect(healed.waitForConnections(1) == 1)
+
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.partition",
+                retry: RetryPolicy(maximumAttempts: 3, retryableFailures: [.unavailable], requireIdempotencyKey: true),
+                http: HTTPSemanticsPolicy(requireIdempotencyKeyForUnsafeMethods: true)
+            )
+        )
+        #expect(verification.violations.contains { $0.invariantID == "reliability.retry-exhausted-silently" } == false,
+                "the retry reached a terminal event: \(verification.violations.map(\.invariantID))")
+        #expect(verification.violations.isEmpty, "\(verification.violations.map(\.invariantID))")
+    }
+
+    @Test("A partition that never heals, with the budget spent and nothing said, is reported")
+    func partitionExhaustedSilentlyIsReported() throws {
+        let vacated = try LoopbackServer(script: [])
+        let deadPort = vacated.port
+        vacated.stop()
+
+        var client = InstrumentedTransportClient(port: deadPort, traceID: "dist-partition-lost")
+        client.begin(scenario: "dist.partition", contract: "dist.partition")
+        client.request(path: "/v1/sync", operation: "sync.push", attempt: 1, deadline: 1,
+                       idempotencyKey: "sync-1", method: .put)
+        client.recordRetryWithoutTerminal(operation: "sync.push", attempt: 2, idempotencyKey: "sync-1")
+        let trace = client.finish()
+
+        let verification = try verify(
+            trace,
+            contract(
+                id: "dist.partition",
+                retry: RetryPolicy(maximumAttempts: 2, retryableFailures: [.unavailable], requireIdempotencyKey: true)
+            )
+        )
+        #expect(verification.violations.contains { $0.invariantID == "reliability.retry-exhausted-silently" },
+                "an operation that spent its budget and reported nothing: \(verification.violations.map(\.invariantID))")
+    }
+}
