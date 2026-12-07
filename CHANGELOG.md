@@ -10,14 +10,98 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Seven rounds of work, all unreleased: the universal foundation that made APEX
+Eight rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
 Velocity and Efficiency, the measurement engine beside both, APEX
 Experience, which reads interaction evidence APEX did not record, APEX
 Design, which reads the design system a project declares, APEX Ecosystem
 and Intelligence, which read what a project declares about its native
-platform integrations and its on-device models, and APEX Certification, which
-judges whether a build is allowed out.
+platform integrations and its on-device models, APEX Certification, which
+judges whether a build is allowed out, and the APEX agent layer, which hands
+all of it to a coding agent without letting one run anything.
+
+### Added — the agent layer
+
+APEX works with no AI, no API key, no account and no network. This round makes
+its evidence reachable from a coding agent, and the design question it answers
+is not "which tools shall we expose" but "what must the server be incapable
+of".
+
+- One new target, `ApexAgent`, depending on `ApexCore`, `ApexDiscovery`,
+  `ApexSentinel`, `ApexPerformance`, `ApexExperience`, `ApexDesign`,
+  `ApexEcosystem`, `ApexCertification` and `ApexReporting` — and on neither
+  `ApexVerification` nor `ApexBenchmark`, and on neither ecosystem adapter.
+  **Nothing an MCP client can reach is able to build, test or benchmark
+  anything**: the types that spawn a process are not in the module, so there
+  is no tool to disable and no flag to leave off
+  ([ADR 0023](Documentation/decisions/0023-agent-authorization-boundary.md)).
+  Fifteen targets now, and `.apex/config.json` declares fifteen layers and 143
+  forbidden edges, both derived from the manifest rather than hand-written.
+- A local MCP server over stdio, `apex mcp serve`, implementing the subset
+  APEX needs — `initialize`, `notifications/initialized`, `ping`,
+  `tools/list`, `tools/call` — with **no new dependency**. Revisions spoken:
+  `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. The revision
+  published as current on 2026-07-28 removes the handshake and is recorded as
+  known and not supported rather than claimed
+  ([ADR 0022](Documentation/decisions/0022-mcp-protocol-subset.md)).
+- Eleven read-only tools: project inventory, engineering context, rule list,
+  rule explanation, project audit, latest verification, performance evidence,
+  release blockers, checkpoint, one bounded evidence reader and a capability
+  statement. No execution tool, no write tool and no generic file reader. The
+  one tool that takes a path opens only `.json` documents under `.apex/`.
+- `apex context`, the engineering context document. Evidence freshness is
+  decided by **revision**, never by the path the evidence sits at: `current`,
+  `stale_revision`, `revision_unknown` and `absent`, and only `current`
+  reports itself as current. Size is measured in bytes and characters by
+  encoding the document; there is no token count, because APEX ships no
+  tokenizer. A byte budget records every omission with the command that
+  retrieves it, and **a critical or high finding is never dropped** — when
+  they alone exceed the budget the document goes over budget and says so
+  ([ADR 0024](Documentation/decisions/0024-agent-context-engine.md)).
+- `apex checkpoint create|inspect`, a structured handoff: the revision, the
+  objective, what ran, what is still failing, what this host cannot do, the
+  owner's decisions. Not a second source of truth, not a transcript — no
+  prompt is ever stored, because a prompt can carry a credential — and not an
+  authorization
+  ([ADR 0025](Documentation/decisions/0025-engineering-checkpoints.md)).
+  Uncommitted changes are counted only when the caller supplies a count, and
+  attributed to nobody.
+- `apex agent install|uninstall|status|doctor` for Claude Code and Codex CLI.
+  A file APEX did not write is never overwritten: `.mcp.json` is merged key by
+  key, `config.toml` gets one delimited block appended and no TOML is parsed,
+  and anything else is a conflict the install refuses to write through. There
+  is no `--force`. Uninstall removes only files whose bytes are still the bytes
+  APEX wrote. **No credential is read or written**, which is why user-scope MCP
+  registration for Claude Code is a command APEX prints rather than a file it
+  writes
+  ([ADR 0026](Documentation/decisions/0026-agent-installation.md)).
+- Ten skills under `Skills/`, one canonical `SKILL.md` each, installed to
+  whichever directory the client reads: `apex-master`, `apex-verification`,
+  `apex-sentinel`, `apex-performance`, `apex-experience`, `apex-design`,
+  `apex-ecosystem`, `apex-certification`, `apex-native`, `apex-agent`.
+- `.claude-plugin/plugin.json`, so the repository is also a local Claude Code
+  plugin. `claude plugin validate .` reports `success: true` on 2.1.337 with
+  no errors and no warnings.
+- `scripts/mcp-conformance.py`, an independent client that drives the real
+  binary over stdio: 32 checks covering the lifecycle, negotiation with an
+  unsupported revision, every error code, malformed input, an oversized
+  message and recovery from it, eight hostile paths, standard-output purity
+  and clean shutdown. It is APEX's own client and says so.
+- `scripts/apex-mcp.sh`, the container wrapper with standard input attached,
+  because the binary built in the pinned container cannot run on this host.
+- Seven new mutation controls, 57 cumulatively: root confinement removed,
+  execution allowed by default, owner configuration overwritten, stale
+  evidence marked current, critical findings dropped to fit a budget, release
+  blockers hidden, and MCP output contaminated by terminal text.
+
+### Fixed — the agent layer
+
+- An oversized request desynchronised the stdio stream: the reader handed the
+  server a 1 MiB prefix, the server refused it by byte count, and the
+  remainder of the line was then read as the next message — so one oversized
+  request produced a refusal plus a parse error, and every later response was
+  answered against the wrong request. The reader now discards to the next
+  delimiter. Found by APEX's own conformance client, not by reading the code.
 
 ### Added — APEX Certification
 

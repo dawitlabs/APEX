@@ -204,6 +204,52 @@ evidence, by a module that cannot spawn a process
   call a store API, or establish that an application works
   ([limitations.md](Documentation/certification/limitations.md)).
 
+## Shipped — the agent layer
+
+APEX's evidence, reachable from a coding agent, by a module that cannot run
+anything. No API key, no account, no hosted service, no telemetry
+([ADR 0023](Documentation/decisions/0023-agent-authorization-boundary.md)).
+
+- `apex mcp serve | tools`: a local Model Context Protocol server over stdio,
+  hand-written, **no new dependency**, speaking four revisions and recording
+  the 2026-07-28 revision as known and not supported rather than claiming it
+  ([ADR 0022](Documentation/decisions/0022-mcp-protocol-subset.md)).
+- **Eleven read-only tools and no execution tool.** `ApexAgent` links neither
+  `ApexVerification` nor `ApexBenchmark`, so a build, a test and a benchmark
+  are absent rather than disabled. A request saying `allowExecution: true` is a
+  model asserting a permission, and there is nothing for it to enable.
+- The authorization boundary is **structural**: the project root is a launch
+  argument, path resolution walks component by component and re-checks
+  containment after every symbolic link, containment is compared component-wise
+  rather than by string prefix, and the one path-taking tool opens only `.json`
+  documents under `.apex/`.
+- `apex context`: one document holding the engineering picture, with
+  **freshness decided by revision rather than by path**, every omission stated
+  with the command that retrieves it, and a critical or high finding never
+  dropped to fit a budget. Measured bytes and characters, and **no token
+  count**, because APEX ships no tokenizer
+  ([ADR 0024](Documentation/decisions/0024-agent-context-engine.md)).
+- `apex checkpoint create | inspect`: a structured handoff that is not a second
+  source of truth, not a transcript and not an authorization, and that
+  attributes uncommitted changes to nobody
+  ([ADR 0025](Documentation/decisions/0025-engineering-checkpoints.md)).
+- `apex agent install | uninstall | status | doctor` for Claude Code and Codex
+  CLI, which never overwrites a file APEX did not write, never parses TOML,
+  never touches a file holding a credential, and has no `--force`
+  ([ADR 0026](Documentation/decisions/0026-agent-installation.md)).
+- Ten skills, one canonical `SKILL.md` each, and a local Claude Code plugin
+  manifest that `claude plugin validate` accepts.
+- Verified against real clients: Claude Code 2.1.337 **connects** to the
+  server; Codex CLI 0.174.0 **discovers all ten skills**; Codex's MCP entry is
+  configuration-validated and **not** connection-verified, because nothing
+  short of an authenticated model session establishes that. The table in
+  [installation.md](Documentation/agent/installation.md) says which is which.
+- What the agent layer does **not** do: build, test, benchmark, deploy, write
+  to a project, read an arbitrary file, open a network listener, collect a
+  credential, store a prompt, or prevent a coding agent from using its own
+  tools on the same project
+  ([threat-model.md](Documentation/agent/threat-model.md)).
+
 ## Next — the Swift concurrency check Round 04 proposed and did not build
 
 Round 04's write-up proposed verifying Swift 6 strict concurrency and it was
@@ -311,11 +357,22 @@ two implementations; that is not enough experience to build a third against.
   descriptor type has no field for one; adding it is an ADR, not an edit.
 - A parser for Core ML, ONNX, LiteRT or any other model format, and any claim
   about a model's accuracy, precision or recall.
-- A terminal-output escaping layer that claims to defend against ANSI
-  injection. An injected escape is indistinguishable at the output boundary
-  from the renderer's own colour codes; `--json` and `--no-color` are the
-  answer for untrusted input, and the limitation is recorded rather than
-  papered over.
+- A sanitizer at the terminal output boundary. Round 07 closed ANSI injection
+  the other way round, by separating trust at the type level so that a
+  renderer's own escape codes and a value from the project cannot both be
+  `String` (`TerminalLine`, `MarkdownLine`). A boundary sanitizer would have to
+  tell those two apart after the fact, which is the thing that cannot be done.
+  `--json` remains the right answer for output that will be processed further.
+- An HTTP transport for the MCP server, or any network listener. stdio is what
+  a local tool needs, and a listener would be a service on a developer's
+  machine with an origin check to get wrong.
+- A write-capable or execution-capable MCP server. It is a different product
+  with a different threat model, and reversing that is an ADR rather than a
+  flag.
+- A token count anywhere. APEX ships no tokenizer, and a figure from bytes
+  divided by four is a guess a reader would act on.
+- A claim that APEX reduces an agent's billed usage. No comparative
+  measurement of an agent session with and without APEX exists.
 
 ## Distribution
 

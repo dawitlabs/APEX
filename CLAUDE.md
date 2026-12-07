@@ -54,7 +54,7 @@ That is expected. See
 
 ## The targets
 
-Fourteen. Seven splits matter, and none is an adapter: `ApexReporting` does not
+Fifteen. Eight splits matter, and none is an adapter: `ApexReporting` does not
 depend on `ApexVerification` or `ApexBenchmark`, so the module that renders
 evidence cannot run a process; `ApexSentinel` does not either, so the engine
 that evaluates policy rules cannot run one; `ApexPerformance` does not, so
@@ -66,7 +66,10 @@ resolved, audited, exported and compared by code that cannot spawn anything
 either; and `ApexEcosystem` does not, so a platform capability can be detected,
 a policy evaluated and a model document validated by code that cannot spawn
 anything either; and `ApexCertification` does not, so an artifact can be
-inspected and a release gated by code that cannot spawn anything either.
+inspected and a release gated by code that cannot spawn anything either; and
+`ApexAgent` does not, so everything an MCP client can reach — the context
+document, the audit, the release blockers, the checkpoint — is computed by code
+that cannot build, test or benchmark anything.
 `ApexBenchmark` is the only module that spawns and reaps.
 
 A rule's `RuleContext` carries no process runner at all. That is an
@@ -84,12 +87,43 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    │            │   │       ◀── ApexCertification ◀────────────────┤
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
                    │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
+                   │                  ▲              ▲                             │
+                   │       ◀───────── ApexAgent ◀────┴─────────────────────────────┤
                    │                  ▲                                            │
                    └────── ApexReporting ◀──────────────────────────────────────────┘
 ```
 
+`ApexAgent` is the widest set of dependencies in the graph and the narrowest
+set of powers: it reads every engine that judges and links neither engine that
+runs. Nothing an MCP client can reach can build, test or benchmark anything,
+and that is the dependency list rather than a flag
+([ADR 0023](Documentation/decisions/0023-agent-authorization-boundary.md)).
+Five more things follow, and getting any of them wrong is the characteristic
+mistake here. **Evidence freshness is a revision comparison, never a path**:
+`current`, `stale_revision`, `revision_unknown` and `absent`, and describing a
+stale run as current is the defect the whole engine exists to prevent. **An
+omission is stated or it is a lie**: a byte budget records what it dropped and
+the command that retrieves it, and a critical or high finding is never dropped
+— when they alone exceed the budget the document goes over budget and says so.
+**A request cannot carry authorization**: `allowExecution: true` is a model
+asserting a permission, a tool description is prompt text, and the MCP
+annotations say in the specification itself that they must not be trusted.
+**A checkpoint is a handoff, not a second source of truth, not a transcript and
+not an authorization**, and no prompt is ever stored because a prompt can carry
+a credential. And **a configuration file that parses is not a working
+integration**: Claude Code 2.1.337 was observed connecting to the server and
+Codex 0.174.0 discovering all ten skills, while Codex's MCP registration is
+configuration-validated only — say which client established what. Read
+[ADR 0023](Documentation/decisions/0023-agent-authorization-boundary.md),
+[ADR 0024](Documentation/decisions/0024-agent-context-engine.md) and
+[Documentation/agent/threat-model.md](Documentation/agent/threat-model.md)
+before writing a sentence about what the agent layer prevents — and the first
+sentence of that threat model is that APEX cannot prevent a coding agent from
+doing anything, because both clients have their own shell and write tools
+applied to the same project.
+
 This graph is enforced, not described: `.apex/config.json` declares it as
-fourteen layers and 125 forbidden edges — derived from the manifest by
+fifteen layers and 143 forbidden edges — derived from the manifest by
 `scripts/generate-architecture-policy.sh`, not hand-written —
 `arch.forbidden-import` and
 `arch.layer-cycle` are mandatory, and `apex audit` fails the gate on a
@@ -259,9 +293,10 @@ bounded and refuses anything outside the project root.
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
 - For a change to Sentinel, to the performance engine, to the design engine or
   to the capability engine, `./scripts/mutation-tests.sh` as well. It breaks
-  each of forty guards — six in Sentinel, eight in Velocity and Efficiency,
-  eleven in Experience, eight in Design, four in Ecosystem, one in the Markdown
-  boundary and one in the spawner — and fails if the suite
+  each of fifty-seven guards — six in Sentinel, eight in Velocity and
+  Efficiency, eleven in Experience, eight in Design, four in Ecosystem, ten in
+  Certification, seven in the agent layer, one in the Markdown boundary, one in
+  the terminal boundary and one in the spawner — and fails if the suite
   does not go red. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its
@@ -280,8 +315,10 @@ same approach for a new gate.
 
 ## Skills
 
-Four, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
-`description`, which is the installed skill layout:
+Ten, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
+`description`, which is the installed skill layout. `apex agent install` writes
+them into whichever directory the client reads, from `Skills/` rather than from
+the binary, so there is one copy to edit:
 
 - `Skills/apex-verification/` — discovering, verifying, auditing and
   benchmarking a Swift or Kotlin project.
@@ -294,8 +331,21 @@ Four, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
 - `Skills/apex-certification/` — the release gate: artifact inspection without
   extraction, the seven outcomes, waivers, and the sentences that must not be
   written about a pass.
+- `Skills/apex-master/` — which skill to load, the seven engineering modes, and
+  the sentences to refuse to write.
+- `Skills/apex-sentinel/` — the rule engine: eight outcomes, evidence quality,
+  the gate, baselines against suppressions.
+- `Skills/apex-performance/` — the host-measurement boundary first, then
+  budgets and comparison.
+- `Skills/apex-experience/` — interaction and media evidence, and the
+  authorization clauses that actually judge privacy.
+- `Skills/apex-native/` — mobile engineering judgement, marked *Checked* or
+  *Not checked* throughout.
+- `Skills/apex-agent/` — the agent layer itself: the context document,
+  checkpoints, the eleven MCP tools, the installer.
 
-Install either by copying the directory into `~/.claude/skills/`.
+Install any of them by copying the directory into `~/.claude/skills/`, or run
+`apex agent install --claude`.
 
 ## Scope discipline
 
