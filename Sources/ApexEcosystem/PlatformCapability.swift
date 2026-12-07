@@ -156,10 +156,28 @@ public struct CapabilitySignal: Codable, Sendable, Equatable {
     /// except the one `sourceImport` already has: an import of `A.B` carries
     /// `A` as a prefix, which `ImportStatement.prefixes` enumerates.
     public var value: String
+    /// Members an array-valued key must contain at least one of before the
+    /// signal counts. Empty means the key's presence is the signal.
+    ///
+    /// `UIBackgroundModes` carries a list, and the modes in it are unrelated
+    /// capabilities: `processing` is deferred work, `remote-notification` is
+    /// push and `audio` is neither. Matching the key alone reported push for an
+    /// application that only declared background processing, which is an
+    /// over-report, and under a `prohibited` policy it would have failed a gate
+    /// for a capability the document does not declare.
+    public var requiredArrayMembers: [String]
 
-    public init(_ kind: CapabilitySignalKind, _ value: String) {
+    public init(_ kind: CapabilitySignalKind, _ value: String, anyOf requiredArrayMembers: [String] = []) {
         self.kind = kind
         self.value = value
+        self.requiredArrayMembers = requiredArrayMembers
+    }
+
+    /// Whether this signal is satisfied by the value the document carries.
+    public func matches(value documentValue: PropertyList.Value?) -> Bool {
+        guard !requiredArrayMembers.isEmpty else { return true }
+        guard case .array(let members) = documentValue else { return false }
+        return requiredArrayMembers.contains { members.contains(.string($0)) }
     }
 
     public var level: CapabilityEvidenceLevel { kind.level }

@@ -168,7 +168,7 @@ public enum AppleCapabilities {
             signals: [
                 CapabilitySignal(.sourceImport, "UserNotifications"),
                 CapabilitySignal(.sourceImport, "UserNotificationsUI"),
-                CapabilitySignal(.infoPlistKey, "UIBackgroundModes"),
+                CapabilitySignal(.infoPlistKey, "UIBackgroundModes", anyOf: ["remote-notification"]),
                 CapabilitySignal(.entitlementKey, "aps-environment"),
             ],
             entitlements: ["aps-environment"],
@@ -199,7 +199,7 @@ public enum AppleCapabilities {
             signals: [
                 CapabilitySignal(.sourceImport, "BackgroundTasks"),
                 CapabilitySignal(.infoPlistKey, "BGTaskSchedulerPermittedIdentifiers"),
-                CapabilitySignal(.infoPlistKey, "UIBackgroundModes"),
+                CapabilitySignal(.infoPlistKey, "UIBackgroundModes", anyOf: ["processing", "fetch"]),
             ],
             lifecycle: [
                 "The system guarantees no schedule at all. Work that must happen at a time cannot be built on this.",

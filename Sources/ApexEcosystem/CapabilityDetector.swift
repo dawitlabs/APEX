@@ -257,7 +257,7 @@ public enum CapabilityDetector {
                     case .success(let plist):
                         inspected.append(path)
                         for (key, value) in plist {
-                            for match in signals[key] ?? [] {
+                            for match in signals[key] ?? [] where match.signal.matches(value: value) {
                                 observations.append(
                                     observation(match, path: path, detail: describe(key, value))
                                 )

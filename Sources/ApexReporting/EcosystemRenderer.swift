@@ -61,7 +61,11 @@ public struct EcosystemRenderer: Sendable {
                 lines.append("    \(descriptor.title)")
                 lines.append("    \(descriptor.purpose)")
                 let signals = descriptor.signals
-                    .map { "\($0.kind.title) '\($0.value)'" }
+                    .map { signal in
+                        let base = "\(signal.kind.title) '\(signal.value)'"
+                        guard !signal.requiredArrayMembers.isEmpty else { return base }
+                        return base + " containing \(signal.requiredArrayMembers.map { "'\($0)'" }.joined(separator: " or "))"
+                    }
                     .joined(separator: ", ")
                 lines.append("    detects: \(signals.isEmpty ? "nothing" : signals)")
                 lines.append("    reaches: \(descriptor.reachableLevels.map(\.rawValue).joined(separator: ", "))")
