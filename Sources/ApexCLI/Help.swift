@@ -780,6 +780,21 @@ enum Help {
       --producer <name>  override the producer recorded in the trace
       --redact           remove every owner identifier before verifying
 
+    EXIT CODES
+      They differ between the two reading subcommands, and the difference is
+      deliberate.
+
+      validate   0 when no declared invariant was violated, 1 when one was.
+                 A trace that declares nothing is evaluated against nothing
+                 and exits 0, which is not a pass: read Evaluated.
+
+      simulate   Inverted. A named fault is expected to violate its own
+                 invariant, so 0 means that invariant fired and 1 means it did
+                 not. --fault clean names no invariant and keeps validate's
+                 sense: 0 when nothing fired. A simulator whose scenarios have
+                 quietly stopped reproducing their defect exits 1 rather than
+                 reporting a clean run as evidence.
+
     EXAMPLES
       apex network inspect
       apex network validate --file traces/sync.json
