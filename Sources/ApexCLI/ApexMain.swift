@@ -27,6 +27,7 @@ struct ApexMain {
         "design": ["preview", "pixel"],
         "ecosystem": [],
         "intelligence": ["metrics"],
+        "evidence": [],
         "certify": ["save"],
         "context": [],
         "checkpoint": [],
@@ -56,6 +57,7 @@ struct ApexMain {
         ],
         "ecosystem": ["format", "output", "component", "platform", "capability"],
         "intelligence": ["format", "output"],
+        "evidence": ["format", "output", "report", "component", "expect-digest"],
         "certify": [
             "format", "output", "stage", "candidate", "policy", "file",
             "expect-composition", "approved-framework", "audit-report",
@@ -78,6 +80,7 @@ struct ApexMain {
         "design": ["inspect", "tokens", "audit", "contrast", "export", "compare", "report"],
         "ecosystem": ["list", "inspect", "validate"],
         "intelligence": ["inspect", "validate"],
+        "evidence": ["inspect", "validate"],
         "certify": ["plan", "inspect", "import", "gate", "report"],
         "checkpoint": ["create", "inspect"],
         "mcp": ["serve", "tools"],

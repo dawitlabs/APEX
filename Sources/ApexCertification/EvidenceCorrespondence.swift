@@ -349,9 +349,18 @@ public enum EvidenceCorrespondence {
             )
         }
         if let note = envelope.inputs?.limitation { limitations.append(note) }
+        // A newer schema is read as far as it is understood rather than
+        // refused: the fields this build knows are still the producer's own
+        // account of them. What it cannot do is promise the newer fields were
+        // not the ones that mattered.
+        if envelope.schemaVersion > EvidenceEnvelope.currentSchemaVersion {
+            limitations.append(
+                "The evidence declares schema version \(envelope.schemaVersion) and this build understands \(EvidenceEnvelope.currentSchemaVersion). The fields above were read; any identity the newer schema adds was not, so a requirement it would have bound is unenforced here."
+            )
+        }
         if legacy {
             limitations.append(
-                "This report carries no evidence envelope, so it establishes what it claims and nothing about which project, revision or inputs produced it. Regenerate it with this version of APEX to bind it to its inputs; APEX does not fill the fields in from the project reading the report, because that would make every report correspond to whatever it was compared against."
+                "This report is legacy: it carries no evidence envelope, so it establishes what it claims and nothing about which project, revision or inputs produced it. Regenerate it with this version of APEX to bind it to its inputs; APEX does not fill the fields in from the project reading the report, because that would make every report correspond to whatever it was compared against."
             )
         }
 

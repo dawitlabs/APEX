@@ -33,16 +33,38 @@ public enum ExperienceRedaction {
         return ownerToken(scope: owner.scope, identifier: owner.identifier)
     }
 
+    /// A printable token for an idempotency key.
+    ///
+    /// The key is the application's own, and products derive one from whatever
+    /// they have to hand: an order reference, a device id, an account id and a
+    /// timestamp. Comparing two keys is all the duplicate-side-effect
+    /// invariant needs, so the value is never printed — only this token, with
+    /// the same stability and the same limits as an owner token.
+    public static func idempotencyToken(_ key: String?) -> String {
+        guard let key, !key.isEmpty else { return "unkeyed" }
+        let digest = FindingFingerprint.hash("apex.experience.idempotency\u{0}\(key)")
+        return "key:\(String(digest.prefix(tokenLength)))"
+    }
+
     /// Strips a trace of every owner identifier, for a document that leaves the
     /// machine. The scope is kept because it is a policy fact, not a person.
     public static func redacted(_ trace: InteractionTrace) -> InteractionTrace {
         var copy = trace
+        var removedKeys = false
         copy.scenarios = trace.scenarios.map { scenario in
             var scenarioCopy = scenario
             scenarioCopy.events = scenario.events.map { event in
-                guard let owner = event.resourceOwner, owner.identifier != nil else { return event }
                 var eventCopy = event
-                eventCopy.resourceOwner = ResourceOwner(scope: owner.scope, identifier: nil)
+                if let owner = event.resourceOwner, owner.identifier != nil {
+                    eventCopy.resourceOwner = ResourceOwner(scope: owner.scope, identifier: nil)
+                }
+                // An idempotency key is the producer's own, and a product that
+                // derives one from a payment reference has put that reference
+                // in the trace. It goes the same way as an owner identifier.
+                if event.idempotencyKey != nil {
+                    eventCopy.idempotencyKey = nil
+                    removedKeys = true
+                }
                 return eventCopy
             }
             return scenarioCopy
@@ -50,6 +72,11 @@ public enum ExperienceRedaction {
         copy.limitations.append(
             "Owner identifiers were removed from this trace. Ownership invariants cannot be evaluated against it: two events with no identifier are not evidence of one owner."
         )
+        if removedKeys {
+            copy.limitations.append(
+                "Idempotency keys were removed from this trace. The duplicate-side-effect invariant cannot be evaluated against it: two completions with no key are not evidence of one side effect."
+            )
+        }
         return copy
     }
 }

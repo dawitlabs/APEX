@@ -84,6 +84,11 @@ public enum EventCategory: String, Codable, Sendable, CaseIterable {
     case visibility
     case accessibility
     case authorization
+    /// Retries, deadlines, timeouts and the persistence of a record. One
+    /// category over eight event kinds rather than three: separate logging,
+    /// recovery and storage vocabularies would be three things to keep in step
+    /// for no gain.
+    case reliability
 }
 
 /// The event vocabulary. Closed, versioned and exhaustive: an unknown value
@@ -144,6 +149,27 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
     case authorizationRevoked = "authorization.revoked"
     case authorizationUsed = "authorization.used"
 
+    /// The operation ran past a deadline the producer was holding it to.
+    /// Terminal, and separate from `operation.failed` because the remedy
+    /// differs: a timeout is a budget decision, a failure is an answer.
+    case operationTimedOut = "operation.timed_out"
+    /// A further attempt at the same operation begins. Carries `attempt`, so
+    /// the number of tries is read rather than inferred from repetition.
+    case operationRetried = "operation.retried"
+
+    /// A durable write begins. Carries `recordID`.
+    case persistenceBegan = "persistence.began"
+    /// The write is durable as far as the producer can tell.
+    case persistenceCommitted = "persistence.committed"
+    /// The write stopped before committing: the process ended, the device lost
+    /// power, the transaction rolled back. A record that was never committed
+    /// is a record that is not there.
+    case persistenceInterrupted = "persistence.interrupted"
+    /// State was written down so work could resume after an interruption.
+    case checkpointRecorded = "checkpoint.recorded"
+    /// A checkpoint was read back and work resumed from it.
+    case checkpointRestored = "checkpoint.restored"
+
     public var category: EventCategory {
         switch self {
         case .interactionStarted, .interactionUpdated, .interactionCommitted, .interactionCancelled:
@@ -169,6 +195,9 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
             return .accessibility
         case .authorizationGranted, .authorizationRevoked, .authorizationUsed:
             return .authorization
+        case .operationTimedOut, .operationRetried, .persistenceBegan, .persistenceCommitted,
+             .persistenceInterrupted, .checkpointRecorded, .checkpointRestored:
+            return .reliability
         }
     }
 
@@ -186,7 +215,7 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
     public var requiresOperationID: Bool {
         switch self {
         case .operationStarted, .operationSuperseded, .operationCompleted, .operationFailed,
-             .operationCancelled:
+             .operationCancelled, .operationTimedOut, .operationRetried:
             return true
         default:
             return false
@@ -218,7 +247,18 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
     /// finished, and a later active event for the same id is a defect.
     public var isOperationTerminal: Bool {
         switch self {
-        case .operationCompleted, .operationFailed, .operationCancelled:
+        case .operationCompleted, .operationFailed, .operationCancelled, .operationTimedOut:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Events that require a `recordID`: a durable write nobody can name is a
+    /// write nothing can be established about.
+    public var requiresRecordID: Bool {
+        switch self {
+        case .persistenceBegan, .persistenceCommitted, .persistenceInterrupted:
             return true
         default:
             return false
@@ -273,6 +313,60 @@ public enum LifecyclePhase: String, Codable, Sendable, CaseIterable {
     case ended
     case cancelled
     case failed
+}
+
+/// What kind of failure a producer is reporting.
+///
+/// A classification, not a severity and not a retry decision. Whether a
+/// category may be retried is the owner's to declare in a ``RetryPolicy``,
+/// because the same category is retryable in one product and not in another: a
+/// `conflict` on a collaborative document is retryable after a merge, and a
+/// `conflict` on a payment is not.
+///
+/// `unknown` exists so a producer that cannot classify a failure says so. It
+/// is never inferred — not from an error message, not from an exit status, not
+/// from a timeout's duration — and a contract that declares retryable
+/// categories treats `unknown` as not among them unless it is listed.
+public enum FailureCategory: String, Codable, Sendable, CaseIterable {
+    /// A deadline the producer was holding the work to elapsed.
+    case timeout
+    /// Something the work depended on was not reachable.
+    case unavailable
+    /// The caller is not allowed, and asking again changes nothing until the
+    /// authorization does.
+    case permissionDenied = "permission_denied"
+    /// What the work addressed is not there.
+    case notFound = "not_found"
+    /// The work addressed something that changed underneath it.
+    case conflict
+    /// The input was wrong. Retrying the same input repeats the same answer.
+    case invalidInput = "invalid_input"
+    /// The work was stopped from outside: the process ended, the user left,
+    /// the system reclaimed it.
+    case interrupted
+    /// A quota, a rate limit or a budget was spent.
+    case exhausted
+    /// A defect in the producer itself.
+    case internalError = "internal_error"
+    /// The producer did not classify it. Not a category of failure: an absence
+    /// of classification.
+    case unknown
+
+    /// Whether retrying the identical request could plausibly answer
+    /// differently *on its own*, with nothing else changing.
+    ///
+    /// Advisory, and used only to explain a finding — never to decide one. The
+    /// contract's declared list is what the verifier evaluates, because this
+    /// property cannot know that a product refreshes a token between attempts
+    /// or merges before retrying a conflict.
+    public var changesWithoutIntervention: Bool {
+        switch self {
+        case .timeout, .unavailable, .conflict, .interrupted, .exhausted, .internalError:
+            return true
+        case .permissionDenied, .notFound, .invalidInput, .unknown:
+            return false
+        }
+    }
 }
 
 public enum VisibilityState: String, Codable, Sendable, CaseIterable {
@@ -398,6 +492,33 @@ public struct InteractionEvent: Codable, Sendable, Equatable {
     public var phase: LifecyclePhase?
     public var visibility: VisibilityState?
     public var failureReason: String?
+    /// How the producer classified the failure this event reports. Absent on
+    /// an event that is not a failure, and absent on a failure the producer
+    /// did not classify — which is `nil` rather than ``FailureCategory/unknown``,
+    /// so "the producer said unknown" and "the producer said nothing" stay
+    /// different facts.
+    public var failureCategory: FailureCategory?
+    /// Which attempt this is, counting from 1. Carried on
+    /// `operation.retried` and on the terminal event of a retried operation,
+    /// so the number of tries is read rather than counted from repetitions
+    /// that may have been dropped by a byte budget.
+    public var attempt: Int?
+    /// The deadline in force for this operation, on this event's own clock and
+    /// in the same units as ``timestampNanoseconds``.
+    ///
+    /// An absolute instant on that clock, not a duration: a duration would
+    /// need a start event to be meaningful, and the start event is exactly
+    /// what a truncated trace loses.
+    public var deadlineNanoseconds: Int64?
+    /// The durable record a persistence event is about.
+    public var recordID: String?
+    /// The key the producer used to make a side effect happen at most once.
+    ///
+    /// Compared, never printed: a producer that derives one from a payment
+    /// reference or an account id would otherwise put it in a report. It is
+    /// hashed by `ExperienceRedaction` for the same reason a resource owner
+    /// is.
+    public var idempotencyKey: String?
     public var attributes: EventAttributes?
     public var note: String?
 
@@ -416,6 +537,11 @@ public struct InteractionEvent: Codable, Sendable, Equatable {
         phase: LifecyclePhase? = nil,
         visibility: VisibilityState? = nil,
         failureReason: String? = nil,
+        failureCategory: FailureCategory? = nil,
+        attempt: Int? = nil,
+        deadlineNanoseconds: Int64? = nil,
+        recordID: String? = nil,
+        idempotencyKey: String? = nil,
         attributes: EventAttributes? = nil,
         note: String? = nil
     ) {
@@ -433,6 +559,11 @@ public struct InteractionEvent: Codable, Sendable, Equatable {
         self.phase = phase
         self.visibility = visibility
         self.failureReason = failureReason
+        self.failureCategory = failureCategory
+        self.attempt = attempt
+        self.deadlineNanoseconds = deadlineNanoseconds
+        self.recordID = recordID
+        self.idempotencyKey = idempotencyKey
         self.attributes = attributes
         self.note = note
     }

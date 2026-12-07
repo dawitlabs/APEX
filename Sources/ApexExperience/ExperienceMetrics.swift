@@ -240,6 +240,109 @@ public enum ExperienceMetricCatalogue {
         ]
     )
 
+    // MARK: reliability
+    //
+    // There is no reliability *objective* here, and there will not be one.
+    // "99.9% of syncs succeed" is a product decision about one product's
+    // users, and a figure APEX invented would be quoted as though it had been
+    // derived. These are the measurements; the target is a budget the owner
+    // declares, judged by the same budget engine as everything else.
+
+    private static let denominatorLimitation =
+        "Unavailable, never zero, when the denominator is empty. A ratio over no observations is not 100% and not 0%: it is a question the trace cannot answer."
+
+    public static let operationAttemptCount = MetricDescriptor(
+        id: "operation.attempt.count",
+        title: "Recorded attempts",
+        unit: .count,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .neither,
+        limitations: [
+            "Counts operation.started plus operation.retried. An operation retried inside a dependency's own client, with no event recorded for it, contributes one attempt here and the trace cannot know otherwise.",
+        ]
+    )
+
+    public static let operationRetryCount = MetricDescriptor(
+        id: "operation.retry.count",
+        title: "Recorded retries",
+        unit: .count,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            "Counts operation.retried events. Fewer retries is not better in itself: an operation that gave up on the first failure records none.",
+        ]
+    )
+
+    public static let operationTimeoutCount = MetricDescriptor(
+        id: "operation.timeout.count",
+        title: "Recorded timeouts",
+        unit: .count,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            "Counts operation.timed_out events, which are the producer's own account of a deadline it was holding the work to. APEX supplies no deadline.",
+        ]
+    )
+
+    public static let operationSuccessRatio = MetricDescriptor(
+        id: "operation.success.ratio",
+        title: "Operations that completed, of those that finished",
+        unit: .fraction,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .higherIsBetter,
+        limitations: [
+            "Numerator: operations with an operation.completed. Denominator: operations with any terminal event — completed, failed, cancelled or timed out.",
+            "An operation still in flight when the recording stopped is in neither term. Counting it as a failure would make a truncated trace look like an outage, and counting it as a success would hide one.",
+            "A cancellation is in the denominator and not the numerator. A user who changed their mind is not a failure of the product, which is why this number is read beside operation.cancellation.ratio rather than alone.",
+            denominatorLimitation,
+        ]
+    )
+
+    public static let operationCancellationRatio = MetricDescriptor(
+        id: "operation.cancellation.ratio",
+        title: "Operations the user or system stopped, of those that finished",
+        unit: .fraction,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .neither,
+        limitations: [
+            "Numerator: operations with an operation.cancelled. Same denominator as operation.success.ratio, so the two are read together: a low success ratio with a high cancellation ratio is a product people interrupt, not a product that fails.",
+            "Deliberately has no preferred direction. Cancellation is the correct outcome of a user changing their mind, and a product that cannot be interrupted is worse, not better.",
+            denominatorLimitation,
+        ]
+    )
+
+    public static let persistenceDurabilityRatio = MetricDescriptor(
+        id: "persistence.commit.ratio",
+        title: "Durable writes that committed, of those that finished",
+        unit: .fraction,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .higherIsBetter,
+        limitations: [
+            "Numerator: records with a persistence.committed. Denominator: records with a commit or an interruption. A write still in progress is in neither.",
+            "A commit event is the producer saying it believes the write is durable. APEX reads no filesystem, no journal and no device, so this establishes nothing about whether the bytes would survive power loss.",
+            denominatorLimitation,
+        ]
+    )
+
+    public static let recoveryLatency = MetricDescriptor(
+        id: "persistence.recovery.latency",
+        title: "Interruption to recovery",
+        unit: .seconds,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            traceLimitation,
+            "From persistence.interrupted to the checkpoint.restored or persistence.committed that followed it for the same record. Absent for an interruption nobody recovered from, which is a violation rather than a slow recovery.",
+        ]
+    )
+
     public static let all: [MetricDescriptor] = [
         interactionResponseLatency,
         interactionCommitLatency,
@@ -259,6 +362,13 @@ public enum ExperienceMetricCatalogue {
         mediaStallCount,
         mediaSessionDuration,
         mediaRebufferingRatio,
+        operationAttemptCount,
+        operationRetryCount,
+        operationTimeoutCount,
+        operationSuccessRatio,
+        operationCancellationRatio,
+        persistenceDurabilityRatio,
+        recoveryLatency,
     ]
 
     public static let identifiers: Set<String> = Set(all.map(\.id))

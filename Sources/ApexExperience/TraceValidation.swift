@@ -101,6 +101,9 @@ public struct TraceDefect: Codable, Sendable, Equatable {
         case clockDoesNotSupportDurations = "clock_does_not_support_durations"
         case producerDeclaredGap = "producer_declared_gap"
         case negativeAttribute = "negative_attribute"
+        case missingRecordID = "missing_record_id"
+        /// An attempt number below 1, or a deadline before the clock's origin.
+        case invalidReliabilityField = "invalid_reliability_field"
         case duplicateClockDeclaration = "duplicate_clock_declaration"
     }
 
@@ -239,6 +242,44 @@ public enum TraceValidator {
                     detail: "\(event.kind.rawValue) carries no authorizationScope"
                 ))
             }
+            if event.kind.requiresRecordID, event.recordID == nil {
+                defects.append(TraceDefect(
+                    code: .missingRecordID,
+                    scenarioID: id,
+                    eventID: event.id,
+                    detail: "\(event.kind.rawValue) carries no recordID, so nothing establishes which record was written"
+                ))
+            }
+            // An attempt counts from 1. Zero or a negative is a producer
+            // defect, and it would otherwise make a retry budget look unspent.
+            if let attempt = event.attempt, attempt < 1 {
+                defects.append(TraceDefect(
+                    code: .invalidReliabilityField,
+                    scenarioID: id,
+                    eventID: event.id,
+                    detail: "attempt is \(attempt); attempts count from 1, and a number below it would make a retry budget read as unspent"
+                ))
+            }
+            if let deadline = event.deadlineNanoseconds, deadline < 0 {
+                defects.append(TraceDefect(
+                    code: .invalidReliabilityField,
+                    scenarioID: id,
+                    eventID: event.id,
+                    detail: "deadlineNanoseconds is \(deadline); a deadline is an instant on this event's clock, and no clock in this format has a negative origin"
+                ))
+            }
+            // A retry that does not say which attempt it is cannot be held to
+            // a maximum: the count would have to be inferred from repetitions,
+            // and a trace truncated by a byte budget has fewer of those than
+            // the producer emitted.
+            if event.kind == .operationRetried, event.attempt == nil {
+                defects.append(TraceDefect(
+                    code: .invalidReliabilityField,
+                    scenarioID: id,
+                    eventID: event.id,
+                    detail: "operation.retried carries no attempt, so the number of attempts cannot be read and a maximum cannot be enforced"
+                ))
+            }
             defects += negativeAttributes(of: event, scenarioID: id)
 
             // Ordering is checked against the producer's own sequence numbers,
@@ -276,6 +317,8 @@ public enum TraceValidator {
         if let value = event.operationID { pairs.append(("operationID", value)) }
         if let value = event.resourceID { pairs.append(("resourceID", value)) }
         if let value = event.resourceOwner?.identifier { pairs.append(("resourceOwner.identifier", value)) }
+        if let value = event.recordID { pairs.append(("recordID", value)) }
+        if let value = event.idempotencyKey { pairs.append(("idempotencyKey", value)) }
         pairs.append(("clockID", event.clockID))
         return pairs
     }

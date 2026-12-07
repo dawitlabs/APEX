@@ -74,19 +74,19 @@ public enum EvidenceTrust: String, Codable, Sendable, CaseIterable {
     public var limitation: String {
         switch self {
         case .synthetic:
-            return "This evidence was authored rather than measured. It demonstrates the shape of a record and establishes nothing about any run."
+            return "Trust 'synthetic': this evidence was authored rather than measured. It demonstrates the shape of a record and establishes nothing about any run."
         case .producerAsserted:
-            return "Every field here is the producer's claim. Nothing in it was checked, and a timestamp a producer supplied is a claim like the rest."
+            return "Trust 'producer_asserted': every field here is the producer's claim. Nothing in it was checked, and a timestamp a producer supplied is a claim like the rest."
         case .imported:
-            return "APEX read this as a document and checked that its identity fields correspond to what was expected. The bytes were not hashed against an independently declared digest, so a modified payload with correct identity fields would read the same."
+            return "Trust 'imported': APEX read this as a document and checked that its identity fields correspond to what was expected. The bytes were not hashed against an independently declared digest, so a modified payload with correct identity fields would read the same."
         case .integrityChecked:
-            return "The document's bytes hash to a digest declared outside it, so it has not changed since that declaration. This establishes correspondence, never the authenticity of the producer: whoever supplied the digest could have computed it over bytes they also supplied."
+            return "Trust 'integrity_checked': the document's bytes hash to a digest declared outside it, so it has not changed since that declaration. This establishes correspondence, never the authenticity of the producer: whoever supplied the digest could have computed it over bytes they also supplied."
         case .locallyRecomputed:
-            return "APEX computed this value from the subject itself rather than reading a record of it."
+            return "Trust 'locally_recomputed': APEX computed this value from the subject itself rather than reading a record of it."
         case .locallyExecuted:
-            return "APEX ran the engine in this invocation. No document sat between the run and the verdict."
+            return "Trust 'locally_executed': APEX ran the engine in this invocation. No document sat between the run and the verdict."
         case .authenticated:
-            return "This build produces no authenticated evidence: APEX holds no keys and verifies no signatures. A requirement for this trust level cannot be satisfied here, which is the correct outcome rather than a limitation to route around."
+            return "Trust 'authenticated': this build produces no authenticated evidence — APEX holds no keys and verifies no signatures. A requirement for this trust level cannot be satisfied here, which is the correct outcome rather than a limitation to route around."
         }
     }
 

@@ -51,6 +51,74 @@ struct CertifyCLITests {
         #expect(requirements.contains { ($0["cost"] as? String) == "paid_service" })
     }
 
+    // MARK: evidence substitution, through the real command
+
+    @Test("A clean audit report from a different project cannot certify this release")
+    func gateRefusesAForeignAuditReport() async throws {
+        // The reproduction of the Round 10 P0 defect, kept as a negative
+        // control. Before the correction this exited 0 with
+        // `PASS security_rules` and labelled the verdict `local_execution`
+        // for a file the gate had only read.
+        let directory = try TemporaryDirectory()
+        let audit = try await CLI.run(["audit", Repository.root.path, "--format", "json"])
+        // The audit's own exit code is irrelevant here: a *clean* report is
+        // the stronger substitution, and whatever this run reported, it is a
+        // report about APEX and not about the candidate.
+        let report = try directory.write(audit.standardOutput.text, to: "foreign-audit.json")
+
+        let result = try await CLI.run([
+            "certify", "gate", demonstration,
+            "--stage", "release_candidate",
+            "--audit-report", report.path,
+        ])
+        #expect(result.exitCode == ApexExitCode.verificationFailed.rawValue)
+        let text = result.standardOutput.text
+        #expect(text.contains("security_rules"))
+        #expect(text.contains("not evidence about this release"))
+        // The refusal names both ends, so the reader knows which report was
+        // handed in and what was being certified.
+        #expect(text.contains("APEX"))
+        #expect(text.contains("Ledger"))
+        // And this verdict is not labelled as locally executed. Other
+        // requirements in the same report legitimately are, so the line under
+        // test is the one naming the substitution.
+        let refusal = try #require(
+            text.split(separator: "\n").first { $0.contains("not evidence about this release") }
+        )
+        #expect(!refusal.contains("local_execution"))
+    }
+
+    @Test("evidence inspect reads an envelope and says what the document cannot establish")
+    func evidenceInspect() async throws {
+        let directory = try TemporaryDirectory()
+        let audit = try await CLI.run(["audit", Repository.root.path, "--format", "json"])
+        let report = try directory.write(audit.standardOutput.text, to: "audit.json")
+
+        let result = try await CLI.run(["evidence", "inspect", "--report", report.path])
+        #expect(result.exitCode == ApexExitCode.success.rawValue)
+        let text = result.standardOutput.text
+        #expect(text.contains("APEX"))
+        // The input identity is computed here, not read from the document,
+        // and the scope it covers is printed rather than implied.
+        #expect(text.contains("Inputs:"))
+        #expect(text.contains("scope:"))
+        // The recorded time is labelled as the producer's claim, because a
+        // file's modification time is not a creation time and neither is a
+        // timestamp inside the file.
+        #expect(text.contains("the producer's claim"))
+    }
+
+    @Test("evidence validate exits 1 when the report is about another project")
+    func evidenceValidateRefusesForeignEvidence() async throws {
+        let directory = try TemporaryDirectory()
+        let audit = try await CLI.run(["audit", Repository.root.path, "--format", "json"])
+        let report = try directory.write(audit.standardOutput.text, to: "audit.json")
+
+        let result = try await CLI.run(["evidence", "validate", demonstration, "--report", report.path])
+        #expect(result.exitCode == ApexExitCode.verificationFailed.rawValue)
+        #expect(result.standardOutput.text.contains("APEX"))
+    }
+
     // MARK: gate
 
     @Test("the demonstration candidate passes internal testing and the command exits 0")

@@ -303,6 +303,7 @@ public enum LifecycleVerifier {
         evaluateInteractions(&state, index: index, contract: contract)
         evaluateOperations(&state, index: index, contract: contract)
         evaluateResources(&state, index: index, contract: contract)
+        evaluateReliability(&state, index: index, contract: contract)
         evaluateHaptics(&state, index: index, contract: contract)
         evaluateMotion(&state, index: index, scenario: scenario, contract: contract)
         evaluateImages(&state, index: index, contract: contract)

@@ -345,6 +345,153 @@ public enum InvariantCatalogue {
         ]
     )
 
+    // MARK: reliability
+
+    private static let declaredPolicyLimitation =
+        "Evaluated against the retry policy the owner declared, over the attempts the producer recorded. It does not read the retry code, so it establishes that the recorded attempts are consistent with the policy, never that the code implements it."
+
+    public static let retryBudgetExceeded = InvariantDescriptor(
+        id: "reliability.retry-budget-exceeded",
+        title: "An operation was retried more times than the policy allows",
+        description: "An operation.retried, or a terminal event, carrying an attempt above the contract's maximumAttempts.",
+        requires: "an operation contract with retry.maximumAttempts",
+        defaultSeverity: .medium,
+        limitations: [traceLimitation, declaredPolicyLimitation]
+    )
+
+    public static let retryExhaustedSilently = InvariantDescriptor(
+        id: "reliability.retry-exhausted-silently",
+        title: "An operation spent its retry budget and never reported an outcome",
+        description: "The last attempt reached maximumAttempts and the scenario records no completion, failure, cancellation or timeout for the operation. The work stopped and nothing says so, which is the failure mode a retry loop creates.",
+        requires: "an operation contract with retry.maximumAttempts",
+        defaultSeverity: .high,
+        limitations: [
+            traceLimitation,
+            "An operation still legitimately in flight when the recording stopped produces this too, which is why the producer's knownGaps are reported beside it.",
+        ]
+    )
+
+    public static let retryAfterNonRetryableFailure = InvariantDescriptor(
+        id: "reliability.retry-after-non-retryable-failure",
+        title: "An operation was retried after a failure the policy says is not retryable",
+        description: "An operation.retried following an operation.failed whose failureCategory is not in the contract's retryableFailures. Retrying an invalid_input sends the same wrong input again; retrying a permission_denied with nothing else changed is a loop.",
+        requires: "an operation contract with retry.retryableFailures",
+        defaultSeverity: .medium,
+        limitations: [
+            traceLimitation,
+            declaredPolicyLimitation,
+            "A failure the producer did not classify cannot be judged against the list, and is reported as inconclusive rather than as a violation.",
+        ]
+    )
+
+    public static let backoffDecreasing = InvariantDescriptor(
+        id: "reliability.backoff-decreasing",
+        title: "Successive retries waited less than the ones before them",
+        description: "The gap between a failure and the retry after it shrank by more than the declared jitter tolerance. The weakest honest form of 'there is a backoff': it holds for exponential, linear and jittered schedules alike.",
+        requires: "an operation contract with retry.requireNonDecreasingBackoff",
+        defaultSeverity: .low,
+        limitations: [
+            traceLimitation,
+            "Measured between two events on one clock domain. Retries spanning two clocks are reported as inconclusive, because nothing establishes an ordering between two clocks.",
+        ]
+    )
+
+    public static let backoffBelowMinimum = InvariantDescriptor(
+        id: "reliability.backoff-below-minimum",
+        title: "A retry followed its failure sooner than the policy allows",
+        description: "The gap between an operation.failed and the operation.retried after it is below the contract's minimumBackoffNanoseconds. An immediate retry of a timeout is how one slow dependency becomes a thundering herd.",
+        requires: "an operation contract with retry.minimumBackoffNanoseconds",
+        defaultSeverity: .medium,
+        limitations: [traceLimitation, declaredPolicyLimitation]
+    )
+
+    public static let idempotencyKeyMissing = InvariantDescriptor(
+        id: "reliability.idempotency-key-missing",
+        title: "A retried operation carried no idempotency key",
+        description: "An operation the contract says must carry an idempotency key has attempts without one. Without a key, two completions are two completions and nothing establishes whether the side effect happened twice.",
+        requires: "an operation contract with retry.requireIdempotencyKey",
+        defaultSeverity: .high,
+        limitations: [
+            traceLimitation,
+            "A key establishes that the producer intended the effect to happen once. It does not establish that the receiving system honoured it: that is the receiver's property and APEX reads nothing of the receiver.",
+        ]
+    )
+
+    public static let duplicateSideEffect = InvariantDescriptor(
+        id: "reliability.duplicate-side-effect",
+        title: "Two completions shared one idempotency key",
+        description: "Two operation.completed events carrying the same idempotency key. The key exists to make the effect happen once; two completions under it are two chances for it to have happened twice.",
+        requires: "an operation contract with retry.forbidDuplicateSideEffects",
+        defaultSeverity: .critical,
+        limitations: [
+            traceLimitation,
+            "Keys are compared, never printed: a producer that derives one from a payment reference would otherwise have put that reference in the report.",
+        ]
+    )
+
+    public static let deadlineExceeded = InvariantDescriptor(
+        id: "reliability.deadline-exceeded",
+        title: "An operation finished after the deadline it declared",
+        description: "A terminal event whose timestamp is past the deadlineNanoseconds the operation's own events carry, on the same clock.",
+        requires: "an operation contract with deadline.enforceDeclaredDeadline",
+        defaultSeverity: .medium,
+        limitations: [
+            traceLimitation,
+            "APEX supplies no deadline. It reads the one the producer put on the event, and reports inconclusive where there is none.",
+        ]
+    )
+
+    public static let deadlinePassedWithoutTimeout = InvariantDescriptor(
+        id: "reliability.deadline-passed-without-timeout",
+        title: "An operation ran past its deadline and completed anyway",
+        description: "An operation.completed past the declared deadline with no operation.timed_out recorded. A product that honours its own deadline stops; one that completes late has a deadline nothing enforces.",
+        requires: "an operation contract with deadline.requireTimeoutEventPastDeadline",
+        defaultSeverity: .medium,
+        limitations: [traceLimitation]
+    )
+
+    public static let persistenceTerminalMissing = InvariantDescriptor(
+        id: "persistence.terminal-missing",
+        title: "A durable write began and neither committed nor was interrupted",
+        description: "A persistence.began with no persistence.committed and no persistence.interrupted for the same recordID. Neither event is a silence, and silence is the state a reader would otherwise have to guess about.",
+        requires: "a record contract with requireTerminalEvent",
+        defaultSeverity: .high,
+        limitations: [
+            traceLimitation,
+            "A commit event is the producer saying it believes the write is durable. APEX runs on no device and reads no filesystem journal, so it establishes nothing about whether the bytes would survive power loss.",
+        ]
+    )
+
+    public static let persistenceUnrecovered = InvariantDescriptor(
+        id: "persistence.interruption-unrecovered",
+        title: "An interrupted write was never recovered",
+        description: "A persistence.interrupted with no checkpoint.restored and no later persistence.committed for the same record. An interruption nobody recovered from is lost work.",
+        requires: "a record contract with requireRecoveryAfterInterruption",
+        defaultSeverity: .high,
+        limitations: [traceLimitation]
+    )
+
+    public static let persistenceDuplicateCommit = InvariantDescriptor(
+        id: "persistence.duplicate-commit",
+        title: "One record committed more than once",
+        description: "Two persistence.committed events for one recordID. Products that version records legitimately commit the same id repeatedly, which is why the contract has to ask for this.",
+        requires: "a record contract with forbidDuplicateCommits",
+        defaultSeverity: .high,
+        limitations: [traceLimitation]
+    )
+
+    public static let persistenceOwnerMismatch = InvariantDescriptor(
+        id: "persistence.owner-mismatch",
+        title: "One record was written under two owners",
+        description: "A record committed under one account or session and committed again under another, with no transfer between them. That is one user's data reached under another's identity.",
+        requires: "a record contract with ownerScope account or session",
+        defaultSeverity: .critical,
+        limitations: [
+            traceLimitation,
+            "Owner identifiers are compared in memory and printed only as a stable token, so a report naming this violation does not name the accounts.",
+        ]
+    )
+
     public static let all: [InvariantDescriptor] = [
         interactionTerminalMissing,
         duplicateCommit,
@@ -371,8 +518,29 @@ public enum InvariantCatalogue {
         authorizationUseWithoutGrant,
         authorizationUseAfterRevocation,
         authorizationOwnerMismatch,
+        retryBudgetExceeded,
+        retryExhaustedSilently,
+        retryAfterNonRetryableFailure,
+        backoffDecreasing,
+        backoffBelowMinimum,
+        idempotencyKeyMissing,
+        duplicateSideEffect,
+        deadlineExceeded,
+        deadlinePassedWithoutTimeout,
+        persistenceTerminalMissing,
+        persistenceUnrecovered,
+        persistenceDuplicateCommit,
+        persistenceOwnerMismatch,
         provenanceInsufficient,
         requiredMetricMissing,
+    ]
+
+    public static let reliability: [InvariantDescriptor] = [
+        retryBudgetExceeded, retryExhaustedSilently, retryAfterNonRetryableFailure,
+        backoffDecreasing, backoffBelowMinimum, idempotencyKeyMissing, duplicateSideEffect,
+        deadlineExceeded, deadlinePassedWithoutTimeout,
+        persistenceTerminalMissing, persistenceUnrecovered, persistenceDuplicateCommit,
+        persistenceOwnerMismatch,
     ]
 
     public static func descriptor(_ id: String) -> InvariantDescriptor? {

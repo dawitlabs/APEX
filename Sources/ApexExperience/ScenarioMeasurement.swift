@@ -76,6 +76,8 @@ struct ScenarioIndex: Sendable {
     let interactions: [EventGroup]
     let operations: [EventGroup]
     let resources: [EventGroup]
+    /// Durable records, grouped by the record id a persistence event names.
+    let records: [EventGroup]
     /// Grants, revocations and uses, grouped by the scope they name.
     let authorizations: [EventGroup]
     /// Events with no subject identity at all, such as visibility changes.
@@ -100,6 +102,7 @@ struct ScenarioIndex: Sendable {
         interactions = ScenarioIndex.group(ordered) { $0.interactionID }
         operations = ScenarioIndex.group(ordered) { $0.operationID }
         resources = ScenarioIndex.group(ordered) { $0.resourceID }
+        records = ScenarioIndex.group(ordered) { $0.recordID }
         authorizations = ScenarioIndex.group(ordered) { $0.authorizationScope }
         unattributed = ordered.filter {
             $0.interactionID == nil && $0.operationID == nil && $0.resourceID == nil
@@ -205,7 +208,138 @@ public enum ScenarioMeasurement {
         observations.append(imageDecodedBytesEstimated(index))
         observations.append(imageCacheAdmittedCost(index))
         observations += playback(index)
+        observations += reliability(index)
         return observations
+    }
+
+    // MARK: reliability
+
+    /// Attempt and outcome counters, the two outcome ratios and the recovery
+    /// interval.
+    ///
+    /// The ratios' denominators are validated rather than assumed: an
+    /// operation with no terminal event is in neither term, and an empty
+    /// denominator makes the metric `unavailable` with the reason named. A
+    /// ratio over nothing is not 100%.
+    private static func reliability(_ index: ScenarioIndex) -> [MetricObservation] {
+        var observations: [MetricObservation] = []
+        let events = index.orderedEvents
+
+        observations.append(counter(
+            descriptor: ExperienceMetricCatalogue.operationAttemptCount,
+            total: events.reduce(0) { $0 + (($1.kind == .operationStarted || $1.kind == .operationRetried) ? 1 : 0) }
+        ))
+        observations.append(counter(
+            descriptor: ExperienceMetricCatalogue.operationRetryCount,
+            total: events.reduce(0) { $0 + ($1.kind == .operationRetried ? 1 : 0) }
+        ))
+        observations.append(counter(
+            descriptor: ExperienceMetricCatalogue.operationTimeoutCount,
+            total: events.reduce(0) { $0 + ($1.kind == .operationTimedOut ? 1 : 0) }
+        ))
+
+        let finished = index.operations.filter { group in
+            group.events.contains { $0.kind.isOperationTerminal }
+        }
+        let completed = finished.filter { $0.count(.operationCompleted) > 0 }.count
+        let cancelled = finished.filter { $0.count(.operationCancelled) > 0 }.count
+        let inFlight = index.operations.count - finished.count
+        observations.append(ratio(
+            descriptor: ExperienceMetricCatalogue.operationSuccessRatio,
+            numerator: completed,
+            denominator: finished.count,
+            subject: "operation",
+            inFlight: inFlight
+        ))
+        observations.append(ratio(
+            descriptor: ExperienceMetricCatalogue.operationCancellationRatio,
+            numerator: cancelled,
+            denominator: finished.count,
+            subject: "operation",
+            inFlight: inFlight
+        ))
+
+        let settled = index.records.filter { group in
+            group.count(.persistenceCommitted) > 0 || group.count(.persistenceInterrupted) > 0
+        }
+        observations.append(ratio(
+            descriptor: ExperienceMetricCatalogue.persistenceDurabilityRatio,
+            numerator: settled.filter { $0.count(.persistenceCommitted) > 0 }.count,
+            denominator: settled.count,
+            subject: "record",
+            inFlight: index.records.count - settled.count
+        ))
+        observations.append(recoveryLatency(index))
+        return observations
+    }
+
+    /// A ratio, or `unavailable` naming the empty denominator.
+    private static func ratio(
+        descriptor: MetricDescriptor,
+        numerator: Int,
+        denominator: Int,
+        subject: String,
+        inFlight: Int
+    ) -> MetricObservation {
+        guard denominator > 0 else {
+            let unfinished = inFlight > 0
+                ? "\(inFlight) \(subject)(s) are recorded and none reached a terminal event, so the denominator is empty"
+                : "the scenario records no \(subject) that reached a terminal event, so the denominator is empty"
+            return MetricObservation.absent(
+                descriptor: descriptor,
+                provenance: .unavailable,
+                detail: unfinished
+            )
+        }
+        var detail = "\(numerator) of \(denominator) \(subject)(s) that reached a terminal event"
+        if inFlight > 0 {
+            detail += "; \(inFlight) still in flight when the recording stopped and in neither term"
+        }
+        return MetricObservation(
+            metricID: descriptor.id,
+            unit: descriptor.unit,
+            method: descriptor.method,
+            scope: descriptor.scope,
+            provenance: .imported,
+            value: Double(numerator) / Double(denominator),
+            detail: detail
+        )
+    }
+
+    private static func recoveryLatency(_ index: ScenarioIndex) -> MetricObservation {
+        let descriptor = ExperienceMetricCatalogue.recoveryLatency
+        var worst: Int64?
+        var contributing = 0
+        var unrecovered = 0
+
+        for group in index.records {
+            for interruption in group.all([.persistenceInterrupted]) {
+                contributing += 1
+                let recovery = group.events
+                    .filter {
+                        $0.clockID == interruption.clockID
+                            && $0.timestampNanoseconds >= interruption.timestampNanoseconds
+                            && ($0.kind == .checkpointRestored || $0.kind == .persistenceCommitted)
+                    }
+                    .min { $0.timestampNanoseconds < $1.timestampNanoseconds }
+                guard let recovery else {
+                    unrecovered += 1
+                    continue
+                }
+                let elapsed = recovery.timestampNanoseconds - interruption.timestampNanoseconds
+                if worst == nil || elapsed > worst! { worst = elapsed }
+            }
+        }
+
+        guard let worst else {
+            let reason = contributing == 0
+                ? "the scenario records no persistence.interrupted, so there is no recovery to measure"
+                : "\(unrecovered) interruption(s) were never followed by a checkpoint.restored or a later commit, which is a violation rather than a slow recovery"
+            return MetricObservation.absent(descriptor: descriptor, provenance: .unavailable, detail: reason)
+        }
+        var detail = "worst of \(contributing - unrecovered) recovered interruption(s)"
+        if unrecovered > 0 { detail += "; \(unrecovered) never recovered and are excluded" }
+        return seconds(descriptor: descriptor, nanoseconds: worst, detail: detail)
     }
 
     // MARK: interaction

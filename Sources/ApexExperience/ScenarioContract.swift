@@ -66,19 +66,29 @@ public struct OperationContract: Codable, Sendable, Equatable {
     public var allowCompletionAfterCancellation: Bool
     /// More than one completion for one operation id.
     public var allowDuplicateCompletion: Bool
+    /// How this family of operations may be retried. Declares nothing by
+    /// default, and a policy that declares nothing is evaluated against
+    /// nothing.
+    public var retry: RetryPolicy
+    /// Whether the deadlines the events carry are enforced.
+    public var deadline: DeadlinePolicy
 
     public init(
         operations: IdentityPattern,
         ownership: OwnershipPolicy = .unspecified,
         requireTerminalEvent: Bool = false,
         allowCompletionAfterCancellation: Bool = false,
-        allowDuplicateCompletion: Bool = false
+        allowDuplicateCompletion: Bool = false,
+        retry: RetryPolicy = RetryPolicy(),
+        deadline: DeadlinePolicy = DeadlinePolicy()
     ) {
         self.operations = operations
         self.ownership = ownership
         self.requireTerminalEvent = requireTerminalEvent
         self.allowCompletionAfterCancellation = allowCompletionAfterCancellation
         self.allowDuplicateCompletion = allowDuplicateCompletion
+        self.retry = retry
+        self.deadline = deadline
     }
 
     public init(from decoder: Decoder) throws {
@@ -90,6 +100,8 @@ public struct OperationContract: Codable, Sendable, Equatable {
             Bool.self, forKey: .allowCompletionAfterCancellation
         ) ?? false
         allowDuplicateCompletion = try container.decodeIfPresent(Bool.self, forKey: .allowDuplicateCompletion) ?? false
+        retry = try container.decodeIfPresent(RetryPolicy.self, forKey: .retry) ?? RetryPolicy()
+        deadline = try container.decodeIfPresent(DeadlinePolicy.self, forKey: .deadline) ?? DeadlinePolicy()
     }
 }
 
@@ -274,6 +286,11 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
     public var requireInteractionTerminalEvent: Bool
     public var operations: [OperationContract]
     public var resources: [ResourceContract]
+    /// Durable records this contract judges. Separate from `resources`, which
+    /// is about exclusive holding and ownership transfer inside a session: a
+    /// record outlives the scenario that wrote it, which is the whole reason
+    /// an interrupted write matters.
+    public var records: [PersistenceContract]
     public var haptics: HapticPolicy
     public var motion: MotionPolicy
     public var images: ImagePolicy
@@ -294,6 +311,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         requireInteractionTerminalEvent: Bool = false,
         operations: [OperationContract] = [],
         resources: [ResourceContract] = [],
+        records: [PersistenceContract] = [],
         haptics: HapticPolicy = HapticPolicy(),
         motion: MotionPolicy = MotionPolicy(),
         images: ImagePolicy = ImagePolicy(),
@@ -308,6 +326,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         self.requireInteractionTerminalEvent = requireInteractionTerminalEvent
         self.operations = operations
         self.resources = resources
+        self.records = records
         self.haptics = haptics
         self.motion = motion
         self.images = images
@@ -327,6 +346,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         ) ?? false
         operations = try container.decodeIfPresent([OperationContract].self, forKey: .operations) ?? []
         resources = try container.decodeIfPresent([ResourceContract].self, forKey: .resources) ?? []
+        records = try container.decodeIfPresent([PersistenceContract].self, forKey: .records) ?? []
         haptics = try container.decodeIfPresent(HapticPolicy.self, forKey: .haptics) ?? HapticPolicy()
         motion = try container.decodeIfPresent(MotionPolicy.self, forKey: .motion) ?? MotionPolicy()
         images = try container.decodeIfPresent(ImagePolicy.self, forKey: .images) ?? ImagePolicy()
@@ -348,8 +368,12 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
     /// an empty contract would make every scenario compliant.
     public var declaresNoInvariant: Bool {
         !requireInteractionTerminalEvent
-            && operations.allSatisfy { $0.ownership == .unspecified && !$0.requireTerminalEvent }
+            && operations.allSatisfy {
+                $0.ownership == .unspecified && !$0.requireTerminalEvent
+                    && !$0.retry.isConfigured && !$0.deadline.isConfigured
+            }
             && resources.allSatisfy { !$0.exclusive && !$0.requireReleaseWithinScenario && $0.ownerScope == nil }
+            && records.allSatisfy { !$0.isConfigured }
             && !haptics.isConfigured
             && !motion.isConfigured
             && !images.isConfigured
@@ -376,6 +400,12 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         validated.operations = try operations.map { contract in
             var copy = contract
             copy.operations = try contract.operations.validated()
+            copy.retry = try contract.retry.validated(contractID: id)
+            return copy
+        }
+        validated.records = try records.map { contract in
+            var copy = contract
+            copy.records = try contract.records.validated()
             return copy
         }
         validated.resources = try resources.map { contract in
@@ -403,6 +433,13 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
 
     public func operationContract(for operationID: String) -> OperationContract? {
         operations.first { $0.operations.matches(operationID) }
+    }
+
+    /// The first contract whose pattern matches, so a specific pattern
+    /// declared before a wildcard wins. The same rule as the operation and
+    /// resource lookups.
+    public func recordContract(for recordID: String) -> PersistenceContract? {
+        records.first { $0.records.matches(recordID) }
     }
 
     public func resourceContract(for resourceID: String) -> ResourceContract? {
