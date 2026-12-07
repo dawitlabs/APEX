@@ -133,6 +133,12 @@ struct EvidenceSubstitutionTests {
         let assessment = Self.assess(Self.envelope(project: "APEX"))
         let project = try field(assessment, .project)
         #expect(project.outcome == .mismatched)
+        #expect(project.reason == .valueDiffers)
+        #expect(project.expected == "Ledger")
+        #expect(project.found == "APEX")
+        // The sentence is asserted as well as the values, because the P0 this
+        // test exists for was a verdict a reader could not act on: whoever
+        // sees the refusal has to be told which project each name belongs to.
         #expect(project.detail.contains("APEX"))
         #expect(project.detail.contains("Ledger"))
         // Binding at every stage: this one is never opt-in.
@@ -164,7 +170,167 @@ struct EvidenceSubstitutionTests {
         let assessment = Self.assess(Self.envelope(inputs: Self.inputs(digest: Self.otherInputDigest)))
         let field = try field(assessment, .inputs)
         #expect(field.outcome == .mismatched)
-        #expect(field.detail.contains("input"))
+        #expect(field.reason == .valueDiffers)
+    }
+
+    // MARK: 3d. the whole identity comparison matrix
+
+    @Test("3d. Only two complete identities that agree establish correspondence")
+    func identityMatrix() throws {
+        // Six states, one table, and the property that matters stated once:
+        // an identity that is missing, partial or uncomputable never
+        // establishes correspondence. Every row names the reason as a value,
+        // so rewording a diagnostic cannot move a verdict.
+        let complete = Self.inputs()
+        let differing = Self.inputs(digest: Self.otherInputDigest)
+        let truncated = InputIdentity(
+            combinedDigest: Self.inputDigest, fileCount: 12, totalByteCount: 4096,
+            truncated: true
+        )
+        let unavailable = InputIdentity(
+            combinedDigest: nil, fileCount: 0, totalByteCount: 0,
+            unavailableReason: "the project root could not be walked"
+        )
+
+        let matrix: [(String, InputIdentity?, InputIdentity?, CorrespondenceOutcome, CorrespondenceReason)] = [
+            ("both complete and equal", complete, complete, .matched, .valueMatched),
+            ("both complete and different", complete, differing, .mismatched, .valueDiffers),
+            ("the evidence has none", complete, nil, .indeterminate, .evidenceAbsent),
+            ("the candidate has none", nil, complete, .notApplicable, .expectationAbsent),
+            ("neither has one", nil, nil, .notApplicable, .expectationAbsent),
+            ("both truncated", truncated, truncated, .indeterminate, .inputsTruncated),
+            ("the evidence truncated", complete, truncated, .indeterminate, .inputsTruncated),
+            ("the candidate truncated", truncated, complete, .indeterminate, .inputsTruncated),
+            ("both uncomputable", unavailable, unavailable, .indeterminate, .inputsUnavailable),
+            ("the evidence uncomputable", complete, unavailable, .indeterminate, .inputsUnavailable),
+            ("the candidate uncomputable", unavailable, complete, .indeterminate, .inputsUnavailable),
+            // When neither side can be compared, the candidate's own problem
+            // is named first, because that is the one its owner can fix. The
+            // reason always agrees with the sentence beside it.
+            ("truncated candidate against uncomputable evidence", truncated, unavailable, .indeterminate, .inputsTruncated),
+            ("uncomputable candidate against truncated evidence", unavailable, truncated, .indeterminate, .inputsUnavailable),
+        ]
+
+        for (label, expectedInputs, evidenceInputs, outcome, reason) in matrix {
+            let assessment = Self.assess(
+                Self.envelope(inputs: evidenceInputs),
+                against: Self.expectation(inputs: expectedInputs)
+            )
+            let verdict = try field(assessment, .inputs)
+            #expect(verdict.outcome == outcome, "\(label): outcome was \(verdict.outcome.rawValue)")
+            #expect(verdict.reason == reason, "\(label): reason was \(verdict.reason.rawValue)")
+
+            // The property, independent of the table: correspondence is
+            // established by exactly one row, and the reason agrees with the
+            // outcome about whether it was.
+            let established = verdict.outcome.establishesCorrespondence
+            #expect(
+                established == (label == "both complete and equal"),
+                "\(label) established correspondence: \(established)"
+            )
+            #expect(
+                established == verdict.reason.canEstablishCorrespondence,
+                "\(label): the outcome and the reason disagree"
+            )
+        }
+    }
+
+    // MARK: 4. rewriting the evidence's own fields
+
+    @Test("4b. Modified evidence cannot buy its trust back by rewriting its own fields")
+    func selfDeclaredFieldsCannotRestoreTrust() throws {
+        // The payload digest the gate compares against is the one the release
+        // candidate declared. A producer that edits a report and restates the
+        // digest inside it is restating a value nobody reads for this purpose,
+        // so these three rewrites must change nothing.
+        let modified = Self.otherDigest
+
+        // (a) The report's own recorded digest claim.
+        let reDigested = Self.assess(Self.envelope(), payload: modified)
+        #expect(!reDigested.bindingMismatches.isEmpty)
+        #expect(reDigested.correspondence(.payload)?.reason == .valueDiffers)
+
+        // (b) A fresher timestamp. A filesystem or producer timestamp is never
+        // a creation time, and it is not an identity either.
+        var reStamped = Self.envelope()
+        reStamped.recordedAt = Date(timeIntervalSince1970: 2_000_000_000)
+        #expect(!Self.assess(reStamped, payload: modified).bindingMismatches.isEmpty)
+
+        // (c) A different producer, version and trust claim, all at once.
+        var reBadged = Self.envelope(trust: .authenticated)
+        reBadged.producer = "trusted-ci"
+        reBadged.producerVersion = "99.0.0"
+        let badged = Self.assess(reBadged, payload: modified)
+        #expect(!badged.bindingMismatches.isEmpty)
+        #expect(badged.effectiveTrust <= EvidenceTrust.integrityChecked)
+
+        // And none of the three turned a mismatch into a match.
+        for assessment in [reDigested, Self.assess(reStamped, payload: modified), badged] {
+            #expect(assessment.correspondence(.payload)?.outcome == .mismatched)
+        }
+    }
+
+    @Test("Every reason explains itself, and no reason but a match can establish one")
+    func everyReasonIsUsable() throws {
+        // `detail` is the sentence a person reads, and it is deliberately not
+        // compared anywhere else in this suite. It is compared here, once, so
+        // that an empty or value-free diagnostic still fails a test.
+        let assessment = Self.assess(Self.envelope(inputs: Self.inputs(digest: Self.otherInputDigest)))
+        for verdict in assessment.fields {
+            #expect(verdict.detail.count > 20, "\(verdict.field.rawValue) has no usable diagnostic")
+            #expect(!verdict.detail.hasSuffix(" "), "\(verdict.field.rawValue)'s diagnostic is unfinished")
+        }
+        for reason in CorrespondenceReason.allCases {
+            #expect(
+                reason.canEstablishCorrespondence == (reason == .valueMatched),
+                "\(reason.rawValue) claims it can establish correspondence"
+            )
+        }
+    }
+
+    @Test("3c. An input identity nobody could compute is indeterminate, never matched")
+    func unavailableInputsAreNotAMatch() throws {
+        // Two identities that both failed to compute hold the same value:
+        // nothing. Comparing them answers a question neither can answer, and
+        // the mistake it hides is evidence from a different input state
+        // satisfying a current-state requirement by both sides being unknown.
+        let unavailable = InputIdentity(
+            combinedDigest: nil, fileCount: 0, totalByteCount: 0,
+            unavailableReason: "the project root could not be walked"
+        )
+        let bothUnavailable = Self.assess(
+            Self.envelope(inputs: unavailable),
+            against: Self.expectation(inputs: unavailable)
+        )
+        let absent = try field(bothUnavailable, .inputs)
+        #expect(absent.outcome == .indeterminate)
+        #expect(absent.reason == .inputsUnavailable)
+
+        // A truncated inventory is a sample of the inputs, not a snapshot of
+        // them, so it is not comparable either even though it has a digest.
+        let truncated = InputIdentity(
+            combinedDigest: Self.inputDigest, fileCount: 12, totalByteCount: 4096,
+            truncated: true
+        )
+        let sampled = try field(
+            Self.assess(Self.envelope(inputs: truncated), against: Self.expectation(inputs: truncated)),
+            .inputs
+        )
+        #expect(sampled.outcome == .indeterminate)
+        #expect(sampled.reason == .inputsTruncated)
+
+        // And a requirement that declares `inputs` fails on either, rather
+        // than passing because the comparison could not be made.
+        for identity in [unavailable, truncated] {
+            let assessment = Self.assess(
+                Self.envelope(inputs: identity),
+                against: Self.expectation(inputs: identity)
+            )
+            #expect(
+                assessment.correspondence(.inputs)?.outcome != .matched,
+                "an identity that cannot be compared read as matched"
+            )
+        }
     }
 
     @Test("3b. A dirty tree is not invalid, and it is not silently current either")
@@ -324,13 +490,24 @@ struct EvidenceSubstitutionTests {
 
     @Test("11b. Nothing in a request can raise the trust of a document read from a path")
     func nothingPromotesAReadDocument() throws {
+        // Compared against the literal, not against
+        // `EvidenceTrust.ceilingForReadDocument`. Comparing against the
+        // constant made this tautological: a mutation that raised the ceiling
+        // also raised the bound this test checks, and 22 tests passed with it
+        // in place. The ceiling is asserted separately, once.
+        #expect(EvidenceTrust.ceilingForReadDocument == .integrityChecked)
         for claimed in EvidenceTrust.allCases {
             let assessment = Self.assess(Self.envelope(trust: claimed))
             #expect(
-                assessment.effectiveTrust <= EvidenceTrust.ceilingForReadDocument,
+                assessment.effectiveTrust <= EvidenceTrust.integrityChecked,
                 "a report claiming \(claimed.rawValue) reached \(assessment.effectiveTrust.rawValue)"
             )
         }
+        // A claim of local execution is the one that matters, so it is also
+        // asserted on its own value rather than only through the bound.
+        #expect(Self.assess(Self.envelope(trust: .locallyExecuted)).effectiveTrust == .integrityChecked)
+        #expect(Self.assess(Self.envelope(trust: .locallyRecomputed)).effectiveTrust == .integrityChecked)
+        #expect(Self.assess(Self.envelope(trust: .authenticated)).effectiveTrust == .integrityChecked)
     }
 
     // MARK: 12. advisory evidence against a mandatory requirement

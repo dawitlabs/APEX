@@ -69,27 +69,82 @@ public enum CorrespondenceOutcome: String, Codable, Sendable, CaseIterable {
     public var establishesCorrespondence: Bool { self == .matched }
 }
 
+/// Why a field reached its outcome, as a value rather than as a sentence.
+///
+/// `detail` is written for a person reading a report and is free to be
+/// reworded. This is what a test, a gate or another tool compares, so that
+/// improving a diagnostic cannot change a judgement and rewording one cannot
+/// break a caller.
+public enum CorrespondenceReason: String, Codable, Sendable, CaseIterable {
+    /// The values were compared and are the same.
+    case valueMatched = "value_matched"
+    /// The values were compared and differ.
+    case valueDiffers = "value_differs"
+    /// Nothing was declared for what is being certified, so the question was
+    /// never asked.
+    case expectationAbsent = "expectation_absent"
+    /// The evidence carries no value for this field.
+    case evidenceAbsent = "evidence_absent"
+    /// An input identity could not be computed at all, on one side or both.
+    case inputsUnavailable = "inputs_unavailable"
+    /// An input inventory reached its bound, so it is a sample of the inputs
+    /// and not a snapshot of them.
+    case inputsTruncated = "inputs_truncated"
+    /// The producer states the run did not finish.
+    case runIncomplete = "run_incomplete"
+    /// The producer does not say whether the run finished.
+    case completionUnstated = "completion_unstated"
+
+    /// Whether this reason can accompany a `matched` outcome. Every other
+    /// reason means the comparison did not establish correspondence, which is
+    /// the property a gate depends on.
+    public var canEstablishCorrespondence: Bool { self == .valueMatched }
+}
+
 public struct FieldCorrespondence: Codable, Sendable, Equatable {
     public var field: EvidenceIdentityField
     public var outcome: CorrespondenceOutcome
+    /// Why, as a value. Assert on this rather than on `detail`.
+    public var reason: CorrespondenceReason
     /// The values, redacted to what is safe to print: a digest, a revision, a
     /// project name. Never a path outside the project and never file contents.
     public var expected: String?
     public var found: String?
+    /// The sentence a person reads. Reworded freely; never compared.
     public var detail: String
 
     public init(
         field: EvidenceIdentityField,
         outcome: CorrespondenceOutcome,
+        reason: CorrespondenceReason,
         expected: String? = nil,
         found: String? = nil,
         detail: String
     ) {
         self.field = field
         self.outcome = outcome
+        self.reason = reason
         self.expected = expected
         self.found = found
         self.detail = detail
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let outcome = try container.decode(CorrespondenceOutcome.self, forKey: .outcome)
+        self.init(
+            field: try container.decode(EvidenceIdentityField.self, forKey: .field),
+            outcome: outcome,
+            // A record written before reasons existed carries none. It is
+            // inferred from the outcome rather than defaulted to a match,
+            // because defaulting to `value_matched` would let an old document
+            // claim a correspondence nobody established.
+            reason: try container.decodeIfPresent(CorrespondenceReason.self, forKey: .reason)
+                ?? (outcome == .matched ? .valueMatched : .evidenceAbsent),
+            expected: try container.decodeIfPresent(String.self, forKey: .expected),
+            found: try container.decodeIfPresent(String.self, forKey: .found),
+            detail: try container.decode(String.self, forKey: .detail)
+        )
     }
 }
 
@@ -252,13 +307,15 @@ public enum EvidenceCorrespondence {
         ) {
             guard let expected, !expected.isEmpty else {
                 fields.append(FieldCorrespondence(
-                    field: field, outcome: .notApplicable, found: found, detail: absentExpectation
+                    field: field, outcome: .notApplicable, reason: .expectationAbsent,
+                    found: found, detail: absentExpectation
                 ))
                 return
             }
             guard let found, !found.isEmpty else {
                 fields.append(FieldCorrespondence(
-                    field: field, outcome: .indeterminate, expected: expected, detail: absentFound
+                    field: field, outcome: .indeterminate, reason: .evidenceAbsent,
+                    expected: expected, detail: absentFound
                 ))
                 return
             }
@@ -266,6 +323,7 @@ public enum EvidenceCorrespondence {
             fields.append(FieldCorrespondence(
                 field: field,
                 outcome: matched ? .matched : .mismatched,
+                reason: matched ? .valueMatched : .valueDiffers,
                 expected: expected,
                 found: found,
                 detail: matched
@@ -390,22 +448,28 @@ public enum EvidenceCorrespondence {
     private static func inputsCorrespondence(expected: InputIdentity?, found: InputIdentity?) -> FieldCorrespondence {
         guard let expected else {
             return FieldCorrespondence(
-                field: .inputs, outcome: .notApplicable,
+                field: .inputs, outcome: .notApplicable, reason: .expectationAbsent,
                 detail: "no input identity was computed for what is being certified, so there was nothing to compare against"
             )
         }
         guard let found else {
             return FieldCorrespondence(
-                field: .inputs, outcome: .indeterminate, expected: expected.combinedDigest,
+                field: .inputs, outcome: .indeterminate, reason: .evidenceAbsent,
+                expected: expected.combinedDigest,
                 detail: "the evidence carries no input identity, so the files it ran over are unknown"
             )
         }
         guard expected.isComparable, found.isComparable else {
+            let offending = expected.isComparable ? found : expected
             let why = !expected.isComparable
                 ? (expected.limitation ?? "the current input identity cannot be compared")
                 : (found.limitation ?? "the evidence's input identity cannot be compared")
+            // Truncated and absent are different facts: one says the walk hit
+            // its bound, the other that it never ran. A caller deciding
+            // whether to retry needs to tell them apart.
+            let reason: CorrespondenceReason = offending.truncated ? .inputsTruncated : .inputsUnavailable
             return FieldCorrespondence(
-                field: .inputs, outcome: .indeterminate,
+                field: .inputs, outcome: .indeterminate, reason: reason,
                 expected: expected.combinedDigest, found: found.combinedDigest, detail: why
             )
         }
@@ -415,13 +479,13 @@ public enum EvidenceCorrespondence {
                 ? "neither record carries per-file digests, so the files that differ cannot be named"
                 : "\(differing.count) file(s) differ, beginning with \(differing.prefix(5).joined(separator: ", "))"
             return FieldCorrespondence(
-                field: .inputs, outcome: .mismatched,
+                field: .inputs, outcome: .mismatched, reason: .valueDiffers,
                 expected: expected.combinedDigest, found: found.combinedDigest,
                 detail: "the evidence ran over different inputs: \(named)"
             )
         }
         return FieldCorrespondence(
-            field: .inputs, outcome: .matched,
+            field: .inputs, outcome: .matched, reason: .valueMatched,
             expected: expected.combinedDigest, found: found.combinedDigest,
             detail: "the evidence ran over the same \(found.fileCount) input file(s), by digest"
         )
@@ -431,17 +495,20 @@ public enum EvidenceCorrespondence {
         switch completion {
         case .complete:
             return FieldCorrespondence(
-                field: .completion, outcome: .matched, expected: "complete", found: "complete",
+                field: .completion, outcome: .matched, reason: .valueMatched,
+                expected: "complete", found: "complete",
                 detail: "the producer states the run finished"
             )
         case .partial, .aborted:
             return FieldCorrespondence(
-                field: .completion, outcome: .mismatched, expected: "complete", found: completion.rawValue,
+                field: .completion, outcome: .mismatched, reason: .runIncomplete,
+                expected: "complete", found: completion.rawValue,
                 detail: "the run that produced this evidence did not finish, so the work it did not do established nothing"
             )
         case .unknown:
             return FieldCorrespondence(
-                field: .completion, outcome: .indeterminate, expected: "complete",
+                field: .completion, outcome: .indeterminate, reason: .completionUnstated,
+                expected: "complete",
                 detail: "the producer does not say whether the run finished, which is not the same as saying it did"
             )
         }

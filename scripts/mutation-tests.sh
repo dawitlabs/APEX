@@ -830,6 +830,145 @@ if selected agent-mcp-output-contaminated; then
         "Project text reaches a tool result unsanitized, so a crafted file name carries an escape sequence into the client terminal, and a newline into the stdio framing that every later response depends on."
 fi
 
+# --- round 10: evidence integrity --------------------------------------------
+#
+# The first six are the correction to the report-substitution defect. Each one
+# re-opens exactly one of the twelve substitutions and must be caught.
+
+if selected foreign-report-certifies-release; then
+    # The headline defect: a report about another project satisfies a mandatory
+    # requirement. Project correspondence stops being binding.
+    mutate Sources/ApexCertification/EvidenceCorrespondence.swift \
+        'public static let alwaysBinding: [EvidenceIdentityField] = [.project, .payload]' \
+        'public static let alwaysBinding: [EvidenceIdentityField] = []'
+    check foreign-report-certifies-release "EvidenceSubstitutionTests|CertifyCLITests" \
+        "A clean audit report from an unrelated project certifies this release again, which is the Round 10 P0 defect."
+fi
+
+if selected modified-report-accepted; then
+    # The payload digest no longer decides anything, so a report edited after
+    # it was produced reads as unmodified.
+    mutate Sources/ApexCertification/EvidenceCorrespondence.swift \
+        'let matched = expected == found' \
+        'let matched = expected == found || field == .payload'
+    check modified-report-accepted "EvidenceSubstitutionTests" \
+        "A report whose bytes do not match the digest the candidate declared reads as unmodified."
+fi
+
+if selected read-document-claims-local-execution; then
+    # The reader believes the document's own claim instead of establishing a
+    # trust of its own, so a file on disk carries a claim only a run can make.
+    #
+    # Mutating `ceilingForReadDocument` upward was tried first and caught
+    # nothing, because effectiveTrust computes min(.integrityChecked, ceiling)
+    # and raising a ceiling clamps nothing. An ineffective mutation is not a
+    # passing control, and that is why this one targets the return value.
+    mutate Sources/ApexCertification/EvidenceCorrespondence.swift \
+        'return min(payloadMatched ? .integrityChecked : .imported, EvidenceTrust.ceilingForReadDocument)' \
+        'return declared ?? (payloadMatched ? .integrityChecked : .imported)'
+    check read-document-claims-local-execution "EvidenceSubstitutionTests" \
+        "A report claiming it was locally executed is believed, so a file on disk carries a claim only a run can make."
+fi
+
+if selected legacy-report-reads-as-corresponding; then
+    # A report with no envelope is treated as though every field matched,
+    # which is how an old report satisfies an identity requirement by saying
+    # nothing.
+    mutate Sources/ApexCertification/EvidenceCorrespondence.swift \
+        'guard !legacy else { return .producerAsserted }' \
+        'guard !legacy else { return .integrityChecked }'
+    check legacy-report-reads-as-corresponding "EvidenceSubstitutionTests" \
+        "A pre-Round-10 report with no envelope reaches integrity_checked, so saying nothing is as good as corresponding."
+fi
+
+if selected synthetic-evidence-promoted; then
+    # A fixture that happens to name the right project is promoted to the
+    # trust of a real reading.
+    mutate Sources/ApexCertification/EvidenceCorrespondence.swift \
+        'if declared == .synthetic { return .synthetic }' \
+        'if declared == .synthetic, false { return .synthetic }'
+    check synthetic-evidence-promoted "EvidenceSubstitutionTests" \
+        "Synthetic evidence is promoted by corresponding, so an authored fixture satisfies a mandatory gate."
+fi
+
+if selected mandatory-requirement-has-no-trust-floor; then
+    # A mandatory requirement that declares no minimum accepts anything.
+    mutate Sources/ApexCertification/ReleasePolicy.swift \
+        'return mandatory ? .imported : nil' \
+        'return nil'
+    check mandatory-requirement-has-no-trust-floor "EvidenceSubstitutionTests" \
+        "A mandatory requirement accepts evidence of any trust, so a fixture or a bare producer claim satisfies it."
+fi
+
+if selected input-identity-silently-unavailable; then
+    # A truncated or unavailable input identity reads as comparable, so two
+    # different input states compare equal by both being unknown.
+    mutate Sources/ApexCore/EvidenceEnvelope.swift \
+        'public var isComparable: Bool { combinedDigest != nil && !truncated }' \
+        'public var isComparable: Bool { true }'
+    check input-identity-silently-unavailable "EvidenceTests|EvidenceSubstitutionTests" \
+        "An input identity nobody could compute reads as comparable, so evidence from a different input state satisfies a current-state requirement."
+fi
+
+# --- round 10: reliability ----------------------------------------------------
+
+if selected reliability-invariant-never-evaluated; then
+    # Every reliability invariant stops being evaluated. A contract that
+    # declares a retry policy gets silence, and silence reads as a pass.
+    mutate Sources/ApexExperience/ReliabilityVerifier.swift \
+        '        for group in index.operations {
+            guard let operationContract = contract.operationContract(for: group.subject) else { continue }' \
+        '        for group in index.operations where false {
+            guard let operationContract = contract.operationContract(for: group.subject) else { continue }'
+    check reliability-invariant-never-evaluated "ReliabilityVerificationTests" \
+        "No retry or deadline invariant is evaluated, so a declared contract establishes nothing and reports nothing."
+fi
+
+if selected retry-attempts-counted-not-read; then
+    # Attempts are counted from repetitions instead of read from the attempt
+    # field, so a trace truncated by a byte budget under-reports the budget it
+    # actually spent.
+    mutate Sources/ApexExperience/ReliabilityVerifier.swift \
+        '            let attempts = group.events.compactMap(\.attempt)' \
+        '            let attempts = [group.count(.operationRetried)]'
+    check retry-attempts-counted-not-read "ReliabilityVerificationTests" \
+        "The retry budget is counted from repetitions rather than read, so a truncated trace reports a budget it did not spend."
+fi
+
+if selected empty-denominator-reads-as-perfect; then
+    # A ratio over no observations becomes 1.0 instead of unavailable, which
+    # is how a scenario that measured nothing reports a perfect success rate.
+    # The guard line alone appears twice in this file (here and in the
+    # rebuffer ratio), so the anchor carries the line after it.
+    mutate Sources/ApexExperience/ScenarioMeasurement.swift \
+        'guard denominator > 0 else {
+            let unfinished = inFlight > 0' \
+        'guard denominator >= 0 else {
+            let unfinished = inFlight > 0'
+    check empty-denominator-reads-as-perfect "ReliabilityVerificationTests|DurableWriteRecoveryTests" \
+        "A ratio over an empty denominator produces a number, so a scenario with nothing to measure reports a rate."
+fi
+
+if selected duplicate-side-effect-key-printed; then
+    # The idempotency key reaches the report, so a product deriving one from a
+    # payment reference puts that reference in a document meant to be shared.
+    mutate Sources/ApexExperience/ReliabilityVerifier.swift \
+        '                subject: ExperienceRedaction.idempotencyToken(key),' \
+        '                subject: key,'
+    check duplicate-side-effect-key-printed "ReliabilityVerificationTests" \
+        "An idempotency key is printed into a violation, so a key derived from a payment reference leaves the machine."
+fi
+
+if selected concurrency-mode-control-removed; then
+    # The negative control is skipped, so a compiler ignoring the language
+    # mode produces a pass over sources nobody checked.
+    mutate Sources/ApexSwift/SwiftConcurrencyCheck.swift \
+        '        if case .failed(let reason) = await verifyModeIsInEffect(' \
+        '        if false, case .failed(let reason) = await verifyModeIsInEffect('
+    check concurrency-mode-control-removed "SwiftConcurrencyCheckTests" \
+        "The language-mode control is skipped, so a compiler ignoring -swift-version reports a pass over unchecked sources."
+fi
+
 # --- the ordinary binary ------------------------------------------------------
 #
 # Nothing above wrote to .build/debug, but saying so is not evidence. This
