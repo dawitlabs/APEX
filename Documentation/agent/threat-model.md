@@ -112,6 +112,27 @@ JSON-RPC message, because a stray `print` would corrupt a client's stream.
 - **Evidence can be stale.** A context document distinguishes `current` from
   `stale_revision`, which means a reader who ignores the field can act on an
   old result. The field exists; reading it is the reader's job.
+- **A report handed to a gate is still a file somebody chose.** Round 10 closed
+  the substitution: a report about another project, revision, policy or
+  artifact is refused, and so is one whose bytes do not match the digest the
+  candidate declared. What remains is that **the declared digest and the report
+  can come from the same hand.** `integrity_checked` says exactly that, and
+  `authenticated` is declared and never produced because APEX holds no keys. An
+  attacker who controls both the report and the candidate document controls
+  both ends of the comparison; what they cannot do is hand in a clean report
+  from somewhere else and have it pass. Nothing in the agent layer can reach
+  any of this — `apex_release_blockers` takes a stage, not a document.
+- **The input identity is an inventory with bounds, not a snapshot of the
+  tree.** It covers discovered sources, manifests, lockfiles, configuration
+  files and `.apex/*.json`, excludes files that look like secrets with the
+  reason recorded, and reports `truncated` when the walk hit its bound. A
+  change in a file outside that set does not change the digest, which is why
+  the scope is printed with it rather than implied.
+- **A legacy report establishes nothing about its origin, and is readable.**
+  `producer_asserted` with every identity indeterminate. The alternative —
+  refusing to read it — would have made every pre-Round-10 report a hard
+  failure, and filling its fields in from the project reading it would have
+  made every report correspond to whatever it was compared against.
 - **No HTTP listener exists, so none of the HTTP-transport threats apply** — no
   DNS rebinding, no origin check to get wrong, no port to expose. If an HTTP
   transport is ever added, this section is wrong and the ADR has to say so.
@@ -128,8 +149,18 @@ standard-output purity and clean shutdown.
 same ground as unit tests, plus the symlink escape, the sibling-prefix case, the
 read budget, the tool-call cap and the sanitizing of keys as well as values.
 
-`scripts/mutation-tests.sh` breaks seven of these guards and fails if the suite
-stays green.
+`Tests/ApexTests/EvidenceSubstitutionTests.swift` holds the twelve evidence
+substitutions, each refused, plus the four properties the refusals rest on: a
+document read from a path cannot be promoted by anything in it, a matching
+digest is correspondence and not authenticity, imported native evidence still
+works, and every trust level and identity field states what it does not
+establish. `CertifyCLITests.gateRefusesAForeignAuditReport` is the same
+substitution through the real command, which is where the defect lived.
+
+`scripts/mutation-tests.sh` breaks seven of the agent-layer guards and twelve
+more added in Round 10 — six re-opening an evidence substitution, five a
+reliability guard, one the concurrency check's own negative control — and fails
+if the suite stays green.
 
 None of that is a certification. It is the evidence, named so a reader can
 check it.

@@ -1,6 +1,6 @@
 ---
 name: apex-certification
-description: Judge whether a Swift or Kotlin build is allowed out, with the APEX CLI — read an .ipa, .xcarchive, .app, .apk or .aab without extracting it, recompute its digest, import build and test evidence, and gate it against the release policy the project itself declared for one of four stages. Use when asked whether a build is ready to ship, what a release gate found, what an artifact actually contains, which of the seven certification outcomes a requirement got, whether a waiver is in force, what native verification would take on a machine without Xcode or the Android SDK, or whether a signature, permission set, application identifier or version has actually been established rather than declared. Also use before writing any sentence that calls a build certified, signed, store-ready or approved, because a pass means the project's own declared requirements were satisfied for one stage and nothing else.
+description: Judge whether a Swift or Kotlin build is allowed out, and whether the evidence is about it, with the APEX CLI — read an .ipa, .xcarchive, .app, .apk or .aab without extracting it, recompute its digest, import build and test evidence, and gate it against the release policy the project itself declared for one of four stages. Use when asked whether a build is ready to ship, what a release gate found, what an artifact actually contains, which of the seven certification outcomes a requirement got, whether a waiver is in force, or whether a signature, permission set, application identifier or version has actually been established rather than declared. Also use when asked whether a report is evidence about the release being certified, or what an evidence envelope or trust level means. Also use before writing any sentence that calls a build certified, signed, store-ready or approved, because a pass means the project's own declared requirements were satisfied for one stage and nothing else.
 ---
 
 # APEX certification
@@ -100,6 +100,55 @@ A report nobody passed in is not a clean report: a requirement naming Sentinel
 rules, design checks, accessibility evidence or capabilities reports
 `not_executed` when the matching `--*-report` was not given.
 
+## Evidence integrity — is this report about this release?
+
+A gate runs none of the engines it judges; it reads reports a caller names. So
+every report carries an **evidence envelope**, and the gate judges it:
+
+```sh
+apex evidence inspect <report>                  # what this report is about
+apex evidence validate <path> --report <report> # and whether it is about this project; exits 1 if not
+```
+
+```
+FAIL  security_rules  (mandatory)
+    the audit report at foreign.json is not evidence about this release:
+    the evidence names APEX and what is being certified is Ledger
+```
+
+**Seven trust levels**: `synthetic`, `producer_asserted`, `imported`,
+`integrity_checked`, `locally_recomputed`, `locally_executed`,
+`authenticated`.
+
+Four sentences to get right:
+
+1. **A document read from a path cannot exceed `integrity_checked`**, whatever
+   it claims. The claim is recorded beside what the reader established.
+2. **A matching digest proves correspondence with an expected digest, not the
+   authenticity of the producer** — whoever declared the digest could have
+   computed it over bytes they also supplied.
+3. **`authenticated` is declared and never produced.** APEX holds no keys and
+   verifies no signatures, so a requirement demanding it is `unsupported`
+   ("run this on a machine that can"), not `not_executed`.
+4. **A filesystem timestamp is never a creation time.**
+   `maximumEvidenceAgeHours` reads an mtime because that is all a path offers,
+   and `recordedAt` is the producer's claim. What catches a copied report is
+   the identity fields, which name the revision and inputs the run actually
+   saw.
+
+`project` and `payload` bind at every stage. Revision, inputs, configuration,
+policy, artifact, workload and completion are declared per requirement in
+`requiredEvidenceIdentity`: a dirty tree is ordinary during development, and a
+gate nobody can live with is a gate that gets worked around. A mandatory
+requirement with no declared `minimumEvidenceTrust` gets a floor of `imported`.
+
+A report written before the envelope existed is **legacy**: readable,
+`producer_asserted`, every identity indeterminate. The fix is to regenerate it.
+There is no `apex evidence migrate`, and asking for one is asking APEX to fill
+identity fields in from the project reading the report — which would make every
+report correspond to whatever it was compared against
+([Documentation/certification/evidence-migration.md](../../Documentation/certification/evidence-migration.md)).
+
 ## Never
 
 - Call a build certified, signed, approved or store-ready.
@@ -110,6 +159,10 @@ rules, design checks, accessibility evidence or capabilities reports
 - Decode a binary manifest or a binary plist by guessing, or report a figure
   APEX did not read.
 - Trust a declared digest. The gate recomputes every one.
+- Say a report was verified, authenticated or signed. The strongest a document
+  read from a path reaches is `integrity_checked`, and that is correspondence.
+- Fill in a missing identity field, or suggest a command that would.
+- Lower a trust floor on the command line. A policy records it, with a reason.
 - Describe a simulator result as a device result.
 - Weaken a policy, waive a requirement or pass `--stage development` to make a
   gate green.
@@ -119,6 +172,10 @@ rules, design checks, accessibility evidence or capabilities reports
 - [Documentation/certification/limitations.md](../../Documentation/certification/limitations.md)
 - [ADR 0021](../../Documentation/decisions/0021-certification-module-architecture.md)
 - [Documentation/certification/release-policy.md](../../Documentation/certification/release-policy.md)
+- [ADR 0027](../../Documentation/decisions/0027-evidence-trust-model.md) — the
+  envelope and the seven trust levels
+- `Tests/ApexTests/EvidenceSubstitutionTests.swift` — twelve ways to hand a
+  gate evidence that is not about it, each refused
 
 `Fixtures/ReleaseCandidateProject` passes `internal_testing` on portable
 evidence and fails `production`. `Fixtures/BrokenReleaseCandidate` fails every

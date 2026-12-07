@@ -54,7 +54,9 @@ That is expected. See
 
 ## The targets
 
-Fifteen. Eight splits matter, and none is an adapter: `ApexReporting` does not
+Fifteen. Round 10 added no target: evidence identity went into `ApexCore`,
+correspondence judging into `ApexCertification`, reliability into
+`ApexExperience`, and the concurrency check into `ApexSwift`. Eight splits matter, and none is an adapter: `ApexReporting` does not
 depend on `ApexVerification` or `ApexBenchmark`, so the module that renders
 evidence cannot run a process; `ApexSentinel` does not either, so the engine
 that evaluates policy rules cannot run one; `ApexPerformance` does not, so
@@ -275,6 +277,50 @@ repository declares no `.apex/release.json`;
 `internal_testing` on portable evidence and fails `production`, and
 `Fixtures/BrokenReleaseCandidate` fails every requirement its stage declares.
 
+Reliability extends `ApexExperience`; there is no `ApexReliability` module, and
+adding one is an ADR. Five things follow and getting any of them wrong is the
+characteristic mistake. **APEX ships no reliability numbers**: no retry count,
+no backoff curve, no jitter factor, no deadline, no availability objective, and
+`FailureCategory.changesWithoutIntervention` is advisory — the contract decides,
+because a `conflict` is retryable on a document and not on a payment. **A
+`persistence.committed` event is the producer's claim, never durability**: APEX
+reads no filesystem journal and runs on no device, so never write that it
+verified crash safety, and never read a commit ratio of 1.0 as "no data was
+lost". **All thirteen invariants are opt-in**, so `Evaluated: 0` means nothing
+was asked, not that nothing was wrong. **Attempts are read from the `attempt`
+field, never counted from repetitions** a byte budget may have dropped.
+**Ratios have validated denominators**: success and cancellation share one, an
+operation still in flight is in neither term, and an empty denominator is
+`unavailable` with the reason named rather than zero. Read
+[Documentation/reliability/limitations.md](Documentation/reliability/limitations.md)
+first. `DurableWriteRecoveryTests` is the one reliability test that really
+executes, and it never kills the process.
+
+`swift.concurrency` runs the real compiler under a **recorded** language mode
+with `-strict-concurrency=complete`, and refuses to report unless a negative
+control has shown the mode took effect — a compiler ignoring the flags would
+accept everything. 17 of 222 discovered Swift files are in range here; the rest
+import project modules. A pass is not freedom from data races.
+
+Every report now carries an `EvidenceEnvelope`, and `apex certify gate` judges
+it: the Round 10 P0 defect was a clean audit report from another project
+certifying this one, with the verdict labelled `local_execution` for a file the
+gate had only read. Four sentences to get right. **A document read from a path
+cannot exceed `integrity_checked`**, whatever it claims, and the claim is
+recorded beside what the reader established. **A matching digest proves
+correspondence with an expected digest, not the authenticity of the producer.**
+**`authenticated` is declared and never produced** — APEX holds no keys, so a
+requirement demanding it is `unsupported`, not `not_executed`. **A filesystem
+timestamp is never a creation time.** `project` and `payload` bind at every
+stage; everything else is per requirement, because a gate nobody can live with
+gets worked around. A legacy report stays readable as `producer_asserted` with
+every identity indeterminate, and **APEX never fills a missing field in from
+the project reading the report** — which is why there is no
+`apex evidence migrate`. Read
+[ADR 0027](Documentation/decisions/0027-evidence-trust-model.md) and
+[Documentation/certification/evidence-migration.md](Documentation/certification/evidence-migration.md)
+before writing a sentence about what an envelope establishes.
+
 A check belongs in `ApexSwift` or `ApexKotlin`. So does an ecosystem-specific
 rule. Nothing in `ApexCore`, `ApexVerification`, `ApexSentinel`,
 `ApexPerformance`, `ApexEcosystem` or `ApexBenchmark` may learn about a
@@ -293,11 +339,14 @@ bounded and refuses anything outside the project root.
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
 - For a change to Sentinel, to the performance engine, to the design engine or
   to the capability engine, `./scripts/mutation-tests.sh` as well. It breaks
-  each of sixty-two guards — six in Sentinel, nine in Velocity and
+  each of seventy-four guards — six in Sentinel, nine in Velocity and
   Efficiency, eleven in Experience, eight in Design, five in Ecosystem, thirteen
-  in Certification, seven in the agent layer, one in the Markdown boundary, one
-  in the terminal boundary and one in the spawner — and fails if the suite
-  does not go red. It is also the thing that caught my own harness reporting
+  in Certification, seven in the agent layer, seven in evidence integrity, four
+  in reliability, one in the concurrency check's own negative control, one in
+  the Markdown boundary, one in the terminal boundary and one in the spawner —
+  and fails if the suite does not go red. Count them with
+  `grep -c 'if selected ' scripts/mutation-tests.sh` rather than from this
+  sentence, which is prose and goes stale. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its
   exit code alone.

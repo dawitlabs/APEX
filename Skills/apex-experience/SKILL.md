@@ -1,6 +1,6 @@
 ---
 name: apex-experience
-description: Validate interaction, media, haptic, accessibility and authorization evidence from a mobile application with APEX, from an imported interaction trace the application itself recorded. Use when asked about touch handling, gesture conflicts, scroll or playback behaviour, haptic feedback, video or audio pipelines, reduced-motion support, screen-reader and Dynamic Type support, touch target sizes, or whether a user authorized something before the app used it. Also use when somebody claims an app is accessible, or that a haptic fired, and the claim needs checking.
+description: Validate interaction, media, haptic, accessibility, authorization and reliability evidence from a mobile application with APEX, from an imported interaction trace the application itself recorded. Use when asked about touch handling, gesture conflicts, scroll or playback behaviour, haptic feedback, video or audio pipelines, reduced-motion support, screen-reader and Dynamic Type support, touch target sizes, or whether a user authorized something before the app used it. Also use for retries, backoff, timeouts and deadlines, duplicate side effects and idempotency, interrupted or lost writes, crash recovery, offline behaviour, success and failure rates, and Swift concurrency checking. Also use when somebody claims an app is accessible, that a haptic fired, that data cannot be lost, or that a retry is safe, and the claim needs checking.
 ---
 
 # APEX experience
@@ -99,9 +99,75 @@ For a media pipeline question, treat APEX as the thing that checks the
 application's own account is internally consistent, and an on-device profiler
 as the thing that measures the pipeline.
 
+## Reliability — retries, deadlines, durable records
+
+Same module, same import boundary, and five more things to get right
+(`Documentation/reliability/limitations.md`).
+
+1. **APEX ships no reliability numbers.** No retry count, no backoff curve, no
+   jitter factor, no deadline, no availability objective. Every field is unset
+   until the project declares it. Never suggest a figure as APEX's.
+2. **A `persistence.committed` event is the producer saying it believes a write
+   is durable.** APEX reads no filesystem journal, runs on no device and tests
+   no write barrier. Never say APEX verified durability or crash safety, and
+   never read a commit ratio of 1.0 as "no data was lost".
+3. **All thirteen invariants are opt-in.** `Evaluated: 0` means nothing was
+   asked, not that nothing is wrong.
+4. **Attempts are read from the `attempt` field, never counted** from
+   `operation.retried` repetitions a byte budget may have dropped.
+5. **Ratios have validated denominators.** Success and cancellation share one,
+   an operation still in flight is in neither term, and an empty denominator is
+   `unavailable` with the reason named. A ratio over no observations is not
+   100%. The cancellation ratio has no preferred direction: a user who changed
+   their mind is not a product failure.
+
+```sh
+apex reliability inspect                            # the vocabulary: invariants, metrics, event kinds, failure categories
+apex reliability validate <path> --file <trace>      # reliability invariants only
+apex experience validate <path> --file <trace>       # all of them
+```
+
+`FailureCategory.changesWithoutIntervention` is advisory and explains a
+finding; the contract decides, because a `conflict` is retryable on a
+collaborative document and not on a payment.
+
+Declare it like this:
+
+```json
+{
+  "operations": "sync.upload.*",
+  "retry": {
+    "maximumAttempts": 3,
+    "retryableFailures": ["unavailable", "timeout"],
+    "requireNonDecreasingBackoff": true,
+    "minimumBackoffNanoseconds": 500000000,
+    "requireIdempotencyKey": true,
+    "forbidDuplicateSideEffects": true
+  },
+  "deadline": { "enforceDeclaredDeadline": true }
+}
+```
+
+Idempotency keys are compared and never printed: a product deriving one from a
+payment reference would otherwise put that reference in a shareable report.
+
+### Swift concurrency
+
+`apex verify <path> --checks swift.concurrency` runs the real compiler with
+`-swift-version` and `-strict-concurrency=complete`, under a **recorded**
+language mode, and reports `infrastructureError` rather than a pass if a
+negative control shows the flags did not take effect. A pass means the compiler
+raised no diagnostic under that mode. It is **not** freedom from data races:
+`nonisolated(unsafe)`, `@unchecked Sendable` and `@preconcurrency` all silence
+the checking by design, and nothing runs a thread. Always say which mode.
+
 ## References
 
 - `Documentation/decisions/0016-interaction-evidence-module.md`
 - `Documentation/experience/limitations.md` — read before writing a sentence
   about what a trace establishes
 - `Fixtures/InteractionProject` — the demonstration whose audit genuinely fails
+- `Documentation/reliability/limitations.md` — read before writing a sentence
+  about what a reliability verdict establishes
+- `Tests/ApexTests/DurableWriteRecoveryTests.swift` — the one reliability test
+  that really executes, and what it still does not establish

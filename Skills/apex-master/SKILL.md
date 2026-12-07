@@ -100,9 +100,11 @@ about the project, not a finding.
 | What is wrong in the source, and is the gate green for the right reason | `apex-sentinel` |
 | Is it slower or heavier than it was, and is this budget meaningful | `apex-performance` |
 | Interaction, haptics, media playback, accessibility, authorization | `apex-experience` |
+| Retries, timeouts, idempotency, lost writes, crash recovery, Swift concurrency | `apex-experience` |
 | Tokens, contrast, themes, component contracts, visual evidence | `apex-design` |
 | Platform capabilities, entitlements, manifests, on-device models | `apex-ecosystem` |
 | Is this build allowed out | `apex-certification` |
+| Where did this report come from, is it about this release | `apex-certification` |
 | How do I build the native application itself | `apex-native` |
 | Wiring APEX into a coding agent, context, checkpoints | `apex-agent` |
 
@@ -117,6 +119,20 @@ Load one or two. Each is written to be read on its own.
 - "Approved for the store" when a certification gate passed.
 - "This change made it 45% faster" when two runs on one machine on one
   afternoon are the whole evidence.
+- "No data can be lost" or "durability verified" when a trace recorded a
+  `persistence.committed` event. That is the producer saying it believes a
+  write is durable; APEX reads no filesystem journal and runs on no device.
+- "Retries are safe" when nothing declared a retry policy. An invariant nothing
+  declares is never evaluated, and `Evaluated: 0` is not a pass.
+- "Free of data races" when `swift.concurrency` passed. A pass means the
+  compiler raised no diagnostic under the recorded language mode, and
+  `nonisolated(unsafe)`, `@unchecked Sendable` and `@preconcurrency` silence it
+  by design. Always say which mode.
+- "The report is verified" or "authenticated" about a report handed to a gate.
+  A document read from a path reaches `integrity_checked` at most, and that is
+  correspondence with a declared digest, not the authenticity of its producer.
+- A success rate taken from a ratio APEX reported as `unavailable`. An empty
+  denominator is not 100%.
 
 ## When it cannot be established here
 
@@ -126,7 +142,7 @@ correct outcome rather than a limitation to route around.
 
 ## References
 
-- `Documentation/agent/workflows.md` — ten worked workflows with their inputs,
+- `Documentation/agent/workflows.md` — twelve worked workflows with their inputs,
   stopping conditions and verification gates.
 - `Documentation/agent/modes.md` — how the modes above relate to each client's
   actual permission system.

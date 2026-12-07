@@ -274,19 +274,60 @@ a project APEX had never seen, with what that broke fixed.
   session the owner authorizes, in
   [Documentation/agent/model-validation.md](Documentation/agent/model-validation.md).
 
-## Next — the Swift concurrency check Round 04 proposed and did not build
+## Shipped — evidence integrity and reliability
 
-Round 04's write-up proposed verifying Swift 6 strict concurrency and it was
-never implemented: a grep of `Sources/` finds no concurrency check and no
-concurrency rule, only an `@preconcurrency import` prefix in the import parser.
-It stays listed here rather than being quietly dropped.
+No new module. Evidence identity went into `ApexCore`, correspondence judging
+into `ApexCertification`, reliability into `ApexExperience`, the concurrency
+check into `ApexSwift`.
 
-[ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)
-already records why the lexical route was refused — a concurrency escape hatch
-cannot be identified without types. The honest version is a check that runs
-`swiftc -strict-concurrency=complete` and reports its diagnostics, which is the
-compiler-first position [ADR 0003](Documentation/decisions/0003-compiler-first-analysis.md)
-takes everywhere else.
+- The report-substitution defect, fixed. A clean audit report from an unrelated
+  project satisfied a mandatory requirement and was recorded as locally
+  executed; it is now refused by name, with twelve substitution tests and a CLI
+  reproduction holding it closed
+  ([ADR 0027](Documentation/decisions/0027-evidence-trust-model.md)).
+- An evidence envelope on every report, seven trust levels with a ceiling of
+  `integrity_checked` for anything read from a path, and a bounded
+  deterministic input identity over a stated set with secrets excluded.
+- `apex evidence inspect` and `apex evidence validate`.
+- Reliability over the lifecycle evidence already there: eight event kinds,
+  five fields, three contract types, thirteen opt-in invariants, seven metrics
+  with validated denominators, and a real durable-write recovery test that
+  establishes nothing about power loss and says so
+  ([Documentation/reliability/limitations.md](Documentation/reliability/limitations.md)).
+- `apex reliability inspect` and `apex reliability validate`.
+- **The Swift concurrency check Round 04 proposed.** `swift.concurrency` runs
+  the real compiler with `-swift-version` and `-strict-concurrency=complete`
+  under a recorded language mode, and reports `infrastructureError` rather than
+  a pass unless a negative control shows the mode took effect — which is the
+  compiler-first position
+  [ADR 0003](Documentation/decisions/0003-compiler-first-analysis.md) takes
+  everywhere else, and the reason
+  [ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)
+  refused the lexical route.
+
+## Next — what Round 10 deliberately did not build
+
+- **No signature system.** `authenticated` is declared and never produced.
+  Signing reports would establish authenticity, which `integrity_checked`
+  cannot, and needs key generation, distribution, rotation and revocation plus
+  a verifier that decides which keys to trust. Half of it shipped would be
+  worse than none: a signature nobody verifies against a known key reads as
+  proof and is decoration.
+- **No chain of custody.** A report's recorded path is still just a path, and
+  `maximumEvidenceAgeHours` is still a filesystem mtime.
+- **No crash log parser**, for any format, and no hang detector. A guessed
+  binary parser produces confident numbers that are wrong.
+- **No telemetry, collector or hosted service**, and no availability objective.
+- **No per-kind policy comparison at the gate.** A design or capability report
+  stamps the identity of the policy it evaluated, and the gate reads only the
+  Sentinel policy out of the configuration, so for every other kind that field
+  is reported as having nothing to compare against.
+- **No Kotlin concurrency check.** There is no `kotlinc` on this host and a
+  placeholder returning success would be the worst possible change.
+- **Trailmark was not extended** with reliability declarations. The
+  demonstration lives in `Fixtures/InteractionProject` instead;
+  `Documentation/engineering/reference-application.md` asserts exact figures for
+  eleven commands over Trailmark, and extending it means regenerating those.
 
 ## Next — execute the Kotlin path
 

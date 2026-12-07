@@ -596,17 +596,106 @@ so the document cannot drift from the binary.
 
 **Do not use it as a model project.** Nine of its files are deliberately wrong.
 
+## Using APEX's reliability evidence
+
+Reliability extends `ApexExperience`; there is no `ApexReliability` module and
+adding one is an ADR. Everything in the Experience section applies, plus five
+things specific to it.
+
+**APEX ships no reliability numbers.** No retry count, no backoff curve, no
+jitter factor, no deadline, no availability objective. Every field of
+`RetryPolicy`, `DeadlinePolicy` and `PersistenceContract` is nil or false until
+an owner declares it, and adding a default is the characteristic mistake here.
+`FailureCategory.changesWithoutIntervention` is advisory and explains a
+finding; it never decides one, because a `conflict` is retryable on a
+collaborative document and not on a payment.
+
+**A `persistence.committed` event is a claim, not durability.** Whether bytes
+survive power loss depends on the filesystem, the journal mode, whether `fsync`
+returned before the write was acknowledged and whether the device's write cache
+honoured a barrier. APEX reads none of it. Never write that APEX verified
+durability or crash safety, and never read a commit ratio of 1.0 as "no data
+was lost". `DurableWriteRecoveryTests` is the one test here that really
+executes: it establishes that write-then-rename survives an interruption where
+truncate-and-write does not, on the host filesystem, in one process, with the
+process never killed — and the trace it records declares that gap itself.
+
+**All thirteen invariants are opt-in**, so absence of a finding is not a pass
+and `Evaluated: 0` means nothing was asked. Three outcomes are neither a
+violation nor a pass: `inconclusive` (an unclassified failure, a deadline
+nothing declared, a backoff across two clock domains, a record partitioned by
+account with no owner on any commit), not evaluated, and a structural defect,
+which is reported against the producer.
+
+**Attempts are read, never counted.** The number comes from the `attempt`
+field; counting `operation.retried` events would under-report a trace a byte
+budget truncated, which is exactly when it matters. An `operation.retried` with
+no `attempt` is a structural defect and the budget invariant reports
+inconclusive.
+
+**Ratios have validated denominators.** `operation.success.ratio` and
+`operation.cancellation.ratio` share one — operations with any terminal event —
+and an operation still in flight is in neither term. An empty denominator is
+`unavailable` with the reason named: a ratio over no observations is not 100%
+and not 0%. The cancellation ratio has no preferred direction.
+
+Read
+[Documentation/reliability/limitations.md](Documentation/reliability/limitations.md)
+before writing a sentence about what a reliability verdict establishes.
+
+`swift.concurrency` is the one reliability claim backed by a toolchain. It runs
+the real compiler with `-swift-version` and `-strict-concurrency=complete` and
+**records which mode produced the verdict**, because "it compiles" means
+different things in Swift 5 and Swift 6 mode. It refuses to report at all
+unless a negative control has shown the mode took effect: a compiler that
+ignored the flags would accept everything and the check would report a pass
+over sources nobody checked. A pass is not freedom from data races —
+`nonisolated(unsafe)`, `@unchecked Sendable` and `@preconcurrency` all silence
+the checking by design, and nothing here runs a thread. On this host 17 of 222
+discovered Swift files are in range; the rest import project modules and are
+skipped with a reason.
+
 ## What a gate reads, and what that means
 
 `apex certify gate` runs none of the engines it judges. It reads reports the
 caller names — `--audit-report`, `--design-report`,
-`--accessibility-report`, `--performance-report`, `--capability-report` — and a
-caller who hands in a clean report for a dirty tree gets a pass. There is no
-signature and no chain of custody on a report; what is enforced is the path
-being recorded, `maximumEvidenceAgeHours` measured from the file's modification
-time, and `source_correspondence` requiring a clean tree at the candidate's
-revision. The supported shape is one CI job producing the reports and the gate
-from one checkout. Nothing in the agent layer can reach any of it:
+`--accessibility-report`, `--performance-report`, `--capability-report`.
+
+**Every report carries an evidence envelope, and the gate judges it.** A clean
+report from another project, another revision, another policy or another
+artifact is refused, and so is one whose bytes do not match the digest the
+candidate declared. `project` and `payload` bind at every stage; revision,
+inputs, configuration, policy, artifact, workload and completion are declared
+per requirement in `requiredEvidenceIdentity`, because a dirty tree is ordinary
+during development and a gate nobody can live with is a gate that gets worked
+around.
+
+Four sentences to get right. **A document read from a path cannot exceed
+`integrity_checked`**, whatever it claims, and what it claimed is recorded
+beside what the reader established. **A matching digest proves correspondence
+with an expected digest, not the authenticity of the producer** — whoever
+declared the digest could have computed it over bytes they also supplied.
+**`authenticated` is declared and never produced**, so a requirement demanding
+it is `unsupported` rather than `not_executed`: APEX holds no keys and verifies
+no signatures, and inventing a signature system is an ADR. **A filesystem
+timestamp is never a creation time**: `maximumEvidenceAgeHours` reads an mtime
+because that is all a path offers, and the envelope's `recordedAt` is the
+producer's *claim* — what catches a copy is the identity fields, which name the
+revision and the inputs the run actually saw.
+
+A legacy report, written before the envelope existed, stays readable and is
+classified as legacy: `producer_asserted`, every identity indeterminate, the
+remedy stated. **APEX never fills a missing field in from the project reading
+the report**, and there is no `apex evidence migrate` for the same reason
+([Documentation/certification/evidence-migration.md](Documentation/certification/evidence-migration.md)).
+Read [ADR 0027](Documentation/decisions/0027-evidence-trust-model.md) before
+writing a sentence about what an envelope establishes.
+
+What is still *not* enforced: there is no chain of custody beyond the declared
+digest, `maximumEvidenceAgeHours` is still an mtime, and `source_correspondence`
+still requires a clean tree at the candidate's revision. The supported shape is
+one CI job producing the reports and the gate from one checkout. Nothing in the
+agent layer can reach any of it:
 `apex_release_blockers` takes a stage, not a document. Say it that way round,
 and read
 [Documentation/agent/security-review-round-09.md](Documentation/agent/security-review-round-09.md)

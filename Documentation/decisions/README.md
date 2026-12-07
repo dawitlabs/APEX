@@ -26,6 +26,12 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0019](0019-ecosystem-module-architecture.md) | Ten evidence levels, one module, and no guessed platform facts | Accepted |
 | [0020](0020-intelligence-evidence-boundary.md) | On-device model evidence without a model parser | Accepted |
 | [0021](0021-certification-module-architecture.md) | A release gate over evidence, with no build service and no decoded binary | Accepted |
+| [0022](0022-mcp-protocol-subset.md) | A hand-written MCP subset, and the revision it speaks | Accepted |
+| [0023](0023-agent-authorization-boundary.md) | The agent authorization boundary: structure, not advertisement | Accepted |
+| [0024](0024-agent-context-engine.md) | The engineering context document: measured bytes, stated omissions | Accepted |
+| [0025](0025-engineering-checkpoints.md) | Checkpoints: a handoff, not a second source of truth | Accepted |
+| [0026](0026-agent-installation.md) | Installing into somebody else's configuration | Accepted |
+| [0027](0027-evidence-trust-model.md) | An evidence envelope, and seven levels of trust | Accepted |
 
 ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
 when a second ecosystem actually arrived: it extends 0004 rather than reversing

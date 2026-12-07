@@ -10,7 +10,7 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Nine rounds of work, all unreleased: the universal foundation that made APEX
+Ten rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
 Velocity and Efficiency, the measurement engine beside both, APEX
 Experience, which reads interaction evidence APEX did not record, APEX
@@ -20,6 +20,89 @@ platform integrations and its on-device models, APEX Certification, which
 judges whether a build is allowed out, and the APEX agent layer, which hands
 all of it to a coding agent without letting one run anything, and one round
 that added nothing and used all of it on an application instead.
+
+### Fixed — evidence integrity (P0)
+
+**A passing report could certify a release it was not about.** `apex certify
+gate` read the contents of the reports a caller named and nothing else, so a
+clean `apex audit --format json` report from an unrelated project satisfied a
+mandatory `security_rules` requirement at the `release_candidate` stage and
+exited 0 — with the verdict recorded as `local_execution` for a file the gate
+had only opened. Reproduced through the CLI before the correction, and that
+reproduction is now `CertifyCLITests.gateRefusesAForeignAuditReport`.
+
+- **An evidence envelope on every report** (`EvidenceEnvelope`, in `ApexCore`):
+  producer and version, project and component, source revision and branch, the
+  working tree's state, a SHA-256 input identity over a stated input set, the
+  configuration and policy identities, the artifact and workload it concerns,
+  when the producer says the run happened, whether the run finished, and the
+  trust the producer claims. Deliberately **no** payload-digest field: a
+  document cannot carry a digest of itself.
+- **Seven levels of trust**, orthogonal to the three-case `EvidenceProvenance`
+  already serialized in committed candidates: `synthetic`,
+  `producer_asserted`, `imported`, `integrity_checked`, `locally_recomputed`,
+  `locally_executed`, `authenticated`. A document read from a path cannot
+  exceed `integrity_checked`, whatever it claims, and `authenticated` is
+  declared and never produced because APEX holds no keys. **A matching digest
+  proves correspondence with an expected digest, not the authenticity of the
+  producer** ([ADR 0027](Documentation/decisions/0027-evidence-trust-model.md)).
+- **Identity binding per requirement**, except `project` and `payload`, which
+  bind at every stage. A mandatory requirement with no declared
+  `minimumEvidenceTrust` gets a floor of `imported`, so a fixture or a bare
+  producer claim cannot satisfy one by default.
+- **A bounded, deterministic input identity**: SHA-256 over the canonical
+  manifest of discovered sources, manifests, lockfiles, configuration files and
+  `.apex/*.json`, with files that look like secrets excluded and the reason
+  recorded. No file's contents reach a report, and a truncated inventory says
+  it is truncated rather than reading as a complete snapshot.
+- **`apex evidence inspect` and `apex evidence validate`**: what a report is
+  about, and whether it is evidence about this project. `validate` exits 1 when
+  it is not.
+- **Twelve substitution tests**, one per way the brief enumerates, plus four
+  properties they rest on, in `Tests/ApexTests/EvidenceSubstitutionTests.swift`.
+- Legacy reports stay readable and are classified as legacy:
+  `producer_asserted`, every identity indeterminate, and the remedy stated.
+  **APEX never fills a missing field in from the project reading the report**,
+  and there is no `apex evidence migrate` for the same reason
+  ([Documentation/certification/evidence-migration.md](Documentation/certification/evidence-migration.md)).
+
+### Added — reliability and observability
+
+No `ApexReliability` module. `ScenarioContract`, `OperationContract` and
+`LifecycleVerifier` already modelled operations, cancellation, duplicate
+completion and resource ownership, so this extends them.
+
+- **Eight reliability event kinds** — `operation.timed_out`,
+  `operation.retried`, `persistence.began` / `committed` / `interrupted`,
+  `checkpoint.recorded` / `restored` — and five fields: `failureCategory`,
+  `attempt`, `deadlineNanoseconds`, `recordID`, `idempotencyKey`.
+- **`RetryPolicy`, `DeadlinePolicy` and `PersistenceContract`**, every field
+  unset until an owner declares it. APEX ships no retry count, no backoff
+  curve, no jitter factor, no deadline and no availability objective.
+- **Thirteen invariants**, all opt-in: retry budget, a budget spent in silence,
+  a retry after a category the policy excludes, decreasing and
+  below-minimum backoff, a missing idempotency key, a duplicate side effect, a
+  deadline exceeded, a deadline nothing enforces, a durable write with no
+  terminal event, an interruption nobody recovered from, a duplicate commit,
+  and one record written under two accounts.
+- **Seven metrics with validated denominators.** The success and cancellation
+  ratios share one denominator and an operation still in flight is in neither
+  term; an empty denominator is `unavailable` with the reason named, never
+  zero. Attempts are read from the `attempt` field, never counted from
+  repetitions a byte budget may have dropped.
+- **A real durable-write recovery test**
+  (`Tests/ApexTests/DurableWriteRecoveryTests.swift`): files written in a
+  temporary directory, a write interrupted part-way, and recovery judged from a
+  trace that code actually recorded. It establishes nothing about power loss
+  and says so in the trace it writes
+  ([Documentation/reliability/limitations.md](Documentation/reliability/limitations.md)).
+- **`swift.concurrency`**: the real compiler with `-swift-version` and
+  `-strict-concurrency=complete`, under a **recorded** language mode, refusing
+  to report at all unless a negative control has shown the mode took effect.
+- **`apex reliability inspect` and `apex reliability validate`**, the latter a
+  reliability-only reading of the same engine, in its own JSON type so it
+  cannot be mistaken for the whole verification.
+- **Twelve new mutation controls**, 74 in all.
 
 ### Added — application engineering
 
