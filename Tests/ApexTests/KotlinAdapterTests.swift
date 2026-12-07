@@ -150,6 +150,48 @@ struct KotlinCompileCheckTests {
         #expect(evidence.limitations.contains { $0.lowercased().contains("jvm") || $0.contains("java") })
     }
 
+    /// Round 12, found by mounting a real kotlinc into the container for the
+    /// first time: `kotlin.` was allowlisted whole, so every Kotlin test file
+    /// in existence was handed to a compiler that cannot resolve `kotlin.test`,
+    /// and `kotlin.compile` reported FAIL — four unresolved-reference errors
+    /// against `Fixtures/KotlinOnlyProject`, a project with no defect in it.
+    /// `kotlinx.coroutines` was allowlisted outright and does not resolve
+    /// either. Both are now verified by compilation rather than assumed.
+    @Test("A test file importing kotlin.test is skipped with its reason, never compiled and failed")
+    func kotlinTestIsNotOnTheDefaultClasspath() async throws {
+        let temporary = try TemporaryDirectory()
+        try temporary.write(
+            "import kotlin.test.Test\nimport kotlin.test.assertEquals\nclass T { @Test fun a() { assertEquals(1, 1) } }\n",
+            to: "T.kt"
+        )
+        try temporary.write("import kotlinx.coroutines.runBlocking\nfun c() = runBlocking { }\n", to: "C.kt")
+        try temporary.write("import kotlin.math.sqrt\nfun a(): Double = sqrt(4.0)\n", to: "A.kt")
+        let runner = RecordingRunner()
+        let context = try makeContext(
+            temporary,
+            configuration: .makeDefault(projectName: "KotlinSources"),
+            runner: runner,
+            environment: emptyEnvironment(capabilities: [
+                capability("kotlinc", .available),
+                capability("java", .available),
+            ])
+        )
+        _ = await KotlinCompileCheck().run(context: context)
+
+        let compiled = runner.invocations
+            .filter { $0.arguments.contains("-nowarn") }
+            .flatMap(\.arguments)
+        #expect(compiled.contains { $0.hasSuffix("A.kt") }, "a stdlib-only source is still compiled")
+        #expect(
+            compiled.contains { $0.hasSuffix("T.kt") } == false,
+            "kotlin.test ships as an artifact only a build resolves, so handing the file to kotlinc manufactures a defect"
+        )
+        #expect(
+            compiled.contains { $0.hasSuffix("C.kt") } == false,
+            "kotlinx.coroutines is not on kotlinc's default classpath either"
+        )
+    }
+
     /// Fails before the fix that made this check read the environment report:
     /// the old code resolved kotlinc from PATH, so on a host with a Kotlin
     /// toolchain the two tests above passed for the wrong reason, and on a host

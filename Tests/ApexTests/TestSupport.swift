@@ -289,6 +289,14 @@ var kotlinIntegrationRequired: Bool {
     ProcessInfo.processInfo.environment["APEX_REQUIRE_KOTLIN_INTEGRATION"] == "1"
 }
 
+/// Separate from `kotlinIntegrationRequired` since Round 12, which made
+/// `kotlin.compile` executable on this host by mounting the host's own JDK and
+/// kotlinc into the container, and left Gradle unavailable. One flag covering
+/// both would have made the compiler half unassertable.
+var gradleIntegrationRequired: Bool {
+    ProcessInfo.processInfo.environment["APEX_REQUIRE_GRADLE_INTEGRATION"] == "1"
+}
+
 /// Sets a file's modification time, so a test can age a test report rather
 /// than wait for the clock.
 func setModificationDate(_ date: Date, of url: URL) throws {
@@ -311,9 +319,14 @@ struct KotlinIntegrationRequirementTests {
             kotlinToolchainAvailable,
             "APEX_REQUIRE_KOTLIN_INTEGRATION=1 but kotlinc or java is missing, so every Kotlin integration test would have skipped and this lane would have gone green having verified no Kotlin at all."
         )
+    }
+
+    @Test("A lane that requires Gradle actually has one")
+    func requiredGradleIsPresent() {
+        guard gradleIntegrationRequired else { return }
         #expect(
             gradleAvailable,
-            "APEX_REQUIRE_KOTLIN_INTEGRATION=1 but gradle is missing, so the real Gradle compile and test checks could not have run."
+            "APEX_REQUIRE_GRADLE_INTEGRATION=1 but gradle is missing, so the real Gradle compile and test checks could not have run."
         )
     }
 

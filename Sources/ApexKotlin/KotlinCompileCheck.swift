@@ -28,7 +28,21 @@ public struct KotlinCompileCheck: Sendable {
     )
 
     /// Packages `kotlinc` resolves from its own distribution and the JDK.
-    public static let resolvablePrefixes = ["kotlin.", "kotlinx.coroutines", "java.", "javax.", "jdk."]
+    public static let resolvablePrefixes = ["kotlin.", "java.", "javax.", "jdk."]
+
+    /// Packages under `resolvablePrefixes` that `kotlinc` does not place on its
+    /// default classpath, because each ships as a separate artifact that only a
+    /// build's dependency resolution supplies. Established by compiling one
+    /// import of every `kotlin.*` subpackage with kotlinc 2.1.20, not inferred:
+    /// `kotlinx.coroutines` was allowed here until that run, and every Kotlin
+    /// test file importing `kotlin.test` was reported as a source defect.
+    public static let unresolvableSubpackages = ["kotlin.test", "kotlin.metadata"]
+
+    static func resolvesWithoutABuild(_ module: String) -> Bool {
+        let excluded = unresolvableSubpackages.contains { module == $0 || module.hasPrefix($0 + ".") }
+        guard !excluded else { return false }
+        return resolvablePrefixes.contains { module.hasPrefix($0) }
+    }
 
     /// Resolves a toolchain executable the way the Gradle checks do: from the
     /// environment report, which probed it once already. Resolving it a second
@@ -204,9 +218,7 @@ public struct KotlinCompileCheck: Sendable {
                 selection.skipped.append(Skipped(path: source.path, reason: "the file could not be read to find its imports"))
                 continue
             }
-            let unresolvable = imports.filter { module in
-                !Self.resolvablePrefixes.contains { module.hasPrefix($0) }
-            }.sorted()
+            let unresolvable = imports.filter { !Self.resolvesWithoutABuild($0) }.sorted()
             if let blocker = unresolvable.first {
                 selection.skipped.append(Skipped(
                     path: source.path,
