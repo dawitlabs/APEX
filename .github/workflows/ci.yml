@@ -838,6 +838,120 @@ jobs:
             exit 1
           fi
 
+      # The agent layer. Prepared, not yet executed, like everything else here.
+      #
+      # The MCP server is exercised by APEX's own conformance client, which
+      # drives the real binary over stdio. It is deliberately not described as
+      # proof of interoperability: that needs a real client, and the one real
+      # client result this project has was obtained by hand on the maintainer's
+      # machine and is recorded in Documentation/agent/installation.md.
+      - name: The MCP catalogue loads and names its revisions
+        run: |
+          .build/release/apex mcp tools .
+          .build/release/apex mcp tools . --format json > /dev/null
+          .build/release/apex --help mcp > /dev/null
+          .build/release/apex --help agent > /dev/null
+
+      - name: MCP conformance, against the real binary
+        run: |
+          python3 --version
+          python3 -I scripts/mcp-conformance.py --json -- .build/release/apex mcp serve "${PWD}"
+
+      # The context document must distinguish current evidence from stale, and
+      # must say so rather than implying a pass. This repository has a stored
+      # run from the verify step above, at this revision, so freshness must
+      # read `current` here — and a fixture with no run at all must read
+      # `absent`.
+      - name: The context document reports freshness honestly
+        run: |
+          .build/release/apex context . --format json > context.json
+          python3 -I -c "
+          import json
+          d = json.load(open('context.json'))
+          assert d['schemaVersion'] == 1, d['schemaVersion']
+          assert d['verificationFreshness'] == 'current', d['verificationFreshness']
+          assert d['byteCount'] > 0 and d['characterCount'] > 0, d
+          assert 'tokenCount' not in d, 'APEX ships no tokenizer, so it reports no token count'
+          "
+          .build/release/apex context Fixtures/MixedRepository --format json > fixture.json
+          python3 -I -c "
+          import json, sys
+          d = json.load(open('fixture.json'))
+          assert d['verificationFreshness'] == 'absent', d['verificationFreshness']
+          assert any('no verification run is stored' in line for line in d['limitations']), d['limitations']
+          "
+
+      # A byte budget must never drop a critical or high finding. The fixture
+      # audit produces a critical one, so a four-kilobyte budget must keep it
+      # and record what went instead.
+      - name: A byte budget never hides a critical finding
+        run: |
+          .build/release/apex context Fixtures/InteractionProject --max-bytes 4000 --format json > small.json
+          python3 -I -c "
+          import json
+          d = json.load(open('small.json'))
+          assert d['findingCountsBySeverity'].get('critical', 0) >= 1, d['findingCountsBySeverity']
+          assert any(f['severity'] == 'critical' for f in d['findings']), 'a critical finding was dropped'
+          "
+
+      # The installer must write into a temporary project and nothing else, must
+      # be idempotent, and must refuse to overwrite a file it did not write.
+      - name: The installer is idempotent and never overwrites
+        run: |
+          work="$(mktemp -d)"
+          home="$(mktemp -d)"
+          mkdir -p "${work}/.claude/skills/apex-master"
+          printf -- '---\nname: apex-master\ndescription: mine\n---\n\nI wrote this.\n' \
+            > "${work}/.claude/skills/apex-master/SKILL.md"
+
+          # A conflict must stop the install and leave the file alone.
+          if .build/release/apex agent install "${work}" --claude --home "${home}" --skills Skills; then
+            echo "install exited 0 over a file APEX did not write"
+            exit 1
+          fi
+          grep -q "I wrote this." "${work}/.claude/skills/apex-master/SKILL.md"
+
+          rm -r "${work}/.claude"
+          .build/release/apex agent install "${work}" --claude --codex --home "${home}" --skills Skills
+          .build/release/apex agent status "${work}" --home "${home}" --skills Skills
+          .build/release/apex agent install "${work}" --claude --codex --home "${home}" --skills Skills \
+            | tee second.log
+          if grep -qE '^  (create|update_managed|merge_into_existing|append_block)' second.log; then
+            echo "a second install wrote something; it must be idempotent"
+            exit 1
+          fi
+          .build/release/apex agent uninstall "${work}" --claude --codex --home "${home}" --skills Skills
+          .build/release/apex agent doctor "${work}" --home "${home}" --skills Skills
+
+      - name: A checkpoint round-trips and stores no prompt
+        run: |
+          work="$(mktemp -d)"
+          .build/release/apex checkpoint create "${work}" \
+            --objective "a prepared CI run" --next "nothing" --uncommitted 2 > /dev/null
+          .build/release/apex checkpoint inspect "${work}" --format json > checkpoint.json
+          python3 -I -c "
+          import json
+          text = open('checkpoint.json').read().lower()
+          for word in ('prompt', 'conversation', 'transcript', 'completion'):
+              assert word not in text, f'a checkpoint must not carry a {word}'
+          d = json.loads(open('checkpoint.json').read())
+          assert d['uncommittedPathCount'] == 2, d
+          assert any('not an authorization' in line for line in d['limitations']), d['limitations']
+          "
+
+      # The skills are what both clients read, so their front matter has to be
+      # valid whether or not a client is installed here.
+      - name: Every skill declares a name matching its directory
+        run: |
+          for directory in Skills/*/; do
+            name="$(basename "${directory}")"
+            test -f "${directory}SKILL.md" || { echo "${name}: no SKILL.md"; exit 1; }
+            head -1 "${directory}SKILL.md" | grep -qx -- '---' || { echo "${name}: no front matter"; exit 1; }
+            grep -qx "name: ${name}" "${directory}SKILL.md" || { echo "${name}: front matter name does not match"; exit 1; }
+            grep -q '^description: ' "${directory}SKILL.md" || { echo "${name}: no description"; exit 1; }
+          done
+          test "$(ls -d Skills/*/ | wc -l)" -ge 10
+
       # These markers are banned by CONTRIBUTING.md; notes belong in Documentation/.
       - name: No leftover markers in sources
         run: |
