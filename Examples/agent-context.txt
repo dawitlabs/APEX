@@ -1,0 +1,33 @@
+# The engineering context document for a repository holding a Swift package and an Android application, with no stored verification run. The freshness field reports absent rather than implying a pass, the byte count is measured, and there is no token count because APEX ships no tokenizer.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex context /workspace/Fixtures/MixedRepository --max-bytes 20000
+APEX engineering context — MixedRepository
+
+  revision         not recorded
+  branch           not recorded
+  focus            all
+  size             4158 bytes, 4158 characters, budget 20000
+
+Inventory
+  ecosystems       android_application, gradle_build, swift_package
+  components       3
+  sources          2 production, 2 test
+
+Verification
+  stored run       none
+  freshness        absent — never recorded
+
+Audit
+  rules evaluated  36, of which 8 established an absence
+  findings         none. Absence of a finding is not a pass: see the incomplete rules below.
+
+Limitations
+  - no verification run is stored; no build or test ran while this context was generated
+
+$ echo $?
+0

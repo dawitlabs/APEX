@@ -1,0 +1,39 @@
+# The same repository with --focus findings. Every section the focus excluded is recorded as an omission naming how many entries went and the command that retrieves them; a section that was already empty records none, because an omission of nothing reads as something hidden.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex context /workspace/Fixtures/MixedRepository --focus findings --max-bytes 4000
+APEX engineering context — MixedRepository
+
+  revision         not recorded
+  branch           not recorded
+  focus            findings
+  size             3582 bytes, 3582 characters, budget 4000
+
+Inventory
+  ecosystems       android_application, gradle_build, swift_package
+  components       3
+  sources          2 production, 2 test
+
+Verification
+  stored run       none
+  freshness        absent — never recorded
+
+Audit
+  rules evaluated  36, of which 8 established an absence
+  findings         none. Absence of a finding is not a pass: see the incomplete rules below.
+
+Omitted
+  components: 3 — the caller asked for focus 'findings'
+    retrieve with: apex context --focus inventory
+  manifests: 4 — the caller asked for focus 'findings'
+    retrieve with: apex context --focus inventory
+
+Limitations
+  - no verification run is stored; no build or test ran while this context was generated
+
+$ echo $?
+0

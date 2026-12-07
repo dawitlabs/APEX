@@ -1,0 +1,43 @@
+# What the installer would write for both clients, into an empty project, writing nothing. Ten skills per client, the MCP registration, and the two notes that a skill is a capability rather than a permission.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex agent install /tmp/<temporary>/AgentDemo --claude --codex --dry-run --home /tmp/<temporary>/AgentHome --skills /workspace/Skills
+--dry-run: nothing was written
+apex agent install — project scope, dry run
+
+Claude Code
+  create                 .claude/skills/apex-agent/SKILL.md
+  create                 .claude/skills/apex-certification/SKILL.md
+  create                 .claude/skills/apex-design/SKILL.md
+  create                 .claude/skills/apex-ecosystem/SKILL.md
+  create                 .claude/skills/apex-experience/SKILL.md
+  create                 .claude/skills/apex-master/SKILL.md
+  create                 .claude/skills/apex-native/SKILL.md
+  create                 .claude/skills/apex-performance/SKILL.md
+  create                 .claude/skills/apex-sentinel/SKILL.md
+  create                 .claude/skills/apex-verification/SKILL.md
+  create                 .mcp.json
+  note:           a skill and an MCP server are capabilities, not permissions: both clients still apply their own tool approval, and neither APEX nor this installer can bypass that
+
+Codex CLI
+  create                 .agents/skills/apex-agent/SKILL.md
+  create                 .agents/skills/apex-certification/SKILL.md
+  create                 .agents/skills/apex-design/SKILL.md
+  create                 .agents/skills/apex-ecosystem/SKILL.md
+  create                 .agents/skills/apex-experience/SKILL.md
+  create                 .agents/skills/apex-master/SKILL.md
+  create                 .agents/skills/apex-native/SKILL.md
+  create                 .agents/skills/apex-performance/SKILL.md
+  create                 .agents/skills/apex-sentinel/SKILL.md
+  create                 .agents/skills/apex-verification/SKILL.md
+  create                 .codex/config.toml
+  note:           Codex loads .codex/config.toml only for a project the operator has marked trusted; an untrusted project gets the skills and not the server
+  note:           a skill and an MCP server are capabilities, not permissions: both clients still apply their own tool approval, and neither APEX nor this installer can bypass that
+
+
+$ echo $?
+0

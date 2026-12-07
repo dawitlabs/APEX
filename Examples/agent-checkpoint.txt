@@ -1,0 +1,76 @@
+# A checkpoint written and read back. It carries the revision it was derived at, the failures outstanding at that moment, and the limitation that a handoff is not an authorization to continue implementing.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex checkpoint create /tmp/<temporary>/AgentFixture --objective demonstrate the handoff --completed wrote the trace,validated it --decision the dropped-frame threshold stays out of APEX --next ask the owner before measuring on a device --uncommitted 3
+wrote .apex/agent/checkpoint.json
+APEX engineering checkpoint
+
+  recorded         <timestamp>
+  revision         not recorded
+  branch           not recorded
+  working tree     3 paths differ from the recorded revision; who changed them is not established
+  objective        demonstrate the handoff
+
+Completed (2)
+  - wrote the trace
+  - validated it
+
+Outstanding failures (2)
+  - 1 new finding at or above the 'medium' threshold
+  - experience.lifecycle-violation critical at traces/account-owner-change.json: ownership.owner-change-without-transfer: resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+
+Unsupported here (1)
+  - no build, test or benchmark ran while this checkpoint was written
+
+Owner decisions (1)
+  - the dropped-frame threshold stays out of APEX
+
+Recommended next action
+  ask the owner before measuring on a device
+  This is a recommendation to put to the owner, not an authorization to do it.
+
+Limitations (2)
+  - no verification run is stored; no build or test ran while this context was generated
+  - a checkpoint is a handoff, not an authorization to continue implementing
+
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex checkpoint inspect /tmp/<temporary>/AgentFixture
+APEX engineering checkpoint
+
+  recorded         <timestamp>
+  revision         not recorded
+  branch           not recorded
+  working tree     3 paths differ from the recorded revision; who changed them is not established
+  objective        demonstrate the handoff
+
+Completed (2)
+  - wrote the trace
+  - validated it
+
+Outstanding failures (2)
+  - 1 new finding at or above the 'medium' threshold
+  - experience.lifecycle-violation critical at traces/account-owner-change.json: ownership.owner-change-without-transfer: resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+
+Unsupported here (1)
+  - no build, test or benchmark ran while this checkpoint was written
+
+Owner decisions (1)
+  - the dropped-frame threshold stays out of APEX
+
+Recommended next action
+  ask the owner before measuring on a device
+  This is a recommendation to put to the owner, not an authorization to do it.
+
+Limitations (2)
+  - no verification run is stored; no build or test ran while this context was generated
+  - a checkpoint is a handoff, not an authorization to continue implementing
+
+
+$ echo $?
+0

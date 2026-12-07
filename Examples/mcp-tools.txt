@@ -1,0 +1,60 @@
+# Every tool the MCP server exposes, each with the limitations that are appended to the description a client reads, plus the protocol revisions this build speaks. Generated from the catalogue, so it cannot drift from what a client will discover.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex mcp tools /workspace --verbose
+every tool is read-only and confined to the project root the server is started with
+MCP tools (11), revisions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05
+
+  apex_project_inventory
+    Project inventory — read-only: true
+    limitation: Classification is by file layout and manifest text; nothing is built, and declared Swift targets are absent because reading them would mean executing Package.swift.
+    limitation: A truncated walk is reported as truncated rather than as a complete inventory.
+  apex_project_context
+    Engineering context — read-only: true
+    limitation: Stale evidence is reported as stale, not refreshed: generating a context runs no build, test or benchmark.
+    limitation: The byte and character counts are measured. There is no token count, because APEX ships no tokenizer.
+  apex_list_rules
+    Sentinel rules — read-only: true
+    limitation: A rule's presence in this list says nothing about whether it ran on any project.
+  apex_explain_rule
+    Explain a rule — read-only: true
+    limitation: The limitations listed on a rule are the rule's own, and they bound what a finding from it means.
+  apex_audit_project
+    Audit the project — read-only: true
+    limitation: Lexical analysis only: no type information, no build, no evaluated manifest.
+    limitation: A finding suppressed by the project's baseline or policy is reported as suppressed, not dropped.
+  apex_latest_verification
+    Latest verification run — read-only: true
+    limitation: This reads a stored record. It runs nothing: an absent or stale run stays absent or stale.
+    limitation: An outcome of not_executed, unsupported or inconclusive establishes nothing and is not a pass.
+  apex_performance_evidence
+    Performance evidence — read-only: true
+    limitation: Every figure here is a host-process measurement: elapsed wall time, CPU time and peak resident set size of a process on this machine. None of it is a device, app, frame, battery or thermal measurement.
+    limitation: A baseline measured on one machine is not comparable with a run from another, and the environment identity is reported so that the comparison can be refused.
+    limitation: Nothing is measured here. Running a benchmark is 'apex benchmark run --allow-benchmark-execution' on the command line.
+  apex_release_blockers
+    Release blockers — read-only: true
+    limitation: Five of the seven outcomes are not a pass. 'unsupported' means run this on a machine that can; 'not_executed' means run this. A mandatory requirement with either fails the gate.
+    limitation: A waiver is applied after a requirement is judged and only to a result that did not pass, so the record always carries what the outcome would have been.
+    limitation: Declared artifact digests are not recomputed here: recomputing one spawns a hashing process, which this server cannot do. Run 'apex certify gate' for that.
+    limitation: Nothing is extracted from an artifact and nothing is executed.
+  apex_read_checkpoint
+    Read the checkpoint — read-only: true
+    limitation: A checkpoint is written by hand or by 'apex checkpoint create'. It can be out of date, and its recorded revision says whether it is.
+    limitation: Uncommitted changes in the working tree are not attributed to anybody.
+  apex_read_evidence
+    Read a stored evidence document — read-only: true
+    limitation: Only .json documents under .apex/ are readable; every other path is refused with the reason.
+    limitation: A symbolic link leading outside the project root is refused, and so is any path with a '..' in it.
+    limitation: A document larger than this server's read budget is refused rather than truncated.
+  apex_capabilities
+    What this server can and cannot establish — read-only: true
+    limitation: This describes APEX, not the agent calling it: APEX cannot prevent a coding agent from using its other tools on the same project.
+
+
+$ echo $?
+0

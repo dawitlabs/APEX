@@ -10,6 +10,9 @@ project?*
 - Verifies **Swift** and **Kotlin/JVM**; inventories Android, Kotlin
   Multiplatform and mixed repositories
 - No third-party dependencies · no network calls · no telemetry · no AI required
+- Works **with** a coding agent too: a local, read-only MCP server plus ten
+  skills, installed in one command, that cannot build, test or benchmark
+  anything — [see below](#working-with-a-coding-agent)
 
 > Status: the foundation. The CLI works, the Swift verification is real and
 > executed, and the limits are documented. The Kotlin adapter is implemented and
@@ -141,6 +144,10 @@ That is the whole idea, applied consistently:
   no device, and executes no Apple or Android code.
 - Not a model runtime. It parses no model format, loads no model and reports no
   accuracy.
+- Not an agent harness. It starts no agent, calls no model, holds no provider
+  credential, and its MCP server cannot build, test or run anything.
+- Not a restraint on your coding agent. The agent's own shell and write tools
+  are outside APEX entirely, under the client's permission system.
 
 ## Install from source
 
@@ -238,6 +245,10 @@ than guessing which application you meant.
 | `apex ecosystem` | Lists the platform capability catalogue, detects what a project declares, and judges it against policy | Never. It reads files and builds nothing |
 | `apex intelligence` | Validates the on-device models a project declares | Never. It loads no model and runs no inference |
 | `apex certify` | Plans native verification, inspects an artifact, imports evidence, and gates a release against the project's own policy | Never. It extracts nothing and spawns nothing |
+| `apex context` | Writes the engineering context document a coding agent reads | Never. It runs no build and no test |
+| `apex checkpoint` | Records or reads a structured handoff for the next session | No |
+| `apex mcp` | Serves APEX's evidence to a coding agent over stdio, read-only | Never. The module it is built from cannot spawn a process |
+| `apex agent` | Installs, inspects or removes the Claude Code and Codex integration | No |
 
 Exit codes, the same everywhere:
 
@@ -1350,6 +1361,244 @@ run against itself. Read
 and [ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)
 before writing a sentence about what a certification establishes.
 
+## Working with a coding agent
+
+APEX needs no AI. This is for people who use one anyway.
+
+```sh
+apex agent install --claude            # ten skills and the MCP server, project scope
+apex agent install --codex --dry-run   # see the plan, write nothing
+apex context .                         # the engineering picture, in one document
+apex checkpoint create . --objective "…" --next "…"
+apex mcp tools .                       # the catalogue, with each tool's limitations
+```
+
+Three things it adds, and one thing it refuses.
+
+**A local MCP server over stdio.** Eleven read-only tools: project inventory,
+engineering context, rule list, rule explanation, project audit, latest
+verification, performance evidence, release blockers, checkpoint, a bounded
+evidence reader and a capability statement. No new dependency, no network
+listener, no API key, no account, no telemetry.
+
+**An engineering context document.** `apex context` writes what the project is
+and what is currently true about it, sized to a byte budget, with every
+omission stated and the command that retrieves it. Two fields decide whether
+the rest means anything:
+
+| `verificationFreshness` | Means |
+| --- | --- |
+| `current` | the stored run records the revision this tree is checked out at |
+| `stale_revision` | it records a different one. Still evidence — about a different tree |
+| `revision_unknown` | one of the two revisions could not be read |
+| `absent` | no run is stored |
+
+Freshness is a **revision comparison, never a path**. A run record sitting in
+`.apex/evidence/` says nothing about the code in front of you, and generating a
+context runs no build and no test. The byte and character counts are measured;
+there is no token count, because APEX ships no tokenizer and a figure from
+bytes ÷ 4 is a guess a reader would act on.
+
+**A checkpoint.** `apex checkpoint create` writes a structured handoff: the
+revision, the objective, what ran, what is still failing, what this host cannot
+do, the owner's decisions. Not a second source of truth, not a transcript — no
+prompt is stored, because a prompt can carry a credential — and **not an
+authorization**.
+
+### What the server cannot do
+
+There is no execution tool and there will not be one. `ApexAgent` links neither
+`ApexVerification` nor `ApexBenchmark`, so a build, a test and a benchmark are
+**absent rather than disabled**. A client sending `allowExecution: true` is a
+model asserting a permission; nothing reads it, because there is nothing to
+enable.
+
+The boundary is structural, not advertised:
+
+- The project root is a **launch argument**, established before any model
+  output was read. No request can change it.
+- Path resolution walks component by component, resolves every symbolic link
+  and re-checks containment after each step. Containment is compared
+  component-wise, because a string prefix test accepts `/srv/project-secrets`
+  as inside `/srv/project`.
+- The one tool that takes a path opens only `.json` documents under `.apex/`.
+  The root is the outer bound; the allow-list is the surface.
+- A request over 1 MiB is refused by byte count before it is parsed, and the
+  rest of the line is discarded so the stream stays in sync.
+- Every string from the project is stripped of control characters, so no result
+  can drive a terminal or break the stdio framing.
+
+A tool description saying "read-only" is prompt text, and the MCP specification
+says its own annotations must not be trusted. APEX emits them for presentation
+and relies on neither
+([ADR 0023](Documentation/decisions/0023-agent-authorization-boundary.md)).
+
+**And the sentence that matters most: APEX cannot prevent a coding agent from
+doing anything.** Both clients have their own shell, write and network tools,
+applied to the same project, under their own permission systems. A
+prompt-injection payload in a repository can still ask an agent to act with its
+own tools. APEX's boundary covers APEX
+([threat model](Documentation/agent/threat-model.md)).
+
+### What has actually been verified
+
+| Claim | Status |
+| --- | --- |
+| Claude Code 2.1.337 connects to the server (`claude mcp list` → `✔ Connected`) | **Verified** |
+| The skills and plugin manifest are valid to Claude Code (`claude plugin validate .`) | **Verified** |
+| Codex CLI 0.174.0 discovers all ten skills (`codex debug prompt-input`) | **Verified** |
+| Codex connects to the server (`codex mcp list` reads configuration only) | **Prepared, not connected** |
+| A model actually calls a tool | **Not established.** It needs an authenticated, billed session |
+
+A configuration file that parses is not a working integration, and no claim here
+goes further than the command that produced it. APEX also makes **no claim**
+that it reduces an agent's billed usage: no comparative measurement exists.
+
+### `apex mcp tools`
+
+<!-- apex:example mcp-tools.txt -->
+```text
+$ /workspace/.build/debug/apex mcp tools /workspace --verbose
+every tool is read-only and confined to the project root the server is started with
+MCP tools (11), revisions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05
+
+  apex_project_inventory
+    Project inventory — read-only: true
+    limitation: Classification is by file layout and manifest text; nothing is built, and declared Swift targets are absent because reading them would mean executing Package.swift.
+    limitation: A truncated walk is reported as truncated rather than as a complete inventory.
+  apex_project_context
+    Engineering context — read-only: true
+    limitation: Stale evidence is reported as stale, not refreshed: generating a context runs no build, test or benchmark.
+    limitation: The byte and character counts are measured. There is no token count, because APEX ships no tokenizer.
+  apex_list_rules
+    Sentinel rules — read-only: true
+    limitation: A rule's presence in this list says nothing about whether it ran on any project.
+  apex_explain_rule
+    Explain a rule — read-only: true
+    limitation: The limitations listed on a rule are the rule's own, and they bound what a finding from it means.
+  apex_audit_project
+    Audit the project — read-only: true
+    limitation: Lexical analysis only: no type information, no build, no evaluated manifest.
+    limitation: A finding suppressed by the project's baseline or policy is reported as suppressed, not dropped.
+  apex_latest_verification
+    Latest verification run — read-only: true
+    limitation: This reads a stored record. It runs nothing: an absent or stale run stays absent or stale.
+    limitation: An outcome of not_executed, unsupported or inconclusive establishes nothing and is not a pass.
+  apex_performance_evidence
+    Performance evidence — read-only: true
+    limitation: Every figure here is a host-process measurement: elapsed wall time, CPU time and peak resident set size of a process on this machine. None of it is a device, app, frame, battery or thermal measurement.
+    limitation: A baseline measured on one machine is not comparable with a run from another, and the environment identity is reported so that the comparison can be refused.
+    limitation: Nothing is measured here. Running a benchmark is 'apex benchmark run --allow-benchmark-execution' on the command line.
+  apex_release_blockers
+    Release blockers — read-only: true
+    limitation: Five of the seven outcomes are not a pass. 'unsupported' means run this on a machine that can; 'not_executed' means run this. A mandatory requirement with either fails the gate.
+    limitation: A waiver is applied after a requirement is judged and only to a result that did not pass, so the record always carries what the outcome would have been.
+    limitation: Declared artifact digests are not recomputed here: recomputing one spawns a hashing process, which this server cannot do. Run 'apex certify gate' for that.
+    limitation: Nothing is extracted from an artifact and nothing is executed.
+  apex_read_checkpoint
+    Read the checkpoint — read-only: true
+    limitation: A checkpoint is written by hand or by 'apex checkpoint create'. It can be out of date, and its recorded revision says whether it is.
+    limitation: Uncommitted changes in the working tree are not attributed to anybody.
+  apex_read_evidence
+    Read a stored evidence document — read-only: true
+    limitation: Only .json documents under .apex/ are readable; every other path is refused with the reason.
+    limitation: A symbolic link leading outside the project root is refused, and so is any path with a '..' in it.
+    limitation: A document larger than this server's read budget is refused rather than truncated.
+  apex_capabilities
+    What this server can and cannot establish — read-only: true
+    limitation: This describes APEX, not the agent calling it: APEX cannot prevent a coding agent from using its other tools on the same project.
+
+
+$ echo $?
+0
+```
+<!-- /apex:example -->
+
+### `apex context`
+
+<!-- apex:example agent-context.txt -->
+```text
+$ /workspace/.build/debug/apex context /workspace/Fixtures/MixedRepository --max-bytes 20000
+APEX engineering context — MixedRepository
+
+  revision         not recorded
+  branch           not recorded
+  focus            all
+  size             4158 bytes, 4158 characters, budget 20000
+
+Inventory
+  ecosystems       android_application, gradle_build, swift_package
+  components       3
+  sources          2 production, 2 test
+
+Verification
+  stored run       none
+  freshness        absent — never recorded
+
+Audit
+  rules evaluated  36, of which 8 established an absence
+  findings         none. Absence of a finding is not a pass: see the incomplete rules below.
+
+Limitations
+  - no verification run is stored; no build or test ran while this context was generated
+
+$ echo $?
+0
+```
+<!-- /apex:example -->
+
+### `apex agent install --dry-run`
+
+<!-- apex:example agent-install.txt -->
+```text
+$ /workspace/.build/debug/apex agent install /tmp/<temporary>/AgentDemo --claude --codex --dry-run --home /tmp/<temporary>/AgentHome --skills /workspace/Skills
+--dry-run: nothing was written
+apex agent install — project scope, dry run
+
+Claude Code
+  create                 .claude/skills/apex-agent/SKILL.md
+  create                 .claude/skills/apex-certification/SKILL.md
+  create                 .claude/skills/apex-design/SKILL.md
+  create                 .claude/skills/apex-ecosystem/SKILL.md
+  create                 .claude/skills/apex-experience/SKILL.md
+  create                 .claude/skills/apex-master/SKILL.md
+  create                 .claude/skills/apex-native/SKILL.md
+  create                 .claude/skills/apex-performance/SKILL.md
+  create                 .claude/skills/apex-sentinel/SKILL.md
+  create                 .claude/skills/apex-verification/SKILL.md
+  create                 .mcp.json
+  note:           a skill and an MCP server are capabilities, not permissions: both clients still apply their own tool approval, and neither APEX nor this installer can bypass that
+
+Codex CLI
+  create                 .agents/skills/apex-agent/SKILL.md
+  create                 .agents/skills/apex-certification/SKILL.md
+  create                 .agents/skills/apex-design/SKILL.md
+  create                 .agents/skills/apex-ecosystem/SKILL.md
+  create                 .agents/skills/apex-experience/SKILL.md
+  create                 .agents/skills/apex-master/SKILL.md
+  create                 .agents/skills/apex-native/SKILL.md
+  create                 .agents/skills/apex-performance/SKILL.md
+  create                 .agents/skills/apex-sentinel/SKILL.md
+  create                 .agents/skills/apex-verification/SKILL.md
+  create                 .codex/config.toml
+  note:           Codex loads .codex/config.toml only for a project the operator has marked trusted; an untrusted project gets the skills and not the server
+  note:           a skill and an MCP server are capabilities, not permissions: both clients still apply their own tool approval, and neither APEX nor this installer can bypass that
+
+
+$ echo $?
+0
+```
+<!-- /apex:example -->
+
+The guides: [installation](Documentation/agent/installation.md),
+[the tool catalogue](Documentation/agent/mcp-tools.md),
+[the skills](Documentation/agent/skills.md),
+[modes](Documentation/agent/modes.md),
+[workflows](Documentation/agent/workflows.md),
+[the context schema](Documentation/agent/context-schema.md),
+[the checkpoint schema](Documentation/agent/checkpoint-schema.md),
+[the threat model](Documentation/agent/threat-model.md).
+
 ## Example output
 
 Every block below is spliced in from [Examples/](Examples/) by
@@ -1516,14 +1765,14 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 198 sources)
+    swiftpm:.                          swift_package (swift, 216 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/ReleaseCandidateProject swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 155
-  test sources:       62  (files, not tests)
+  production sources: 169
+  test sources:       66  (files, not tests)
   unclassified:       6
   manifests:          24
 
@@ -1552,15 +1801,15 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 192 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 192 discovered, 192 attempted, 192 passed, 0 failed, 0 skipped
+      All 210 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 210 discovered, 210 attempted, 210 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 15 of 192 discovered Swift files were type-checked; 177 were skipped with a reason recorded.
-      files: 192 discovered, 15 attempted, 15 passed, 0 failed, 177 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 15 of 210 discovered Swift files were type-checked; 195 were skipped with a reason recorded.
+      files: 210 discovered, 15 attempted, 15 passed, 0 failed, 195 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
-      Manifest declares 14 targets (ApexBenchmark, ApexCLI, ApexCertification, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
+      Manifest declares 15 targets (ApexAgent, ApexBenchmark, ApexCLI, ApexCertification, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
 
   NOT RUN  swiftpm.build [swiftpm:.] — Swift package build
       Building runs project-controlled code (manifest, plugins, build tools) and was not authorized.
@@ -1568,7 +1817,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             50 test source files discovered (files, not tests)
+             54 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -1590,7 +1839,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-40 recorded limitations are hidden; run with --verbose or read the JSON report.
+41 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0
@@ -1882,7 +2131,7 @@ Verdict:   FAILED  (7 blocker(s), 0 waived, 7 requirement(s))
 
 Requirements
   FAIL         native_tests_executed  (mandatory)
-      the newest test evidence was recorded 852.5 hours ago, over the 168-hour bound this requirement declares
+      the newest test evidence was recorded 862.5 hours ago, over the 168-hour bound this requirement declares
   INCONCLUSIVE no_failed_tests  (mandatory)
       every test record reports 0 failures and none reports a test that ran, so no test existed to fail
       evidence: imported

@@ -79,7 +79,7 @@ Components (14)
     build systems:  swiftpm
     languages:      kotlin, swift
     platforms:      unknown
-    sources:        142 production, 50 test, 6 unclassified
+    sources:        156 production, 54 test, 6 unclassified
   swiftpm:Fixtures/FailingTestsPackage
     classification: swift_package
     ecosystem:      swift
@@ -117,10 +117,10 @@ Components (14)
     sources:        1 production, 1 test, 0 unclassified
 
 Inferred classification
-  production sources:   155
-  test sources (files): 62
+  production sources:   169
+  test sources (files): 66
   unclassified sources: 6
-  by language:          java: 1, kotlin: 18, swift: 204
+  by language:          java: 1, kotlin: 18, swift: 222
 
 Manifests (24)
   Fixtures/AndroidLikeProject/app/build.gradle.kts
@@ -132,19 +132,19 @@ Manifests (24)
 Gradle wrappers (1)
   Fixtures/KotlinOnlyProject/gradle/wrapper/gradle-wrapper.properties → https://services.gradle.org/distributions/gradle-8.6-bin.zip
 
-Production sources (155)
+Production sources (169)
   Fixtures/AndroidLikeProject/app/src/main/kotlin/com/example/androidlike/MainActivity.kt [kotlin]
   Fixtures/AndroidLikeProject/core/src/main/kotlin/com/example/core/Repository.kt [kotlin]
   Fixtures/BrokenEcosystemProject/Sources/Features.swift [swift]
   Fixtures/EcosystemAndroidProject/app/src/main/kotlin/com/example/sessions/SessionSync.kt [kotlin]
-  … 151 more
+  … 165 more
 
-Test sources (62)
+Test sources (66)
   Fixtures/AndroidLikeProject/app/src/androidTest/kotlin/com/example/androidlike/MainActivityInstrumentedTest.kt [kotlin]
   Fixtures/AndroidLikeProject/app/src/test/kotlin/com/example/androidlike/GreetingTest.kt [kotlin]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift [swift]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift [swift]
-  … 58 more
+  … 62 more
 
 Unclassified sources (6)
   Examples/instrumentation/AndroidComposeInstrumentation.kt [kotlin]

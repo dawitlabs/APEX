@@ -93,6 +93,7 @@ normalize() {
         -e 's|^(  git:   ).* @ .*$|\1<branch> @ <revision>|' \
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/<timestamp>/g' \
         -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+/<timestamp>/g' \
+        -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} [-+][0-9]{4}/<timestamp>/g' \
         -e 's/"durationSeconds" : [0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/"durationSeconds" : 0/g' \
         -e 's/"(standardOutputBytes|standardErrorBytes|byteCount)" : [0-9]+/"\1" : 0/g' \
         -e '/^Document:/! s/\(([0-9]+) bytes\)/(0 bytes)/g' \
@@ -413,6 +414,55 @@ heading experience-authorization.txt "The authorization contract: a grant used a
 capture experience-authorization.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/authorization-verified.json"
 capture experience-authorization.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/authorization-violations.json"
 
+# -----------------------------------------------------------------------------
+# The agent layer. Three constraints shape what can be captured here.
+#
+# `apex mcp serve` is not captured: it is an interactive stdio server, and a
+# transcript of one would be a fixture rather than a capture. The protocol
+# behaviour is established by scripts/mcp-conformance.py, which drives the real
+# binary, and by Claude Code connecting to it.
+#
+# `apex context` is captured against Fixtures/InteractionProject rather than
+# this repository, because a context document carries the revision, the branch
+# and its own measured byte count. Committing a capture of APEX's own context
+# would change the revision it recorded, which is the trap ADR-less
+# reproducibility gates fall into: the commit that satisfies the check
+# invalidates it.
+#
+# The installer is captured as a dry run into a temporary project. A real
+# install writes into a developer's configuration, and nothing in this script
+# may touch the owner's.
+# Copied, because `apex checkpoint create` writes into the project it is given
+# and nothing in this script may write into the working tree.
+cp -r "${REPO}/Fixtures/InteractionProject" "${WORK}/AgentFixture"
+AGENT_FIXTURE="${WORK}/AgentFixture"
+mkdir -p "${WORK}/AgentDemo"
+
+heading mcp-tools.txt "Every tool the MCP server exposes, each with the limitations that are appended to the description a client reads, plus the protocol revisions this build speaks. Generated from the catalogue, so it cannot drift from what a client will discover."
+capture mcp-tools.txt "${APEX}" mcp tools "${REPO}" --verbose
+
+heading agent-context.txt "The engineering context document for a repository holding a Swift package and an Android application, with no stored verification run. The freshness field reports absent rather than implying a pass, the byte count is measured, and there is no token count because APEX ships no tokenizer."
+capture agent-context.txt "${APEX}" context "${REPO}/Fixtures/MixedRepository" --max-bytes 20000
+
+heading agent-context-focus.txt "The same repository with --focus findings. Every section the focus excluded is recorded as an omission naming how many entries went and the command that retrieves them; a section that was already empty records none, because an omission of nothing reads as something hidden."
+capture agent-context-focus.txt "${APEX}" context "${REPO}/Fixtures/MixedRepository" --focus findings --max-bytes 4000
+
+heading agent-install.txt "What the installer would write for both clients, into an empty project, writing nothing. Ten skills per client, the MCP registration, and the two notes that a skill is a capability rather than a permission."
+capture agent-install.txt "${APEX}" agent install "${WORK}/AgentDemo" --claude --codex --dry-run --home "${WORK}/AgentHome" --skills "${REPO}/Skills"
+
+heading agent-doctor.txt "What the integration needs and what this machine has. The client binaries are resolved against PATH, which is a lookup rather than an execution: APEX never runs either client."
+capture agent-doctor.txt "${APEX}" agent doctor "${WORK}/AgentDemo" --home "${WORK}/AgentHome" --skills "${REPO}/Skills"
+
+heading agent-checkpoint.txt "A checkpoint written and read back. It carries the revision it was derived at, the failures outstanding at that moment, and the limitation that a handoff is not an authorization to continue implementing."
+capture agent-checkpoint.txt "${APEX}" checkpoint create "${AGENT_FIXTURE}" --objective "demonstrate the handoff" --completed "wrote the trace,validated it" --decision "the dropped-frame threshold stays out of APEX" --next "ask the owner before measuring on a device" --uncommitted 3
+capture agent-checkpoint.txt "${APEX}" checkpoint inspect "${AGENT_FIXTURE}"
+
+heading agent-help.txt "The agent-layer help, generated from the binary."
+capture agent-help.txt "${APEX}" --help context
+capture agent-help.txt "${APEX}" --help checkpoint
+capture agent-help.txt "${APEX}" --help mcp
+capture agent-help.txt "${APEX}" --help agent
+
 GENERATED=(
     audit-baseline.txt audit-boundary.txt audit-sarif.json rules.txt
     doctor-linux.txt inspect-apex.txt inspect-mixed-repository.txt
@@ -430,6 +480,8 @@ GENERATED=(
     intelligence-validate-broken.txt experience-authorization.txt
     certify-plan.txt certify-gate.txt certify-gate-production.txt
     certify-gate-broken.txt certify-inspect-refused.txt certify-help.txt
+    mcp-tools.txt agent-context.txt agent-context-focus.txt
+    agent-install.txt agent-doctor.txt agent-checkpoint.txt agent-help.txt
 )
 for file in "${GENERATED[@]}"; do normalize "${file}"; done
 

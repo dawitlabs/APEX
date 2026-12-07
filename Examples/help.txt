@@ -32,6 +32,10 @@ COMMANDS
   ecosystem Inventory declared native platform capabilities and judge them against policy
   intelligenceValidate declared on-device model metadata and its imported measurements
   certify   Inspect a built artifact and gate a release against a stage policy
+  context   Write the engineering context document a coding agent reads
+  checkpointRecord or read a structured handoff for the next session
+  mcp       Serve APEX's evidence to a coding agent over stdio, read-only
+  agent     Install, inspect or remove the Claude Code and Codex integration
 
 GLOBAL OPTIONS
   --json              Machine-readable output, free of terminal escape codes

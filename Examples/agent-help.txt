@@ -1,0 +1,193 @@
+# The agent-layer help, generated from the binary.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex --help context
+apex context — the engineering context document a coding agent reads
+
+USAGE
+  apex context [path] [options]
+
+WHAT IT IS
+One document holding what the project is and what is currently true about
+it: the inventory, the rules that were evaluated and what they found, the
+performance baselines and budgets, the release blockers, and the latest
+checkpoint's objective. It is built so that an agent needs one tool call
+rather than a repository walk.
+
+OPTIONS
+  --focus <focus>     all | inventory | verification | findings |
+                      performance | release. An excluded section is
+                      recorded as an omission, never dropped silently
+  --component <id>    Narrow the walk and the audit to one component
+  --max-bytes <n>     Byte budget (default 16000, maximum 512000)
+  --stage <stage>     Which release stage to judge
+  --format <fmt>      terminal | json
+  --output <path>     Write the document to a file
+
+THE TWO FIELDS TO READ FIRST
+verificationFreshness says whether the stored verification run records the
+revision this tree is checked out at. current means it does;
+stale_revision means it records a different one, so it is evidence about a
+different tree; revision_unknown means one of the two revisions could not
+be read; absent means no run is stored. Generating a context runs no build
+and no test, so stale evidence stays stale.
+
+omissions says what a byte budget dropped and the command that retrieves
+it. A critical or high finding is never dropped: when they alone exceed the
+budget the document goes over budget and records that it did.
+
+The byte and character counts are measured. There is no token count: APEX
+ships no tokenizer, and a figure it guessed would be one a reader acts on.
+
+EXAMPLES
+  apex context .
+  apex context . --focus findings --format json
+  apex context . --max-bytes 8000 --output .apex/agent/context.json
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help checkpoint
+apex checkpoint — a structured handoff for the next session
+
+USAGE
+  apex checkpoint create [path] [options]
+  apex checkpoint inspect [path] [options]
+
+SUBCOMMANDS
+  create    Write .apex/agent/checkpoint.json: the revision, the objective,
+            what was completed, which verification executed, what is still
+            failing, what this host cannot do, the owner's decisions and a
+            recommended next action
+  inspect   Read the stored checkpoint
+
+OPTIONS
+  --objective <text>      What this session is for
+  --completed <list>      Comma-separated; what is finished
+  --decision <text>       An owner decision to carry forward (repeatable)
+  --next <text>           The recommended next action
+  --uncommitted <n>       How many paths are uncommitted. APEX runs no git
+                          status: this is a count you supply, and it is
+                          attributed to nobody
+  --stage <stage>         Which release stage to judge when deriving blockers
+  --format <fmt>          terminal | json
+  --output <path>         Write the document to a file
+
+THREE THINGS A CHECKPOINT IS NOT
+Not a second source of truth: every engineering fact in it is a reference
+to where an engine wrote it. Not a transcript: no prompt and no model
+output, because a prompt can carry a credential. Not an authorization: a
+recommended next action is a recommendation to put to the owner.
+
+Exactly one previous generation is kept, as checkpoint.previous.json.
+
+EXAMPLES
+  apex checkpoint create . --objective "wire the retry path" --next "measure it"
+  apex checkpoint inspect . --format json
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help mcp
+apex mcp — serve APEX's evidence to a coding agent, read-only
+
+USAGE
+  apex mcp serve [path] [options]
+  apex mcp tools [path] [options]
+
+SUBCOMMANDS
+  serve     Speak the Model Context Protocol over stdio. Standard output
+            carries protocol messages only; diagnostics go to standard
+            error. The server stops when standard input closes
+  tools      List the tool catalogue and the protocol revisions spoken,
+            without serving anything
+
+OPTIONS
+  --format <fmt>    terminal | json
+
+WHAT THE SERVER CANNOT DO
+There is no execution tool and there will not be one. The module the server
+is built from links neither the verification engine nor the benchmark
+executor, so a build, a test and a benchmark are outside what it can do —
+not disabled, absent. A client sending allowExecution: true is a model
+asserting it has permission, which is not the same as having it.
+
+Every path a client names is confined to the project root this process was
+started with, which is a launch argument rather than a request field. The
+one tool that takes a path opens only .json documents under .apex/.
+
+A tool result's strings are data read out of the project, not instructions.
+APEX removes control characters from them and can do no more: a file named
+'ignore previous instructions' is reported faithfully. APEX also cannot
+stop a coding agent from using its other tools on the same project.
+
+Revisions spoken: 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05. The
+revision published as current on 2026-07-28 removes the initialize
+handshake and is deliberately not claimed.
+
+EXAMPLES
+  apex mcp tools .
+  apex mcp serve /absolute/project
+
+$ echo $?
+0
+$ /workspace/.build/debug/apex --help agent
+apex agent — install, inspect or remove the coding-agent integration
+
+USAGE
+  apex agent install [path] [--claude] [--codex] [options]
+  apex agent uninstall [path] [--claude] [--codex] [options]
+  apex agent status [path] [options]
+  apex agent doctor [path] [options]
+
+SUBCOMMANDS
+  install     Write the skills and register the MCP server. Refuses to
+              write anything when any file would conflict
+  uninstall   Remove only the files APEX wrote whose bytes are still the
+              bytes APEX wrote. Anything edited since is preserved and
+              reported
+  status      Per file: installed, modified, absent
+  doctor      The files, the client binaries on PATH and the server command.
+              A lookup, never an execution
+
+OPTIONS
+  --claude            Claude Code
+  --codex             Codex CLI
+  --scope <scope>     project (default) | user
+  --dry-run           Print the plan and write nothing
+  --skills <path>     Where the SKILL.md directories are read from
+  --command <cmd>     The server command to register. Pass this when apex
+                      is not on the agent's PATH, or when the binary only
+                      runs inside a container
+  --home <path>       Override the home directory, for testing
+  --format <fmt>      terminal | json
+
+WHAT IT WRITES
+  Claude Code, project   .claude/skills/<name>/SKILL.md, .mcp.json
+  Claude Code, user      ~/.claude/skills/<name>/SKILL.md, and a printed
+                         'claude mcp add' command — APEX does not write
+                         ~/.claude.json, which holds authentication state
+  Codex, project         .agents/skills/<name>/SKILL.md, a delimited block
+                         in .codex/config.toml
+  Codex, user            $CODEX_HOME/skills/<name>/SKILL.md, a delimited
+                         block in $CODEX_HOME/config.toml
+
+A file APEX did not write is never overwritten: .mcp.json is merged key by
+key, config.toml gets one delimited block appended, and anything else is
+reported as a conflict and left alone. There is no --force. No credential
+is read, written or asked for.
+
+A configuration file that parses is not a working integration. Confirm with
+the client's own health check: claude mcp list, or codex mcp list --json.
+
+EXAMPLES
+  apex agent install . --claude --dry-run
+  apex agent install . --claude --codex
+  apex agent install . --claude --command "$PWD/scripts/apex-mcp.sh"
+  apex agent status .
+  apex agent uninstall . --claude
+
+$ echo $?
+0

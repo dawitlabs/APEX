@@ -1,0 +1,23 @@
+# What the integration needs and what this machine has. The client binaries are resolved against PATH, which is a lookup rather than an execution: APEX never runs either client.
+#
+# Normalized for documentation: timestamps, run ids, temporary paths, durations
+# and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,
+# diagnostics, toolchain versions and verification scope are exactly as
+# captured. Prove it: generate-examples.sh --check
+
+$ /workspace/.build/debug/apex agent doctor /tmp/<temporary>/AgentDemo --home /tmp/<temporary>/AgentHome --skills /workspace/Skills
+a present directory is not a working integration: run 'apex agent status' for what APEX installed, and the client's own command to confirm it connects
+apex agent doctor
+
+  skills                 ok             10 skills, each declaring a name matching its directory and a description
+  claude-code            not-on-path    claude is not on PATH, so APEX cannot tell whether it is installed
+  codex                  not-on-path    codex is not on PATH, so APEX cannot tell whether it is installed
+  server-command         unresolvable   'apex' is not on PATH; pass --command with an absolute path, or install apex on PATH
+  claude/project         absent         .claude/skills
+  claude/user            absent         ~/.claude/skills
+  codex/project          absent         .agents/skills
+  codex/user             absent         ~/.codex/skills
+
+
+$ echo $?
+3
