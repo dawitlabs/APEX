@@ -1,0 +1,431 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "imported",
+  "generatedAt": "2026-12-07T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session: no device was involved, no socket was opened and no server answered.",
+    "Every event is the application's own account of a request it believes it made. Nothing here establishes what a server received, stored or returned.",
+    "Imported: APEX read this document from a path, so the producer's claim is recorded and the identity of the producer is not established."
+  ],
+  "producer": {
+    "name": "example-sync-client",
+    "notes": [
+      "Hand-written fixture for APEX's own demonstration."
+    ],
+    "version": "2.4.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "sync",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "id": "s1",
+          "kind": "operation.started",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 12000,
+              "scheme": "http",
+              "transportSecurity": "cleartext"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s2",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 2,
+          "timestampNanoseconds": 20000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "responseBytes": 140,
+              "status": 409
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s3",
+          "kind": "response.received",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 3,
+          "timestampNanoseconds": 900000000
+        },
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "failureCategory": "conflict",
+          "failureReason": "the record had changed",
+          "id": "s4",
+          "kind": "operation.failed",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 4,
+          "timestampNanoseconds": 910000000
+        },
+        {
+          "attempt": 2,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 12000,
+              "scheme": "http",
+              "transportSecurity": "cleartext"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s5",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 5,
+          "timestampNanoseconds": 1400000000
+        },
+        {
+          "attempt": 2,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "responseBytes": 140,
+              "status": 409
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s6",
+          "kind": "response.received",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 6,
+          "timestampNanoseconds": 2100000000
+        },
+        {
+          "attempt": 3,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "method": "PATCH",
+              "requestBytes": 12000,
+              "scheme": "http",
+              "transportSecurity": "cleartext"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s7",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 7,
+          "timestampNanoseconds": 2300000000
+        },
+        {
+          "attempt": 3,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "responseBytes": 92,
+              "status": 500
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s8",
+          "kind": "response.received",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 8,
+          "timestampNanoseconds": 3000000000
+        },
+        {
+          "attempt": 4,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 12000,
+              "scheme": "http",
+              "transportSecurity": "cleartext"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s9",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 9,
+          "timestampNanoseconds": 3100000000
+        },
+        {
+          "attempt": 5,
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 12000,
+              "scheme": "http",
+              "transportSecurity": "cleartext"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s10",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 10,
+          "timestampNanoseconds": 3200000000
+        },
+        {
+          "attempt": 5,
+          "clockID": "monotonic",
+          "id": "s11",
+          "kind": "operation.completed",
+          "operationID": "sync.upload.activity-900",
+          "sequence": 11,
+          "timestampNanoseconds": 9400000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "sync.upload",
+      "title": "An upload that breaks every clause the contract declares"
+    },
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "sync",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "id": "c1",
+          "kind": "operation.started",
+          "operationID": "sync.upload.activity-901",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF8A10",
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 7000,
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "c2",
+          "idempotencyKey": "activity-901-aa",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-901",
+          "sequence": 2,
+          "timestampNanoseconds": 20000000
+        },
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "id": "c3",
+          "kind": "operation.cancelled",
+          "operationID": "sync.upload.activity-901",
+          "sequence": 3,
+          "timestampNanoseconds": 600000000
+        },
+        {
+          "attempt": 2,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF8A10",
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 7000,
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "c4",
+          "idempotencyKey": "activity-901-aa",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-901",
+          "sequence": 4,
+          "timestampNanoseconds": 2600000000
+        },
+        {
+          "attempt": 2,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF8A10",
+              "endpoint": "/v2/activities",
+              "responseBytes": 300,
+              "status": 201
+            }
+          },
+          "clockID": "monotonic",
+          "id": "c5",
+          "kind": "response.received",
+          "operationID": "sync.upload.activity-901",
+          "sequence": 5,
+          "timestampNanoseconds": 3100000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "sync.cancel",
+      "title": "A cancellation the client ignored"
+    },
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "sync",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "clockID": "monotonic",
+          "failureCategory": "unavailable",
+          "id": "p1",
+          "kind": "operation.failed",
+          "operationID": "sync.probe.a",
+          "sequence": 1,
+          "timestampNanoseconds": 100000000
+        },
+        {
+          "clockID": "monotonic",
+          "failureCategory": "unavailable",
+          "id": "p2",
+          "kind": "operation.failed",
+          "operationID": "sync.probe.b",
+          "sequence": 2,
+          "timestampNanoseconds": 400000000
+        },
+        {
+          "clockID": "monotonic",
+          "failureCategory": "unavailable",
+          "id": "p3",
+          "kind": "operation.failed",
+          "operationID": "sync.probe.c",
+          "sequence": 3,
+          "timestampNanoseconds": 900000000
+        },
+        {
+          "clockID": "monotonic",
+          "failureCategory": "unavailable",
+          "id": "p4",
+          "kind": "operation.failed",
+          "operationID": "sync.probe.d",
+          "sequence": 4,
+          "timestampNanoseconds": 1500000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF8B01",
+              "endpoint": "/v2/ping",
+              "method": "GET",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "p5",
+          "idempotencyKey": "probe-e",
+          "kind": "request.sent",
+          "operationID": "sync.probe.e",
+          "sequence": 5,
+          "timestampNanoseconds": 1600000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF8B01",
+              "endpoint": "/v2/ping",
+              "responseBytes": 0,
+              "status": 302
+            }
+          },
+          "clockID": "monotonic",
+          "id": "p6",
+          "kind": "response.received",
+          "operationID": "sync.probe.e",
+          "sequence": 6,
+          "timestampNanoseconds": 1700000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "credentialForwarded": true,
+              "endpoint": "/ping",
+              "redirectCrossOrigin": true,
+              "redirectDepth": 4,
+              "redirectFromScheme": "https",
+              "redirectToScheme": "http"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "p7",
+          "kind": "redirect.followed",
+          "operationID": "sync.probe.e",
+          "sequence": 7,
+          "timestampNanoseconds": 1710000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "sync.partition",
+      "title": "Repeated failures with no circuit, and a redirect that leaks the credential"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "broken-sync-001"
+}

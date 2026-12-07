@@ -1,0 +1,132 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "imported",
+  "generatedAt": "2026-12-07T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session: no device was involved, no socket was opened and no server answered.",
+    "Every event is the application's own account of a request it believes it made. Nothing here establishes what a server received, stored or returned.",
+    "Imported: APEX read this document from a path, so the producer's claim is recorded and the identity of the producer is not established."
+  ],
+  "producer": {
+    "name": "example-sync-client",
+    "notes": [
+      "Hand-written fixture for APEX's own demonstration."
+    ],
+    "version": "2.4.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "outbox",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "queueCapacity": 4,
+              "queueDepth": 1
+            }
+          },
+          "clockID": "monotonic",
+          "id": "o1",
+          "kind": "queue.enqueued",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "queueCapacity": 4,
+              "queueDepth": 2
+            }
+          },
+          "clockID": "monotonic",
+          "id": "o2",
+          "kind": "queue.enqueued",
+          "sequence": 2,
+          "timestampNanoseconds": 1000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "queueCapacity": 4,
+              "queueDepth": 1
+            }
+          },
+          "clockID": "monotonic",
+          "id": "o3",
+          "kind": "queue.dropped",
+          "sequence": 3,
+          "timestampNanoseconds": 2000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "queueCapacity": 4,
+              "queueDepth": 0,
+              "queueDropReason": "capacity"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "o4",
+          "kind": "queue.dropped",
+          "sequence": 4,
+          "timestampNanoseconds": 3000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "queueCapacity": 4,
+              "queueDepth": 3
+            }
+          },
+          "clockID": "monotonic",
+          "id": "o5",
+          "kind": "queue.enqueued",
+          "sequence": 5,
+          "timestampNanoseconds": 4000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/activities",
+              "queueCapacity": 4,
+              "queueDepth": 4
+            }
+          },
+          "clockID": "monotonic",
+          "id": "o6",
+          "kind": "queue.enqueued",
+          "sequence": 6,
+          "timestampNanoseconds": 5000000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "outbox.drain",
+      "title": "An outbox that discards entries, one of them without a reason"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "broken-outbox-001"
+}

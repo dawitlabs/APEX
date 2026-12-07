@@ -1,0 +1,102 @@
+{
+  "contracts": [
+    {
+      "description": "The same upload contract the clean fixture declares. This project breaks every clause of it.",
+      "id": "sync",
+      "network": {
+        "amplification": {
+          "circuitBreakerAfterConsecutiveFailures": 3,
+          "forbidRequestsWhileCircuitOpen": true,
+          "maximumRequestsPerOperation": 3
+        },
+        "http": {
+          "allowedMethods": [
+            "GET",
+            "POST"
+          ],
+          "requireCorrelationID": true,
+          "requireIdempotencyKeyForUnsafeMethods": true,
+          "retryableStatuses": [
+            "server_error"
+          ]
+        },
+        "security": {
+          "forbidCleartext": true,
+          "forbidCredentialForwardingAcrossOrigin": true,
+          "forbidSchemeDowngradeOnRedirect": true,
+          "maximumRedirects": 2
+        },
+        "timeouts": {
+          "forbidResponseAfterCancellation": true,
+          "requireCancellationPropagation": true,
+          "totalBudgetNanoseconds": 5000000000
+        }
+      },
+      "operations": [
+        {
+          "operations": "sync.*",
+          "requireTerminalEvent": true
+        }
+      ],
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "sync.*"
+      ]
+    },
+    {
+      "description": "A cache partitioned by account, never served past its lifetime, revalidated after a stale serve and fetched once per key.",
+      "id": "feed",
+      "network": {
+        "cache": {
+          "forbidStaleBeyondFreshnessLifetime": true,
+          "ownerScope": "account",
+          "requireCoalescing": true,
+          "requireRevalidationAfterStaleServe": true
+        }
+      },
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "feed.*"
+      ]
+    },
+    {
+      "description": "The same live-session contract the clean fixture declares.",
+      "id": "live",
+      "network": {
+        "streams": {
+          "maximumHeartbeatIntervalNanoseconds": 30000000000,
+          "requireMonotonicOffsets": true,
+          "requireNonDecreasingReconnectBackoff": true,
+          "requireResumptionAfterReconnect": true,
+          "requireTerminalEvent": true
+        }
+      },
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "live.*"
+      ]
+    },
+    {
+      "description": "A bounded outbox where nothing is ever discarded.",
+      "id": "outbox",
+      "network": {
+        "queue": {
+          "forbidDrop": true,
+          "requireBoundedQueue": true,
+          "requireDropReason": true
+        }
+      },
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "outbox.*"
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "traces": [
+    "traces/sync-violations.json",
+    "traces/feed-violations.json",
+    "traces/live-violations.json",
+    "traces/outbox-violations.json"
+  ]
+}

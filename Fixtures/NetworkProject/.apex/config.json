@@ -1,0 +1,35 @@
+{
+  "discovery": {
+    "excludedDirectories": [
+      ".apex",
+      ".build",
+      ".git"
+    ],
+    "followSymlinks": false,
+    "maximumFileCount": 50000,
+    "sourceRoots": []
+  },
+  "project": {
+    "name": "NetworkProject"
+  },
+  "reporting": {
+    "evidenceDirectory": ".apex/evidence",
+    "portablePaths": true
+  },
+  "schemaVersion": 3,
+  "sentinel": {
+    "failOn": "medium",
+    "mandatoryRules": [
+      "experience.evidence-incomplete"
+    ]
+  },
+  "verification": {
+    "allowBuildExecution": false,
+    "allowManifestExecution": false,
+    "allowTestExecution": false,
+    "checks": [],
+    "dockerImage": "swift:6.1",
+    "maximumParallelProcesses": 2,
+    "timeoutSeconds": 600
+  }
+}

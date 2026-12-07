@@ -1,0 +1,263 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "imported",
+  "generatedAt": "2026-12-07T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session: no device was involved, no socket was opened and no server answered.",
+    "Every event is the application's own account of a request it believes it made. Nothing here establishes what a server received, stored or returned.",
+    "Imported: APEX read this document from a path, so the producer's claim is recorded and the identity of the producer is not established."
+  ],
+  "producer": {
+    "name": "example-sync-client",
+    "notes": [
+      "Hand-written fixture for APEX's own demonstration."
+    ],
+    "version": "2.4.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "sync",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "id": "s1",
+          "kind": "operation.started",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attributes": {
+            "network": {
+              "connectionReused": false,
+              "endpoint": "/v2/activities",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s2",
+          "kind": "connection.established",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 2,
+          "timestampNanoseconds": 40000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF7Q2M",
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 18400,
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s3",
+          "idempotencyKey": "activity-412-9f3c",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 3,
+          "timestampNanoseconds": 60000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF7Q2M",
+              "endpoint": "/v2/activities",
+              "responseBytes": 91,
+              "status": 503
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s4",
+          "kind": "response.received",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 4,
+          "timestampNanoseconds": 940000000
+        },
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "failureCategory": "unavailable",
+          "failureReason": "the service reported it was unavailable",
+          "id": "s5",
+          "kind": "operation.failed",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 5,
+          "timestampNanoseconds": 950000000
+        },
+        {
+          "attempt": 2,
+          "clockID": "monotonic",
+          "id": "s6",
+          "idempotencyKey": "activity-412-9f3c",
+          "kind": "operation.retried",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 6,
+          "timestampNanoseconds": 2950000000
+        },
+        {
+          "attempt": 2,
+          "attributes": {
+            "network": {
+              "connectionReused": true,
+              "correlationID": "01JF7Q2M",
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 18400,
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s7",
+          "idempotencyKey": "activity-412-9f3c",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 7,
+          "timestampNanoseconds": 2960000000
+        },
+        {
+          "attempt": 2,
+          "attributes": {
+            "network": {
+              "bandwidthEstimateBitsPerSecond": 6200000,
+              "correlationID": "01JF7Q2M",
+              "endpoint": "/v2/activities",
+              "responseBytes": 412,
+              "status": 201
+            }
+          },
+          "clockID": "monotonic",
+          "id": "s8",
+          "kind": "response.received",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 8,
+          "timestampNanoseconds": 3380000000
+        },
+        {
+          "attempt": 2,
+          "clockID": "monotonic",
+          "id": "s9",
+          "kind": "operation.completed",
+          "operationID": "sync.upload.activity-412",
+          "sequence": 9,
+          "timestampNanoseconds": 3400000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "sync.upload",
+      "title": "Uploading a queued activity after one 503"
+    },
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "sync",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "id": "c1",
+          "kind": "operation.started",
+          "operationID": "sync.upload.activity-413",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF7Q35",
+              "endpoint": "/v2/activities",
+              "method": "POST",
+              "requestBytes": 9100,
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "c2",
+          "idempotencyKey": "activity-413-0b11",
+          "kind": "request.sent",
+          "operationID": "sync.upload.activity-413",
+          "sequence": 2,
+          "timestampNanoseconds": 30000000
+        },
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "failureCategory": "timeout",
+          "failureReason": "no response inside the attempt timeout",
+          "id": "c3",
+          "kind": "operation.failed",
+          "operationID": "sync.upload.activity-413",
+          "sequence": 3,
+          "timestampNanoseconds": 1100000000
+        },
+        {
+          "attempt": 2,
+          "clockID": "monotonic",
+          "id": "c4",
+          "idempotencyKey": "activity-413-0b11",
+          "kind": "operation.retried",
+          "operationID": "sync.upload.activity-413",
+          "sequence": 4,
+          "timestampNanoseconds": 3100000000
+        },
+        {
+          "attempt": 2,
+          "clockID": "monotonic",
+          "id": "c5",
+          "kind": "operation.cancelled",
+          "operationID": "sync.upload.activity-413",
+          "sequence": 5,
+          "timestampNanoseconds": 3150000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "sync.cancel",
+      "title": "Leaving the screen during a retry backoff"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "network-sync-001"
+}

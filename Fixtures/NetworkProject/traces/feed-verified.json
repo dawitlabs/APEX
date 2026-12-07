@@ -1,0 +1,308 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "imported",
+  "generatedAt": "2026-12-07T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session: no device was involved, no socket was opened and no server answered.",
+    "Every event is the application's own account of a request it believes it made. Nothing here establishes what a server received, stored or returned.",
+    "Imported: APEX read this document from a path, so the producer's claim is recorded and the identity of the producer is not established."
+  ],
+  "producer": {
+    "name": "example-sync-client",
+    "notes": [
+      "Hand-written fixture for APEX's own demonstration."
+    ],
+    "version": "2.4.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "feed",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "endpoint": "/v2/feed"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f1",
+          "kind": "cache.miss",
+          "operationID": "feed.open",
+          "resourceOwner": {
+            "identifier": "account-7742",
+            "scope": "account"
+          },
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "correlationID": "01JF7Q40",
+              "endpoint": "/v2/feed",
+              "method": "GET",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f2",
+          "kind": "request.sent",
+          "operationID": "feed.open",
+          "sequence": 2,
+          "timestampNanoseconds": 20000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "correlationID": "01JF7Q40",
+              "endpoint": "/v2/feed",
+              "etagPresent": true,
+              "responseBytes": 42880,
+              "status": 200
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f3",
+          "kind": "response.received",
+          "operationID": "feed.open",
+          "sequence": 3,
+          "timestampNanoseconds": 310000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "freshnessLifetimeNanoseconds": 300000000000
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f4",
+          "kind": "cache.stored",
+          "operationID": "feed.open",
+          "resourceOwner": {
+            "identifier": "account-7742",
+            "scope": "account"
+          },
+          "sequence": 4,
+          "timestampNanoseconds": 320000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "ageNanoseconds": 9000000000,
+              "cacheDisposition": "fresh",
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "freshnessLifetimeNanoseconds": 300000000000
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f5",
+          "kind": "cache.hit",
+          "operationID": "feed.refresh",
+          "resourceOwner": {
+            "identifier": "account-7742",
+            "scope": "account"
+          },
+          "sequence": 5,
+          "timestampNanoseconds": 9000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "ageNanoseconds": 400000000000,
+              "cacheDisposition": "stale",
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "freshnessLifetimeNanoseconds": 300000000000
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f6",
+          "kind": "cache.stale.served",
+          "operationID": "feed.refresh",
+          "resourceOwner": {
+            "identifier": "account-7742",
+            "scope": "account"
+          },
+          "sequence": 6,
+          "timestampNanoseconds": 400000000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "conditionalRequest": true,
+              "correlationID": "01JF7Q55",
+              "endpoint": "/v2/feed",
+              "method": "GET",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f7",
+          "kind": "request.sent",
+          "operationID": "feed.refresh",
+          "sequence": 7,
+          "timestampNanoseconds": 400020000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "correlationID": "01JF7Q55",
+              "endpoint": "/v2/feed",
+              "etagPresent": true,
+              "responseBytes": 0,
+              "status": 304
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f8",
+          "kind": "response.received",
+          "operationID": "feed.refresh",
+          "sequence": 8,
+          "timestampNanoseconds": 400180000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "ageNanoseconds": 0,
+              "cacheDisposition": "revalidated",
+              "cacheKeyDigest": "sha256:4f1c9a",
+              "freshnessLifetimeNanoseconds": 300000000000
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f9",
+          "kind": "cache.revalidated",
+          "operationID": "feed.refresh",
+          "resourceOwner": {
+            "identifier": "account-7742",
+            "scope": "account"
+          },
+          "sequence": 9,
+          "timestampNanoseconds": 400200000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF7Q60",
+              "endpoint": "/v2/avatar",
+              "method": "GET",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f10",
+          "kind": "request.sent",
+          "operationID": "feed.avatar",
+          "sequence": 10,
+          "timestampNanoseconds": 400300000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF7Q60",
+              "endpoint": "/v2/avatar",
+              "responseBytes": 0,
+              "status": 302
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f11",
+          "kind": "response.received",
+          "operationID": "feed.avatar",
+          "sequence": 11,
+          "timestampNanoseconds": 400380000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "credentialForwarded": false,
+              "endpoint": "/avatars/7742.png",
+              "redirectCrossOrigin": true,
+              "redirectDepth": 1,
+              "redirectFromScheme": "https",
+              "redirectToScheme": "https"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f12",
+          "kind": "redirect.followed",
+          "operationID": "feed.avatar",
+          "sequence": 12,
+          "timestampNanoseconds": 400390000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF7Q60",
+              "endpoint": "/avatars/7742.png",
+              "method": "GET",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f13",
+          "kind": "request.sent",
+          "operationID": "feed.avatar",
+          "sequence": 13,
+          "timestampNanoseconds": 400400000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "correlationID": "01JF7Q60",
+              "endpoint": "/avatars/7742.png",
+              "responseBytes": 14200,
+              "status": 200
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f14",
+          "kind": "response.received",
+          "operationID": "feed.avatar",
+          "sequence": 14,
+          "timestampNanoseconds": 400690000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "feed.browse",
+      "title": "Opening, refreshing and revalidating the cached feed"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "network-feed-001"
+}

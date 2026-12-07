@@ -1,0 +1,143 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "imported",
+  "generatedAt": "2026-12-07T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session: no device was involved, no socket was opened and no server answered.",
+    "Every event is the application's own account of a request it believes it made. Nothing here establishes what a server received, stored or returned.",
+    "Imported: APEX read this document from a path, so the producer's claim is recorded and the identity of the producer is not established."
+  ],
+  "producer": {
+    "name": "example-sync-client",
+    "notes": [
+      "Hand-written fixture for APEX's own demonstration."
+    ],
+    "version": "2.4.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "feed",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attributes": {
+            "network": {
+              "ageNanoseconds": 20000000000,
+              "cacheDisposition": "fresh",
+              "cacheKeyDigest": "sha256:aa11bb",
+              "freshnessLifetimeNanoseconds": 300000000000
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f1",
+          "kind": "cache.hit",
+          "operationID": "feed.open",
+          "resourceOwner": {
+            "identifier": "account-7742",
+            "scope": "account"
+          },
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attributes": {
+            "network": {
+              "ageNanoseconds": 50000000000,
+              "cacheDisposition": "fresh",
+              "cacheKeyDigest": "sha256:aa11bb",
+              "freshnessLifetimeNanoseconds": 300000000000
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f2",
+          "kind": "cache.hit",
+          "operationID": "feed.open",
+          "resourceOwner": {
+            "identifier": "account-9001",
+            "scope": "account"
+          },
+          "sequence": 2,
+          "timestampNanoseconds": 30000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "ageNanoseconds": 900000000000,
+              "cacheDisposition": "stale",
+              "cacheKeyDigest": "sha256:aa11bb",
+              "freshnessLifetimeNanoseconds": 300000000000
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f3",
+          "kind": "cache.stale.served",
+          "operationID": "feed.refresh",
+          "resourceOwner": {
+            "identifier": "account-7742",
+            "scope": "account"
+          },
+          "sequence": 3,
+          "timestampNanoseconds": 900000000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:cc22dd",
+              "endpoint": "/v2/feed",
+              "method": "GET",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f4",
+          "kind": "request.sent",
+          "operationID": "feed.a",
+          "sequence": 4,
+          "timestampNanoseconds": 900100000000
+        },
+        {
+          "attempt": 1,
+          "attributes": {
+            "network": {
+              "cacheKeyDigest": "sha256:cc22dd",
+              "endpoint": "/v2/feed",
+              "method": "GET",
+              "scheme": "https",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "f5",
+          "kind": "request.sent",
+          "operationID": "feed.b",
+          "sequence": 5,
+          "timestampNanoseconds": 900120000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "feed.browse",
+      "title": "One cache key under two accounts, served stale and fetched twice"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "broken-feed-001"
+}

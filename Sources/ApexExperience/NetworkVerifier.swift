@@ -226,8 +226,12 @@ extension LifecycleVerifier {
             )
             return
         }
+        // The last terminal event, not the first: an operation that failed,
+        // retried and then completed finished at the completion, and a budget
+        // measured to the failure would be the first attempt's budget rather
+        // than the total the contract declares.
         let terminals = group.events.filter { $0.kind.isOperationTerminal }
-        guard let terminal = terminals.min(by: earlier) else {
+        guard let terminal = terminals.max(by: earlier) else {
             state.undecided(
                 descriptor,
                 subject: group.subject,
@@ -548,13 +552,16 @@ extension LifecycleVerifier {
         if policy.requireTerminalEvent {
             let descriptor = InvariantCatalogue.streamTerminalMissing
             state.evaluated(descriptor)
-            let terminals = group.events.filter { $0.kind.isStreamTerminal }
-            if terminals.isEmpty {
+            // The last event, not any event: an interruption followed by a
+            // reconnection is not an ending, and a stream whose trace simply
+            // stops has not said how it finished.
+            let last = group.events.max(by: earlier)
+            if let last, !last.kind.isStreamTerminal {
                 state.violate(
                     descriptor,
                     subject: subject,
-                    detail: "stream '\(subject)' opened and the scenario records neither stream.closed nor stream.interrupted",
-                    eventIDs: opens.map(\.id)
+                    detail: "stream '\(subject)' opened and its last recorded event is \(last.kind.rawValue), so the scenario records neither stream.closed nor a final stream.interrupted",
+                    eventIDs: [last.id]
                 )
             }
         }
@@ -573,10 +580,23 @@ extension LifecycleVerifier {
             if !reconnects.isEmpty {
                 state.evaluated(descriptor)
                 for reconnect in reconnects {
+                    // Bounded by the next drop or reconnection: without the
+                    // bound, one resumption late in the stream would satisfy
+                    // every reconnection before it, which is the opposite of
+                    // what the contract asks.
+                    let nextBreak = group.events
+                        .filter {
+                            $0.clockID == reconnect.clockID
+                                && $0.sequence > reconnect.sequence
+                                && ($0.kind == .streamReconnected || $0.kind.isStreamTerminal)
+                        }
+                        .min { $0.sequence < $1.sequence }
+                    let deadline = nextBreak?.sequence ?? Int.max
                     let resumed = group.events.contains {
                         $0.kind == .streamResumed
                             && $0.clockID == reconnect.clockID
                             && $0.sequence > reconnect.sequence
+                            && $0.sequence < deadline
                     }
                     guard !resumed else { continue }
                     state.violate(
@@ -604,15 +624,21 @@ extension LifecycleVerifier {
                 highest = offset
                 continue
             }
-            if offset <= previous {
+            // A resumption names the position it is resuming from, so
+            // resuming at the last offset delivered is the correct behaviour
+            // and only going backwards redelivers anything. A message at an
+            // offset already delivered is a duplicate whichever way it is
+            // read.
+            let regressed = event.kind == .streamResumed ? offset < previous : offset <= previous
+            if regressed {
                 state.violate(
                     descriptor,
                     subject: subject,
-                    detail: "stream '\(subject)' delivered offset \(offset) after having already delivered \(previous)",
+                    detail: "stream '\(subject)' recorded \(event.kind.rawValue) at offset \(offset) after having already delivered \(previous)",
                     eventIDs: [event.id]
                 )
             } else {
-                highest = offset
+                highest = max(previous, offset)
             }
         }
     }
@@ -640,10 +666,8 @@ extension LifecycleVerifier {
             .filter { $0.clockID == clockID }
             .sorted(by: earlier)
         guard let open = ordered.first(where: { $0.kind == .streamOpened }) else { return }
-        let terminalIndex = ordered.firstIndex { $0.kind.isStreamTerminal }
         guard let openIndex = ordered.firstIndex(where: { $0.id == open.id }) else { return }
-        let window = ordered[openIndex...(terminalIndex ?? ordered.index(before: ordered.endIndex))]
-        let events = Array(window)
+        let events = Array(ordered[openIndex...])
         guard events.count > 1 else { return }
         for position in 1..<events.count {
             let previous = events[position - 1]

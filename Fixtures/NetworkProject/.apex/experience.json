@@ -1,0 +1,104 @@
+{
+  "contracts": [
+    {
+      "description": "Queued activity uploads: an unsafe retry carries a key, the attempt budget is bounded, and a cancellation stops the client.",
+      "id": "sync",
+      "network": {
+        "amplification": {
+          "circuitBreakerAfterConsecutiveFailures": 4,
+          "forbidRequestsWhileCircuitOpen": true,
+          "maximumRequestsPerOperation": 3
+        },
+        "http": {
+          "allowedMethods": [
+            "GET",
+            "POST"
+          ],
+          "requireCorrelationID": true,
+          "requireIdempotencyKeyForUnsafeMethods": true,
+          "retryableStatuses": [
+            "server_error"
+          ]
+        },
+        "security": {
+          "forbidCleartext": true,
+          "maximumRedirects": 2
+        },
+        "timeouts": {
+          "forbidResponseAfterCancellation": true,
+          "requireCancellationPropagation": true,
+          "totalBudgetNanoseconds": 30000000000
+        }
+      },
+      "operations": [
+        {
+          "operations": "sync.*",
+          "requireTerminalEvent": true
+        }
+      ],
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "sync.*"
+      ]
+    },
+    {
+      "description": "The cached feed is partitioned by account, is never served past its own freshness lifetime without revalidating, and one key is fetched once.",
+      "id": "feed",
+      "network": {
+        "cache": {
+          "ownerScope": "account",
+          "requireCoalescing": true,
+          "requireRevalidationAfterStaleServe": true
+        },
+        "security": {
+          "forbidCleartext": true,
+          "forbidCredentialForwardingAcrossOrigin": true,
+          "forbidSchemeDowngradeOnRedirect": true
+        }
+      },
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "feed.*"
+      ]
+    },
+    {
+      "description": "The live session stream heartbeats, backs off when it drops, resumes where it left off and always reports how it ended.",
+      "id": "live",
+      "network": {
+        "streams": {
+          "maximumHeartbeatIntervalNanoseconds": 30000000000,
+          "reconnectBackoffToleranceNanoseconds": 100000000,
+          "requireMonotonicOffsets": true,
+          "requireNonDecreasingReconnectBackoff": true,
+          "requireResumptionAfterReconnect": true,
+          "requireTerminalEvent": true
+        }
+      },
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "live.*"
+      ]
+    },
+    {
+      "description": "The offline outbox is bounded and every entry that leaves it without being sent says why.",
+      "id": "outbox",
+      "network": {
+        "queue": {
+          "requireBoundedQueue": true,
+          "requireDropReason": true
+        }
+      },
+      "requiredDeclaredProvenance": "imported",
+      "scenarios": [
+        "outbox.*"
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "traces": [
+    "traces/sync-verified.json",
+    "traces/feed-verified.json",
+    "traces/live-verified.json",
+    "traces/outbox-verified.json"
+  ]
+}

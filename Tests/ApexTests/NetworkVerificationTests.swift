@@ -289,6 +289,27 @@ struct NetworkVerificationTests {
         #expect(inconclusive(inFlight, InvariantCatalogue.timeoutBudgetExceeded.id).count == 1)
     }
 
+    @Test("A retried operation's budget runs to the terminal event it finished on, not the failure that caused the retry")
+    func timeoutBudgetAcrossRetries() throws {
+        let contract = Self.contract(NetworkPolicy(
+            timeouts: TimeoutBudgetPolicy(totalBudgetNanoseconds: 5_000 * Self.ms)
+        ))
+        let verification = Self.verify([
+            Self.event("e1", .requestSent, at: 20, sequence: 1, attempt: 1,
+                       network: NetworkAttributes(method: .post)),
+            // Terminal, and not the end of the operation: measured to here the
+            // total budget would be 890 ms and nothing could ever exceed it.
+            Self.event("e2", .operationFailed, at: 910, sequence: 2, category: .unavailable),
+            Self.event("e3", .operationRetried, at: 2_000, sequence: 3, attempt: 2),
+            Self.event("e4", .requestSent, at: 2_010, sequence: 4, attempt: 2,
+                       network: NetworkAttributes(method: .post)),
+            Self.event("e5", .operationCompleted, at: 9_400, sequence: 5),
+        ], contract)
+        let found = violations(verification, InvariantCatalogue.timeoutBudgetExceeded.id)
+        #expect(found.count == 1)
+        #expect(found.first?.detail.contains("operation.completed") == true)
+    }
+
     @Test("An operation whose attempts span two clocks has no comparable budget")
     func timeoutBudgetAcrossClocks() throws {
         let contract = Self.contract(NetworkPolicy(
@@ -616,6 +637,82 @@ struct NetworkVerificationTests {
         #expect(violations(verification, InvariantCatalogue.streamResumptionMissing.id).count == 1)
     }
 
+    @Test("A resumption satisfies only its own reconnection, not every earlier one")
+    func resumptionIsBoundedByTheNextDrop() throws {
+        let contract = Self.contract(NetworkPolicy(
+            streams: StreamPolicy(requireResumptionAfterReconnect: true)
+        ))
+        let verification = Self.verify([
+            Self.event("e1", .streamOpened, at: 0, sequence: 1, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            Self.event("e2", .streamInterrupted, at: 10, sequence: 2, operation: nil, resource: "s1",
+                       network: NetworkAttributes(endpoint: "/s")),
+            // Reconnected and dropped again with nothing resumed in between.
+            Self.event("e3", .streamReconnected, at: 100, sequence: 3, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            Self.event("e4", .streamInterrupted, at: 110, sequence: 4, operation: nil, resource: "s1",
+                       network: NetworkAttributes(endpoint: "/s")),
+            Self.event("e5", .streamReconnected, at: 200, sequence: 5, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            Self.event("e6", .streamResumed, at: 210, sequence: 6, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 3)),
+        ], contract)
+        // The second reconnection resumed; the first did not, and this late
+        // resumption must not answer for it.
+        let found = violations(verification, InvariantCatalogue.streamResumptionMissing.id)
+        #expect(found.count == 1)
+        #expect(found.first?.eventIDs == ["e3"])
+    }
+
+    @Test("An interruption followed by a reconnection is not an ending")
+    func terminalIsTheLastEvent() throws {
+        let contract = Self.contract(NetworkPolicy(
+            streams: StreamPolicy(requireTerminalEvent: true)
+        ))
+        let reconnected = Self.verify([
+            Self.event("e1", .streamOpened, at: 0, sequence: 1, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            Self.event("e2", .streamInterrupted, at: 10, sequence: 2, operation: nil, resource: "s1",
+                       network: NetworkAttributes(endpoint: "/s")),
+            Self.event("e3", .streamReconnected, at: 100, sequence: 3, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            Self.event("e4", .streamMessage, at: 110, sequence: 4, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 1)),
+        ], contract)
+        #expect(violations(reconnected, InvariantCatalogue.streamTerminalMissing.id).count == 1)
+
+        // A stream that was interrupted and stayed down did say how it ended.
+        let stayedDown = Self.verify([
+            Self.event("e1", .streamOpened, at: 0, sequence: 1, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            Self.event("e2", .streamInterrupted, at: 10, sequence: 2, operation: nil, resource: "s1",
+                       network: NetworkAttributes(endpoint: "/s")),
+        ], contract)
+        #expect(violations(stayedDown, InvariantCatalogue.streamTerminalMissing.id).isEmpty)
+    }
+
+    @Test("A gap after a reconnection is still measured against the heartbeat interval")
+    func heartbeatSpansAReconnection() throws {
+        let contract = Self.contract(NetworkPolicy(
+            streams: StreamPolicy(maximumHeartbeatIntervalNanoseconds: 100 * Self.ms)
+        ))
+        let verification = Self.verify([
+            Self.event("e1", .streamOpened, at: 0, sequence: 1, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            Self.event("e2", .streamInterrupted, at: 10, sequence: 2, operation: nil, resource: "s1",
+                       network: NetworkAttributes(endpoint: "/s")),
+            Self.event("e3", .streamReconnected, at: 50, sequence: 3, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss")),
+            // Silent for 900 ms after the stream came back. Truncating the
+            // window at the first interruption hid exactly this.
+            Self.event("e4", .streamMessage, at: 950, sequence: 4, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 1)),
+            Self.event("e5", .streamClosed, at: 960, sequence: 5, operation: nil, resource: "s1",
+                       network: NetworkAttributes(endpoint: "/s")),
+        ], contract)
+        #expect(violations(verification, InvariantCatalogue.streamHeartbeatOverdue.id).count == 1)
+    }
+
     @Test("A stream delivering a position it already passed is a violation")
     func offsetRegression() throws {
         let contract = Self.contract(NetworkPolicy(
@@ -632,6 +729,44 @@ struct NetworkVerificationTests {
                        network: NetworkAttributes(streamOffset: 5)),
             Self.event("e3", .streamResumed, at: 30, sequence: 3, operation: nil, resource: "s1",
                        network: NetworkAttributes(streamOffset: 3)),
+        ], contract)
+        #expect(violations(verification, InvariantCatalogue.streamOffsetRegression.id).count == 1)
+    }
+
+    @Test("Resuming at the last offset delivered is correct; resuming behind it is not")
+    func resumptionAtTheSameOffsetHolds() throws {
+        let contract = Self.contract(NetworkPolicy(
+            streams: StreamPolicy(requireMonotonicOffsets: true)
+        ))
+        let verification = Self.verify([
+            Self.event("e0", .streamOpened, at: 0, sequence: 0, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss", streamOffset: 0)),
+            Self.event("e1", .streamMessage, at: 10, sequence: 1, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 4)),
+            // The resume names the position it continues from, which is the
+            // last offset delivered. Reading this as a redelivery would make
+            // every correct resumption a violation.
+            Self.event("e2", .streamResumed, at: 20, sequence: 2, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 4)),
+            Self.event("e3", .streamMessage, at: 30, sequence: 3, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 5)),
+        ], contract)
+        #expect(violations(verification, InvariantCatalogue.streamOffsetRegression.id).isEmpty)
+        #expect(verification.evaluatedInvariants.contains(InvariantCatalogue.streamOffsetRegression.id))
+    }
+
+    @Test("A message repeating an offset already delivered is a violation even without a resumption")
+    func duplicateMessageOffset() throws {
+        let contract = Self.contract(NetworkPolicy(
+            streams: StreamPolicy(requireMonotonicOffsets: true)
+        ))
+        let verification = Self.verify([
+            Self.event("e0", .streamOpened, at: 0, sequence: 0, operation: nil, resource: "s1",
+                       network: NetworkAttributes(scheme: "wss", streamOffset: 0)),
+            Self.event("e1", .streamMessage, at: 10, sequence: 1, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 4)),
+            Self.event("e2", .streamMessage, at: 20, sequence: 2, operation: nil, resource: "s1",
+                       network: NetworkAttributes(streamOffset: 4)),
         ], contract)
         #expect(violations(verification, InvariantCatalogue.streamOffsetRegression.id).count == 1)
     }
@@ -1226,5 +1361,85 @@ struct NetworkCatalogueTests {
         for kind in InteractionEventKind.allCases where kind.category != .network {
             #expect(!kind.requiresNetworkAttributes)
         }
+    }
+}
+
+/// The two committed fixture projects, read from disk through the same loader
+/// the CLI uses.
+///
+/// The clean one is the control that matters: a contract suite that failed
+/// everything would be worthless, and nothing else in this file can tell. The
+/// broken one is the proof that each invariant is reachable from a document on
+/// disk rather than only from a trace built in a test.
+@Suite("Network fixtures")
+struct NetworkFixtureTests {
+    private static func verify(project: String, trace file: String) throws -> TraceVerification {
+        let root = Repository.fixtures.appendingPathComponent(project, isDirectory: true)
+        let suite = try #require(try ExperienceSuite.load(projectRoot: root))
+        let data = try Data(contentsOf: root.appendingPathComponent("traces/\(file)"))
+        let trace = try InteractionTrace.decode(from: data)
+        return LifecycleVerifier.verify(
+            trace: trace,
+            suite: suite,
+            // Read from a path, so the producer's claim is carried and the
+            // effective provenance is imported whatever the document says.
+            effectiveProvenance: .imported,
+            projectName: project
+        )
+    }
+
+    @Test(
+        "Every trace in the clean fixture violates nothing and is structurally sound",
+        arguments: ["sync-verified.json", "feed-verified.json", "live-verified.json", "outbox-verified.json"]
+    )
+    func cleanFixtureHolds(file: String) throws {
+        let verification = try Self.verify(project: "NetworkProject", trace: file)
+        let violations = verification.scenarios.flatMap(\.violations)
+        #expect(violations.isEmpty, "\(file) violated \(violations.map(\.invariantID).sorted())")
+        let defects = verification.scenarios.flatMap(\.structuralDefects)
+            .filter { $0.code != TraceDefect.Code.producerDeclaredGap }
+        #expect(defects.isEmpty, "\(file) is structurally defective: \(defects.map(\.detail))")
+        // And it was actually asked something, which no count of violations
+        // can establish.
+        let evaluated: [String] = verification.scenarios.flatMap(\.evaluatedInvariants)
+        #expect(!evaluated.isEmpty, "\(file) had no invariant evaluated against it")
+    }
+
+    @Test("The broken fixture fires every invariant it was built to break")
+    func brokenFixtureFires() throws {
+        var fired: Set<String> = []
+        for file in ["sync-violations.json", "feed-violations.json",
+                     "live-violations.json", "outbox-violations.json"] {
+            let verification = try Self.verify(project: "BrokenNetworkProject", trace: file)
+            fired.formUnion(verification.scenarios.flatMap { $0.violations.map(\.invariantID) })
+        }
+        let expected: Set<String> = [
+            InvariantCatalogue.unsafeMethodRetriedUnkeyed.id,
+            InvariantCatalogue.retryAfterNonRetryableStatus.id,
+            InvariantCatalogue.correlationIdentifierMissing.id,
+            InvariantCatalogue.methodNotAllowed.id,
+            InvariantCatalogue.timeoutBudgetExceeded.id,
+            InvariantCatalogue.cancellationNotPropagated.id,
+            InvariantCatalogue.responseAfterCancellation.id,
+            InvariantCatalogue.requestsAbovePolicy.id,
+            InvariantCatalogue.circuitNotOpened.id,
+            InvariantCatalogue.cacheStaleBeyondLifetime.id,
+            InvariantCatalogue.cacheRevalidationMissing.id,
+            InvariantCatalogue.cacheOwnerMismatch.id,
+            InvariantCatalogue.cacheCoalescingMissing.id,
+            InvariantCatalogue.streamHeartbeatOverdue.id,
+            InvariantCatalogue.reconnectBackoffDecreasing.id,
+            InvariantCatalogue.streamResumptionMissing.id,
+            InvariantCatalogue.streamOffsetRegression.id,
+            InvariantCatalogue.streamTerminalMissing.id,
+            InvariantCatalogue.queueOverflowUnaccounted.id,
+            InvariantCatalogue.queueDropReasonMissing.id,
+            InvariantCatalogue.queueDropForbidden.id,
+            InvariantCatalogue.cleartextRequest.id,
+            InvariantCatalogue.credentialForwardedAcrossOrigin.id,
+            InvariantCatalogue.redirectDowngrade.id,
+            InvariantCatalogue.redirectChainAbovePolicy.id,
+        ]
+        #expect(expected.subtracting(fired).isEmpty, "never fired: \(expected.subtracting(fired).sorted())")
     }
 }

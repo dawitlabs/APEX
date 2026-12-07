@@ -1,0 +1,165 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "imported",
+  "generatedAt": "2026-12-07T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session: no device was involved, no socket was opened and no server answered.",
+    "Every event is the application's own account of a request it believes it made. Nothing here establishes what a server received, stored or returned.",
+    "Imported: APEX read this document from a path, so the producer's claim is recorded and the identity of the producer is not established."
+  ],
+  "producer": {
+    "name": "example-sync-client",
+    "notes": [
+      "Hand-written fixture for APEX's own demonstration."
+    ],
+    "version": "2.4.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "live",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "scheme": "wss",
+              "streamOffset": 0,
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l1",
+          "kind": "stream.opened",
+          "resourceID": "live-session-99",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "responseBytes": 200,
+              "streamOffset": 7
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l2",
+          "kind": "stream.message",
+          "resourceID": "live-session-99",
+          "sequence": 2,
+          "timestampNanoseconds": 1000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "streamOffset": 7
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l3",
+          "kind": "stream.interrupted",
+          "resourceID": "live-session-99",
+          "sequence": 3,
+          "timestampNanoseconds": 2000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "scheme": "wss",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l4",
+          "kind": "stream.reconnected",
+          "resourceID": "live-session-99",
+          "sequence": 4,
+          "timestampNanoseconds": 7000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "streamOffset": 7
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l5",
+          "kind": "stream.interrupted",
+          "resourceID": "live-session-99",
+          "sequence": 5,
+          "timestampNanoseconds": 8000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "scheme": "wss",
+              "transportSecurity": "tls"
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l6",
+          "kind": "stream.reconnected",
+          "resourceID": "live-session-99",
+          "sequence": 6,
+          "timestampNanoseconds": 9000000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "streamOffset": 3
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l7",
+          "kind": "stream.resumed",
+          "resourceID": "live-session-99",
+          "sequence": 7,
+          "timestampNanoseconds": 9100000000
+        },
+        {
+          "attributes": {
+            "network": {
+              "endpoint": "/v2/live",
+              "responseBytes": 150,
+              "streamOffset": 8
+            }
+          },
+          "clockID": "monotonic",
+          "id": "l8",
+          "kind": "stream.message",
+          "resourceID": "live-session-99",
+          "sequence": 8,
+          "timestampNanoseconds": 90000000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside the networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "live.session",
+      "title": "A reconnection loop that resumes behind itself and never closes"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "broken-live-001"
+}
