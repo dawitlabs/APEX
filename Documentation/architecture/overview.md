@@ -5,8 +5,8 @@
 Dependencies run one way, with no cycles. A module exists only where it has an
 implemented responsibility.
 
-Fourteen targets, in fourteen declared layers. The graph below is not a
-description: it is declared in `.apex/config.json` as 14 layers and 125
+Fifteen targets, in fifteen declared layers. The graph below is not a
+description: it is declared in `.apex/config.json` as 15 layers and 143
 forbidden edges, derived from the manifest by
 `scripts/generate-architecture-policy.sh` rather than hand-written, and
 `arch.forbidden-import` and `arch.layer-cycle` are mandatory rules, so
@@ -20,6 +20,8 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
                    │            │   │       ◀── ApexCertification ◀────────────────┤
                    │       ◀── ApexPerformance ◀── ApexBenchmark ◀──────────────────┤
                    │       ◀── ApexExperience ◀─── ApexDesign ◀─────────────────────┤
+                   │                  ▲              ▲                             │
+                   │       ◀───────── ApexAgent ◀────┴─────────────────────────────┤
                    │                  ▲                                            │
                    └────── ApexReporting ◀──────────────────────────────────────────┘
 ```
@@ -38,6 +40,7 @@ ApexCore ◀── ApexDiscovery ◀── ApexVerification ◀┐
 | `ApexCertification` | The release-candidate schema, the four-stage policy, eighteen requirements, seven outcomes, waivers, the ZIP central-directory reader, the Mach-O reader, the Apple and Android artifact inspectors, the native verification plan | **How to run a process**, DEFLATE, binary property lists, binary `AndroidManifest.xml`, and anything a store would decide |
 | `ApexPerformance` | Metrics, statistics, benchmark definitions and evidence, comparison, budgets, the evidence store, external import | **How to run a process** |
 | `ApexBenchmark` | `posix_spawn` plus a blocking `wait4`, the host environment readers, the benchmark runner | Reporting, and any particular language |
+| `ApexAgent` | The engineering context document and its freshness semantics, the checkpoint, the MCP protocol subset and its eleven read-only tools, the project-root scope, and the Claude Code and Codex installer | **How to run a process**, every AI provider, every credential, and how to reach any file outside the project root |
 | `ApexReporting` | Persisting run records, rendering them, comparing two of them, rendering findings and benchmark evidence | How checks work, and **how to run a process** |
 | `ApexCLI` | Argument parsing, help, terminal styling, command dispatch, composing the adapter registry | Any business logic |
 
@@ -46,7 +49,7 @@ reachable from reporting. Adding an ecosystem is a new target plus one line in
 `Sources/ApexCLI/Adapters.swift`. There is no plugin loader and no runtime
 registration ([ADR 0008](../decisions/0008-static-adapter-registry.md)).
 
-Six rules keep this honest:
+Seven rules keep this honest:
 
 - **Reporting cannot execute anything.** `ApexReporting` depends on `ApexCore`,
   `ApexDiscovery`, `ApexSentinel` and `ApexPerformance`, and on none of
@@ -89,6 +92,16 @@ Six rules keep this honest:
   why that reader moved there: taking it from `ApexVerification` would have
   handed a capability detector a process runner
   ([ADR 0019](../decisions/0019-ecosystem-module-architecture.md)).
+
+- **Nothing a coding agent can reach can run a process.** `ApexAgent` has the
+  widest dependency list in the graph — every engine that judges — and links
+  neither `ApexVerification` nor `ApexBenchmark`, and neither ecosystem
+  adapter. So the MCP server has no build tool, no test tool and no benchmark
+  tool to disable: the types that would spawn one are not in the module. The
+  rule registry and the host capability arrive as values the CLI composes, for
+  the same reason the certification gate's digests do. This is the whole of the
+  authorization argument, and it is a dependency list rather than a flag
+  ([ADR 0023](../decisions/0023-agent-authorization-boundary.md)).
 
 - **Argument handling never reaches business logic.** `ApexCLI` parses and
   validates, then calls into typed APIs. `Commands` works on validated values.

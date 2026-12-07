@@ -363,3 +363,67 @@ with the derivation written down, and the 37% swing recorded above is a direct
 demonstration of why one run is not enough. A budget invented from a single
 median would fail the next time this machine was busy, and tightening it
 afterwards to stop the noise is how a gate becomes decoration.
+
+## Round 08: the agent layer
+
+Two new benchmarks, plus `sentinel.audit.repository` re-measured in the same
+session so that the comparison between them is about the code rather than about
+the afternoon. Release build, inside the pinned `swift:6.1` container, on the
+machine described above.
+
+| Benchmark | Iterations | Median wall | Median max RSS | stdout | Load (1m) |
+| --- | --- | --- | --- | --- | --- |
+| `agent.mcp.tools` | 20 after 3 warmup | 11.185 ms | 26.18 MiB | 11.0 KiB | 0.99 |
+| `sentinel.audit.repository` | 10 after 2 warmup | 950.148 ms | 29.92 MiB | 85.4 KiB | 2.10 |
+| `agent.context.repository` | 10 after 2 warmup | 1.0714 s | 31.28 MiB | 15.3 KiB | 2.35 |
+
+### What the two agent figures establish
+
+**Building the tool catalogue is free.** 11.185 ms, of which essentially all is
+process start: `cli.startup` and `cli.help` are the same order, and the
+catalogue is eleven value types with no I/O. A client's `tools/list` is
+answered from this, so tool discovery costs nothing worth optimizing.
+
+**Context generation is the audit plus about 12%.** 1.0714 s against the
+audit's 950.148 ms in the same session, at a load average 0.25 higher — so the
+agent layer's own work (the evidence read, the revision comparison, the
+freshness decision, the release evaluation, the trim, the measurement loop) is
+roughly 121 ms, and some of that difference is the load. That is the expected
+shape: the engine does one discovery walk and one rule audit and then
+rearranges what they produced. Nothing in the agent layer walks the filesystem
+a second time, which is the mistake this number would have exposed.
+
+**The document is 5.6 times smaller than the audit's own output.** 15.3 KiB
+against 85.4 KiB, for the same project, with the counts, the gate, the
+incomplete rules and the critical findings all kept. That is the one thing the
+context engine exists to buy, and it is measured rather than asserted.
+
+### Protocol latency, measured from a host-side client
+
+`scripts/mcp-conformance.py` drives the real binary through
+`scripts/apex-mcp.sh`, so these include the host-to-container pipe:
+
+| | |
+| --- | --- |
+| Launch to the first `initialize` response | 542.1 ms median, n=5 |
+| `tools/list` round trip | 20.6 ms |
+| `tools/call` round trip (`apex_capabilities`) | 6.7 ms |
+| 32 conformance checks end to end | 5.84 s |
+
+**The 542 ms is `docker run`, not APEX.** The same binary answers in 11 ms
+in-container, so container start dominates by a factor of about fifty. On a
+host with a native Swift toolchain the server is launched directly and this
+cost does not exist. It is recorded because it is what a client on *this*
+machine actually waits for, and calling it APEX's startup time would be wrong.
+
+### No budgets were added, and no agent-cost claim is made
+
+Two workloads measured once each are not a basis for a threshold, for the
+reason recorded in the Round 06 section: this machine's run-to-run variation
+has been as high as 37% on an identical workload.
+
+Separately, and more importantly: **nothing here establishes that APEX reduces
+what a coding agent costs to run.** That would need the same task measured with
+and without APEX, against a real model, twice at least — a paid experiment that
+has not been run and would need the owner's authorization. The 5.6× smaller
+document is a fact about bytes, not about billing.

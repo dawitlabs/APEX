@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "stages": {
+    "development": {
+      "requirements": [
+        {
+          "mandatory": true,
+          "rationale": "A release build that does not compile is not a candidate, and on a CLI that is the whole of the build question.",
+          "requirement": "native_compilation"
+        },
+        {
+          "mandatory": true,
+          "rationale": "A build nobody tested is not a build anyone can reason about. The count comes from the toolchain's own --xunit-output, never from a guess.",
+          "requirement": "native_tests_executed"
+        },
+        {
+          "mandatory": true,
+          "rationale": "A failing test is a known defect, and shipping past one makes every later verdict worthless.",
+          "requirement": "no_failed_tests"
+        }
+      ]
+    },
+    "internal_testing": {
+      "requirements": [
+        {
+          "mandatory": true,
+          "maximumEvidenceAgeHours": 168,
+          "rationale": "Re-stated rather than inherited: nothing inherits between stages, because a stage that inherits silently is a stage nobody can read.",
+          "requirement": "native_compilation"
+        },
+        {
+          "mandatory": true,
+          "maximumEvidenceAgeHours": 168,
+          "rationale": "Someone running the binary and not noticing a problem is not a substitute for a suite having run.",
+          "requirement": "native_tests_executed"
+        },
+        {
+          "mandatory": true,
+          "rationale": "A failing test is a known defect.",
+          "requirement": "no_failed_tests"
+        },
+        {
+          "mandatory": true,
+          "rationale": "APEX auditing itself is the evidence this project has most of, and an audit nobody passed in is not an audit that passed.",
+          "requirement": "security_rules",
+          "values": [
+            "arch.forbidden-import",
+            "arch.layer-cycle",
+            "supply.credential-in-url"
+          ]
+        }
+      ]
+    },
+    "release_candidate": {
+      "requirements": [
+        {
+          "mandatory": true,
+          "maximumEvidenceAgeHours": 48,
+          "rationale": "Re-stated for this stage, with an evidence window short enough to be about this candidate.",
+          "requirement": "native_compilation"
+        },
+        {
+          "mandatory": true,
+          "maximumEvidenceAgeHours": 48,
+          "rationale": "The suite must have run against this revision, on the machine cutting the candidate rather than somewhere else.",
+          "requireLocalExecution": true,
+          "requirement": "native_tests_executed"
+        },
+        {
+          "mandatory": true,
+          "rationale": "A failing test is a known defect.",
+          "requirement": "no_failed_tests"
+        },
+        {
+          "mandatory": true,
+          "rationale": "A candidate built from a dirty tree cannot be rebuilt by anybody, so the revision must match the tree and the tree must be clean.",
+          "requirement": "source_correspondence"
+        },
+        {
+          "mandatory": true,
+          "maximumEvidenceAgeHours": 48,
+          "rationale": "The three rules this repository declares mandatory are the ones a release must not ship a finding from.",
+          "requirement": "security_rules",
+          "values": [
+            "arch.forbidden-import",
+            "arch.layer-cycle",
+            "supply.credential-in-url"
+          ]
+        },
+        {
+          "mandatory": true,
+          "rationale": "A waiver is an accepted failure with a name and a date on it. Carrying one into a candidate unreviewed is how an exception becomes permanent.",
+          "requirement": "waivers_reviewed"
+        }
+      ]
+    }
+  }
+}

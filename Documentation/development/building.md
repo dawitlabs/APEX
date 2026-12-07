@@ -335,6 +335,53 @@ malformed source.
 ./scripts/swift-docker.sh .build/debug/apex report /workspace --format markdown
 ```
 
+## The MCP server, from this host
+
+The binary built in the container cannot run on the host, so a coding agent
+running here cannot launch `.build/debug/apex` directly. `scripts/apex-mcp.sh`
+is the wrapper: `docker run --rm -i`, the repository mounted at `/workspace`,
+`--network=none`, and **standard input attached**, which is the one thing
+`swift-docker.sh` does not do and a stdio protocol cannot do without.
+
+```sh
+./scripts/swift-docker.sh swift build                      # the server runs this binary
+python3 -I scripts/mcp-conformance.py -- ./scripts/apex-mcp.sh
+```
+
+The conformance client is APEX's own: 32 checks over the lifecycle, protocol
+negotiation, every JSON-RPC error code, malformed input, an oversized message
+and recovery from it, eight hostile paths, standard-output purity and clean
+shutdown. It establishes that the server behaves as its author expected, which
+is **not** the same as interoperability. For that, point a real client at the
+same command:
+
+```sh
+# In a scratch project, with an isolated configuration directory so the
+# owner's own Claude Code configuration is never touched.
+CLAUDE_CONFIG_DIR=/tmp/probe claude mcp list
+```
+
+Never run an installer test against your real `~/.claude` or `$CODEX_HOME`.
+`apex agent install --home <dir>` exists for exactly this, and
+`--dry-run` prints the plan without writing.
+
+### Negative controls for the agent layer
+
+Seven, in `scripts/mutation-tests.sh`, each breaking one guard and failing if
+the suite stays green:
+
+```sh
+./scripts/mutation-tests.sh agent-root-confinement-removed \
+    agent-unauthorized-execution-allowed agent-owner-configuration-overwritten \
+    agent-stale-evidence-marked-current agent-critical-findings-dropped \
+    agent-release-blockers-hidden agent-mcp-output-contaminated
+```
+
+The run ends by comparing `git status --porcelain -- Sources Tests` against
+what it recorded before the first mutation, so an unrestored mutation is
+reported even in an untracked file, and a tree that was already dirty does not
+read as a failure. It also fails if any backup copy is left behind.
+
 ## Layout
 
 ```
