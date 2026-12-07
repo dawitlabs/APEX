@@ -138,16 +138,16 @@ opt-in, and a contract that declares nothing is asked nothing.
 
 | | Before | After |
 |---|---|---|
-| Registered tests | 1117 | 1183 |
-| Executed | 1113 | 1179 |
+| Registered tests | 1117 | 1187 |
+| Executed | 1113 | 1183 |
 | Skipped (Kotlin toolchain) | 4 | 4 |
 | Targets | 15 | 15 |
 | Forbidden import edges | 143 | 143 |
 | Mutation controls | 62 | 74 |
-| Checks | 7 | 8 |
+| Checks | 10 | 11 |
 | Experience invariants | 27 | 40 |
 | Interaction metrics | 18 | 25 |
-| Commands | 20 | 22 |
+| Commands | 19 | 21 |
 
 Input hashing costs about 40 ms for 208 Swift files and 99 ms for all 593
 tracked files on the development host, so the identity is computed
