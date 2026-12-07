@@ -250,6 +250,30 @@ anything. No API key, no account, no hosted service, no telemetry
   tools on the same project
   ([threat-model.md](Documentation/agent/threat-model.md)).
 
+## Shipped — application engineering
+
+No new module and no new engine. Nine rounds of capability, used end to end on
+a project APEX had never seen, with what that broke fixed.
+
+- Three playbooks in [Documentation/playbooks/](Documentation/playbooks/) — a
+  social feed, short-form video, a fitness and health session. Documents over
+  existing commands: there is no playbook runtime, and there will not be one.
+- `Fixtures/ReferenceApplication`, an independently authored project declaring
+  an architecture policy, a design system, lifecycle contracts, capabilities,
+  budgets and a release policy at once, with eight documented defects and a
+  twelve-file correction. Ten tests drive eleven commands over both trees.
+- Five defects in APEX found by using it, four of them in paths that had unit
+  tests and had never been run through the CLI. All five fixed, each with a
+  mutation control.
+- The measured cost of every command, the context document's byte count, and
+  the adoption friction found and dealt with, in
+  [Documentation/engineering/developer-experience.md](Documentation/engineering/developer-experience.md).
+  No token figure, because APEX ships no tokenizer.
+- The remaining gap between "a client connects" and "a model did the work",
+  written down as seven stages with the exact prompt for the four that need a
+  session the owner authorizes, in
+  [Documentation/agent/model-validation.md](Documentation/agent/model-validation.md).
+
 ## Next — the Swift concurrency check Round 04 proposed and did not build
 
 Round 04's write-up proposed verifying Swift 6 strict concurrency and it was
@@ -379,3 +403,12 @@ two implementations; that is not enough experience to build a third against.
 Deferred until the owner approves publication. No Homebrew formula, package
 registry entry or binary release exists, and none will be created before then.
 Installation is from source; see the README.
+
+One requirement is already known, from Round 09: **a release archive must carry
+`Skills/` beside the binary.** `apex agent install`, `uninstall`, `status` and
+the skills half of `doctor` all read the ten skills from disk, because nothing
+is embedded in the executable — a compiled-in copy would be a second canonical
+source that drifts from the first. A bare binary therefore cannot install the
+agent integration at all. The policy that would gate a release is in
+[Documentation/certification/apex-cli-policy.md](Documentation/certification/apex-cli-policy.md),
+with that requirement and the four areas no `ReleaseRequirementID` covers.

@@ -10,7 +10,7 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Eight rounds of work, all unreleased: the universal foundation that made APEX
+Nine rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
 Velocity and Efficiency, the measurement engine beside both, APEX
 Experience, which reads interaction evidence APEX did not record, APEX
@@ -18,7 +18,99 @@ Design, which reads the design system a project declares, APEX Ecosystem
 and Intelligence, which read what a project declares about its native
 platform integrations and its on-device models, APEX Certification, which
 judges whether a build is allowed out, and the APEX agent layer, which hands
-all of it to a coding agent without letting one run anything.
+all of it to a coding agent without letting one run anything, and one round
+that added nothing and used all of it on an application instead.
+
+### Added — application engineering
+
+Round 09 added no module and no engine. It used what the previous eight rounds
+built, end to end, on a project APEX had never seen, and fixed what that broke.
+
+- **Three engineering playbooks**, in `Documentation/playbooks/`: a social
+  feed, short-form video, a fitness and health session. Documents, not a
+  runtime: there is no `apex playbook` command, no new target and no new
+  document format. Each names the decisions specific to its shape, the
+  contracts to declare, the commands that judge them, what needs a device, and
+  what it cannot establish.
+- **`Fixtures/ReferenceApplication`** — Trailmark, an invented activity tracker
+  declaring an architecture policy, a design system, three lifecycle contracts,
+  five capability declarations, three budgets and three release stages at once,
+  with eight documented defects. `Fixtures/ReferenceApplicationCorrection/`
+  holds the twelve-file correction and `scripts/reference-candidate.sh`
+  materialises it. Every defect is corrected by changing behaviour: no rule
+  disabled, no requirement removed, no budget raised, no contrast standard
+  lowered.
+- **`Tests/ApexTests/ReferenceApplicationTests.swift`**, ten tests driving the
+  whole pipeline through the real CLI, so
+  `Documentation/engineering/reference-application.md` cannot drift from the
+  binary.
+- **`--performance-report <path>`** on `apex certify gate`, which the
+  `performance_budgets` requirement needed and never had.
+- **`traceDerivedBenchmark`** on a performance budget: a budget on a scenario
+  measured by `apex experience measure` names no executable, and without this
+  the documented workflow was refused at load.
+- **`anyOf:` on a capability signal**, so an array-valued configuration key is
+  matched on its members rather than on its presence.
+- **`DecodingDiagnostic` in `ApexCore`**, one error describer used by all eight
+  document loaders.
+- **`Documentation/agent/model-validation.md`**: the seven stages between "the
+  configuration parses" and "a model completed an engineering task", which of
+  them this repository has established, and the exact instructions and prompt
+  for the ones that need a session the owner authorizes. Stages 3, 4, 6 and 7
+  are unverified and the Round 09 verdict carries them as conditional.
+- **`Documentation/agent/security-review-round-09.md`**: ten concerns reviewed
+  against behaviour, with `apex certify gate` trusting the reports its invoker
+  names stated as the workflow's weakest point.
+- **`Documentation/engineering/commercial-pilot.md`**: a plan for adopting APEX
+  on one authorized commercial repository. Nothing in it has been executed and
+  no external repository was read.
+- **`Documentation/engineering/developer-experience.md`**: the measured cost of
+  every command, the context document's byte count, and the adoption friction
+  that was found and what was done about each piece of it. No token figure is
+  claimed anywhere, because APEX ships no tokenizer.
+
+### Fixed — using APEX on a project it had never seen
+
+Five defects, four of them in paths that had unit tests and had never been run
+through the CLI.
+
+- **Three of four report readers in `apex certify gate` looked for keys no
+  command writes**, so `security_rules`, `design_checks` and
+  `accessibility_evidence` could only ever report that the checks they name
+  established nothing. All three now read what `--json` actually produces.
+  `accessibility_evidence` also distinguishes a requirement needing a device
+  (`unsupported`) from a failure (`failed`).
+- **`performance_budgets` was declarable with no way to supply its evidence.**
+  `--performance-report` was added. A report holding only advisory budgets
+  gates nothing and now reports `not_executed` rather than passing.
+- **An `Info.plist` key matched a capability signal whatever its array
+  contained**, so `UIBackgroundModes: [processing]` reported
+  `apple.user-notifications`. Under a `prohibited` policy that over-report would
+  have failed a gate for a capability the document does not declare.
+- **A performance budget on a trace-derived scenario was refused at load**, so
+  the documented interaction-measurement workflow could not be used.
+- **`scripts/generate-examples.sh --check` went red on elapsed real time.** A
+  captured "recorded N hours ago" figure grew against a fixture's fixed
+  timestamp, so the reproducibility gate failed roughly every half hour,
+  including on the commit that regenerated it. The elapsed figure is normalized
+  like a duration; the bound and the FAIL it produces are kept exactly as
+  captured.
+
+### Changed
+
+- **Every report path on `apex certify gate` resolves against the working
+  directory**, the same as `--output` writes it and the same as
+  `apex experience validate --file` reads it. It previously resolved against the
+  project root, which is a second rule for file paths in one CLI. Every
+  documented example runs from the project root, where the two coincided.
+- **A malformed document names its field.** Six of eight loaders printed
+  Swift's own `DecodingError` dump, with no file path and no searchable field
+  name; all eight now report `.apex/design.json is malformed:
+  components[1].states[0] is not a Dictionary<String, Any>`, with an array
+  index rendered as a subscript rather than as the prose "Index 1".
+- `scripts/mutation-tests.sh` breaks sixty-two guards, up from fifty-seven: the
+  five new controls cover each report reader a gate depends on, the trace-derived
+  budget and the capability signal's array matching.
 
 ### Added — the agent layer
 

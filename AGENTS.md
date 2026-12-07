@@ -569,6 +569,52 @@ configuration-validated only. The table in
 [Documentation/agent/installation.md](Documentation/agent/installation.md) is
 the record, and "prepared" is the word for the rest.
 
+## Using the playbooks and the reference application
+
+Three playbooks live in [Documentation/playbooks/](Documentation/playbooks/):
+a social feed, short-form video, a fitness and health session. Load **one**,
+the one that matches. There is no playbook runtime, no `apex playbook`
+command and no new module: every verification a playbook names is an existing
+command over an existing document format.
+
+Two things to get right about them. **A playbook names which quantities need a
+figure; it never ships the figure.** APEX ships no budgets for anybody's
+project, and a threshold in a playbook would be a universal value the repository
+specifically refuses to carry. And **sections 11 and 13 of each one are not a
+disclaimer**: what needs a device and what the playbook cannot establish are
+the reason the other eleven sections can be trusted.
+
+`Fixtures/ReferenceApplication` is the project they describe. It declares an
+architecture policy, a design system, lifecycle contracts, capabilities,
+budgets and a release policy at once, carries eight documented defects, and has
+a corrected candidate materialised by `scripts/reference-candidate.sh`. Its
+README is the answer key.
+[Documentation/engineering/reference-application.md](Documentation/engineering/reference-application.md)
+records what each of eleven commands reported before and after, and every
+figure in it is asserted by `Tests/ApexTests/ReferenceApplicationTests.swift`,
+so the document cannot drift from the binary.
+
+**Do not use it as a model project.** Nine of its files are deliberately wrong.
+
+## What a gate reads, and what that means
+
+`apex certify gate` runs none of the engines it judges. It reads reports the
+caller names — `--audit-report`, `--design-report`,
+`--accessibility-report`, `--performance-report`, `--capability-report` — and a
+caller who hands in a clean report for a dirty tree gets a pass. There is no
+signature and no chain of custody on a report; what is enforced is the path
+being recorded, `maximumEvidenceAgeHours` measured from the file's modification
+time, and `source_correspondence` requiring a clean tree at the candidate's
+revision. The supported shape is one CI job producing the reports and the gate
+from one checkout. Nothing in the agent layer can reach any of it:
+`apex_release_blockers` takes a stage, not a document. Say it that way round,
+and read
+[Documentation/agent/security-review-round-09.md](Documentation/agent/security-review-round-09.md)
+before writing a sentence about what a certification proves.
+
+Every report path resolves against the **working directory**, the same as
+`--output` writes it.
+
 ## Privacy and secrets
 
 - Never print, log or commit a secret. Not in a report, an error, a URL or a
@@ -605,9 +651,9 @@ the record, and "prepared" is the word for the rest.
 - A gate you have never seen fail is not a gate. Break what it watches, watch it
   go red, then restore the file **from a copy you made**, never with
   `git checkout -- <path>`, which throws away uncommitted work.
-  `./scripts/mutation-tests.sh` does this for fifty-seven bypasses — six in
-  Sentinel, eight in the performance engine, eleven in Experience, eight in
-  Design, four in Ecosystem, ten in Certification, seven in the agent layer,
+  `./scripts/mutation-tests.sh` does this for sixty-two bypasses — six in
+  Sentinel, nine in the performance engine, eleven in Experience, eight in
+  Design, five in Ecosystem, thirteen in Certification, seven in the agent layer,
   one in the Markdown boundary, one in the terminal boundary and one in the
   spawner — and it refuses to count a
   mutation that did not compile or a filter that selected no test: a zero-test
@@ -647,6 +693,10 @@ source file gets counted twice.
 
 ## What not to do
 
+- Do not add a playbook runtime, an `apex playbook` command or a playbook
+  module. The playbooks are documents.
+- Do not put a number in a playbook that APEX would not measure.
+- Do not treat `Fixtures/ReferenceApplication` as an example of good practice.
 - Do not add a dependency without an ADR.
 - Do not introduce a plugin system
   ([ADR 0004](Documentation/decisions/0004-no-plugin-system.md)).

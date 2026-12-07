@@ -293,10 +293,10 @@ bounded and refuses anything outside the project root.
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
 - For a change to Sentinel, to the performance engine, to the design engine or
   to the capability engine, `./scripts/mutation-tests.sh` as well. It breaks
-  each of fifty-seven guards — six in Sentinel, eight in Velocity and
-  Efficiency, eleven in Experience, eight in Design, four in Ecosystem, ten in
-  Certification, seven in the agent layer, one in the Markdown boundary, one in
-  the terminal boundary and one in the spawner — and fails if the suite
+  each of sixty-two guards — six in Sentinel, nine in Velocity and
+  Efficiency, eleven in Experience, eight in Design, five in Ecosystem, thirteen
+  in Certification, seven in the agent layer, one in the Markdown boundary, one
+  in the terminal boundary and one in the spawner — and fails if the suite
   does not go red. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its
@@ -381,3 +381,55 @@ Android or KMP check (both are discovered and verified not at all, and a
 placeholder that returns success would be the worst possible change), and a
 pinned container digest invented from a local image id (this host cannot
 produce a registry digest; see ADR 0010).
+
+## The playbooks and the reference application
+
+Three playbooks in `Documentation/playbooks/`: a social feed, short-form video,
+a fitness and health session. Load **one**. They are documents over existing
+commands — no playbook runtime, no `apex playbook`, no new module — and the two
+mistakes to avoid are putting a number in one that APEX would not measure, and
+reading sections 11 and 13 (what needs a device, what it cannot establish) as a
+disclaimer rather than as the reason the rest can be trusted.
+
+`Fixtures/ReferenceApplication` is Trailmark, an invented activity tracker
+declaring all of it at once with eight documented defects, and
+`scripts/reference-candidate.sh` materialises the correction.
+`Documentation/engineering/reference-application.md` records what eleven
+commands reported before and after, and
+`Tests/ApexTests/ReferenceApplicationTests.swift` asserts every figure in it.
+**It is not a model project**: nine of its files are deliberately wrong.
+
+Round 09 added no module. It found five defects in APEX by using APEX, four of
+them in paths that had unit tests and had never been run through the CLI: three
+`certify gate` report readers looking for keys no command writes, a
+`performance_budgets` requirement with no flag to supply its evidence, an
+`Info.plist` array key matched on presence rather than on its members, a
+trace-derived budget refused at load, and a reproducibility gate that went red
+on elapsed real time. The lesson that generalises is the fourth bullet of
+"Before you say it works": a unit test is not the CLI.
+
+**A gate reads reports the caller names.** `apex certify gate` runs none of the
+engines it judges: `--audit-report`, `--design-report`,
+`--accessibility-report`, `--performance-report` and `--capability-report` are
+paths, with no signature and no chain of custody, and a clean report for a dirty
+tree passes. What is enforced is the recorded path,
+`maximumEvidenceAgeHours` against the file's modification time, and
+`source_correspondence` requiring a clean tree. Nothing in the agent layer can
+reach any of it. Read
+`Documentation/agent/security-review-round-09.md` before writing a sentence
+about what a certification proves. Every report path resolves against the
+**working directory**.
+
+**An evidence age bound plus a committed timestamp is a time bomb.** A candidate
+document with a fixed `recordedAt` passes a 24-hour bound on the day it is
+written and fails the day after, with nothing in the repository having changed —
+which is how `Examples/certify-gate-production.txt` flipped from PASS to FAIL
+between rounds. Both the capture script and the candidate materialiser now stamp
+the timestamps at the moment of the cut, each with a guard that fails when the
+rewrite matches nothing.
+
+**The agent layer needs `Skills/` on disk.** From a checkout that is invisible;
+from a downloaded binary, `apex agent install`, `uninstall`, `status` and the
+skills half of `doctor` all fail. That is a packaging requirement, recorded in
+`Documentation/certification/apex-cli-policy.md`, not a reason to embed the
+skills in the executable — which would be an ADR.
