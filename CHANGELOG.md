@@ -10,7 +10,7 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Ten rounds of work, all unreleased: the universal foundation that made APEX
+Eleven rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
 Velocity and Efficiency, the measurement engine beside both, APEX
 Experience, which reads interaction evidence APEX did not record, APEX
@@ -20,6 +20,102 @@ platform integrations and its on-device models, APEX Certification, which
 judges whether a build is allowed out, and the APEX agent layer, which hands
 all of it to a coding agent without letting one run anything, and one round
 that added nothing and used all of it on an application instead.
+
+### Added — networking and distributed systems
+
+No new module: networking extends `ApexExperience`, because a request is
+something an interaction did and the trace format, the byte budget, the
+structural validation, the redaction and the clock discipline were already
+there. Fifteen targets, fifteen layers and 143 forbidden edges, unchanged
+([ADR 0028](Documentation/decisions/0028-network-evidence-boundary.md)).
+
+- **Twenty-four network event kinds** and a `NetworkAttributes` value nested
+  under `EventAttributes`. There is no URL, host or query field in it, and
+  adding one is an ADR: a query string carries credentials, session tokens and
+  identifiers, and a trace is a file that gets committed and pasted into
+  tickets. Producers record a path-shaped `endpoint`, a `scheme`, and a
+  `cacheKeyDigest` they computed, so a cache-isolation violation names a digest
+  and two owner tokens rather than two accounts.
+- **Seven contract policies and twenty-six opt-in invariants** on
+  `ScenarioContract.network`: HTTP semantics and idempotency, timeout budgets
+  and cancellation, retry amplification and circuit breakers, cache freshness,
+  isolation and coalescing, stream heartbeat, backoff, resumption and offsets,
+  bounded offline queues, and transport security with redirect safety. Every
+  field is `nil` or `false` until the project declares it, and an invariant
+  nothing declares is never evaluated — which the CLI reports as
+  `Evaluated: 0` and says in those words is not a pass.
+- **Ten derived metrics** with validated denominators. Latencies pair a
+  `request.sent` with the response to its own attempt and summarise
+  nearest-rank; an empty denominator is `unavailable` with its reason rather
+  than a ratio; a response with no byte count is not counted as zero. The
+  producer's own bandwidth estimate is carried as `external_tool` /
+  `mobile_application`, which is the only honest label for a figure APEX did
+  not derive.
+- **Structural validation of network fields** under the existing
+  `invalid_network_field` and `missing_resource_id` codes: a response with no
+  status, a status outside 100–599, a request with no method, a cache event
+  with no key digest, a redirect with no target scheme, a stream event naming
+  no stream.
+- **A deterministic fault simulator**: a `VirtualClock`, a seeded sequence and
+  eleven faults — retry storms, cancellation during backoff, duplicate
+  requests with a lost response, stale and cross-user caches, out-of-order
+  streams, reconnection loops, queue overflow, redirect credential leakage,
+  partition and recovery, and `clean`, which is the negative control and must
+  violate nothing. The same fault and seed produce the same bytes.
+- **`apex network inspect`, `validate` and `simulate`.** `validate` is a
+  filtered view over the same `LifecycleVerifier`, in the shape of `apex
+  reliability`, and its document says the invariants outside the view were
+  evaluated and are not in it. `simulate`'s exit code is **inverted**: the
+  named fault's own violation is the expected result, so a simulator whose
+  scenarios have stopped reproducing their defects exits 1 instead of reading
+  as clean.
+- **`Skills/apex-network/`**, the eleventh skill. Skills are discovered from
+  disk, so the installer, `uninstall`, `status` and `doctor` needed no change.
+- **`Fixtures/NetworkProject`** declares four contracts and four traces that
+  violate nothing, and **`Fixtures/BrokenNetworkProject`** declares the same
+  shape and fires twenty-five invariants, 31 audit findings and exit 1. The
+  clean one is the control that matters: a contract suite that failed
+  everything would be worthless and nothing else in the suite could tell.
+- **No new Sentinel rule.** `experience.lifecycle-violation` goes to version 2
+  and now reports the network invariants too, which is how a network violation
+  reaches `apex audit`. Nothing in the agent layer gained a surface, and it
+  still cannot run anything.
+- **Ten mutation controls**, 84 in the harness.
+
+### Fixed — four network invariants judged the wrong event
+
+Found by running the new fixtures through the CLI, which is the fourth bullet
+of "Before you say it works". All four had unit tests and all four were wrong
+about which event answers the question.
+
+- **A total timeout budget ran to an operation's first terminal event**, so the
+  failure that caused a retry ended the measurement and no retried operation
+  could exceed its budget. It runs to the last one.
+- **A stream resumption satisfied every reconnection before it**, so one
+  resumption late in a session answered for every drop that had restarted
+  delivery. It is bounded by the next drop or reconnection.
+- **`requireTerminalEvent` accepted any `stream.interrupted`**, but an
+  interruption followed by a reconnection is not an ending: a stream whose
+  trace simply stops had said nothing about how it finished. The last recorded
+  event must be terminal.
+- **The heartbeat window closed at the first terminal event**, so a stream that
+  dropped early and then went silent for eighty seconds was never measured.
+  Every gap measured is already between two recorded events, so the truncation
+  only hid evidence.
+
+Two more, both narrower: a request sent to follow a redirect was judged as a
+retry of the 3xx that caused it, which made every redirect-following client
+violate `http.retry-after-non-retryable-status`; and a stream resuming *at* the
+last offset delivered was reported as a regression, which made every correct
+resumption a violation.
+
+### Fixed — the accounting gate named its reason
+
+`scripts/test-accounting.sh` let an unparseable XUnit report out as a Python
+traceback. It failed closed, which was the right direction, but the line CI
+would quote was a stack trace rather than the fact: "the accounting could not
+read its input" and "the counts did not reconcile" are different findings. It
+now exits 3 naming the file and the parse error.
 
 ### Fixed — evidence integrity (P0)
 

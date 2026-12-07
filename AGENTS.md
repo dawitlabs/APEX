@@ -740,11 +740,14 @@ Every report path resolves against the **working directory**, the same as
 - A gate you have never seen fail is not a gate. Break what it watches, watch it
   go red, then restore the file **from a copy you made**, never with
   `git checkout -- <path>`, which throws away uncommitted work.
-  `./scripts/mutation-tests.sh` does this for sixty-two bypasses — six in
-  Sentinel, nine in the performance engine, eleven in Experience, eight in
-  Design, five in Ecosystem, thirteen in Certification, seven in the agent layer,
-  one in the Markdown boundary, one in the terminal boundary and one in the
-  spawner — and it refuses to count a
+  `./scripts/mutation-tests.sh` does this for every guard it knows — Sentinel,
+  the performance engine, Experience, Design, Ecosystem, Certification, the
+  agent layer, evidence integrity, reliability, networking, the concurrency
+  check's own negative control, the Markdown boundary, the terminal boundary
+  and the spawner. Count them with
+  `grep -c 'if selected ' scripts/mutation-tests.sh`, never from a sentence
+  here: the figure in this paragraph was stale by twenty-two for three rounds.
+  It refuses to count a
   mutation that did not compile or a filter that selected no test: a zero-test
   mutation run is an invalid control, not a pass.
 

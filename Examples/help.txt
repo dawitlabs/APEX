@@ -33,6 +33,7 @@ COMMANDS
   intelligence Validate declared on-device model metadata and its imported measurements
   evidence     Read a report's envelope, and whether it is evidence about this release
   reliability  Retry, deadline and durable-record invariants over an interaction trace
+  network      HTTP, cache, stream and queue invariants, and a deterministic fault simulator
   certify      Inspect a built artifact and gate a release against a stage policy
   context      Write the engineering context document a coding agent reads
   checkpoint   Record or read a structured handoff for the next session

@@ -17,6 +17,7 @@ Claude Code
   create                 .claude/skills/apex-experience/SKILL.md
   create                 .claude/skills/apex-master/SKILL.md
   create                 .claude/skills/apex-native/SKILL.md
+  create                 .claude/skills/apex-network/SKILL.md
   create                 .claude/skills/apex-performance/SKILL.md
   create                 .claude/skills/apex-sentinel/SKILL.md
   create                 .claude/skills/apex-verification/SKILL.md
@@ -31,6 +32,7 @@ Codex CLI
   create                 .agents/skills/apex-experience/SKILL.md
   create                 .agents/skills/apex-master/SKILL.md
   create                 .agents/skills/apex-native/SKILL.md
+  create                 .agents/skills/apex-network/SKILL.md
   create                 .agents/skills/apex-performance/SKILL.md
   create                 .agents/skills/apex-sentinel/SKILL.md
   create                 .agents/skills/apex-verification/SKILL.md

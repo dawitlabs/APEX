@@ -610,7 +610,7 @@
               "id" : "experience.lifecycle-violation",
               "name" : "ExperienceLifecycleViolation",
               "properties" : {
-                "apexRuleVersion" : 1,
+                "apexRuleVersion" : 2,
                 "category" : "configuration",
                 "tags" : [
                   "configuration"

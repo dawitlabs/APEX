@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex experience contracts --invariants
-Lifecycle invariants (40)
+Lifecycle invariants (66)
 
   lifecycle.interaction-terminal-missing  [high]
     An interaction started and never committed or cancelled
@@ -204,8 +204,7 @@ Lifecycle invariants (40)
     An operation ran past its deadline and completed anyway
     An operation.completed past the declared deadline with no operation.timed_out recorded. A product that honours its own deadline stops; one that completes late has a deadline nothing enforces.
     needs: an operation contract with deadline.requireTimeoutEventPastDeadline
-    - Established from events the application emitted. It is evidence of what the application recorded, not of what Every invariant is opt-in. One a contract does not declare is never evaluated, and a scenario with no contract is reported as such rather than as a pass.
-the framework, the operating system or the hardware did.
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
   persistence.terminal-missing  [high]
     A durable write began and neither committed nor was interrupted
     A persistence.began with no persistence.committed and no persistence.interrupted for the same recordID. Neither event is a silence, and silence is the state a reader would otherwise have to guess about.
@@ -238,6 +237,172 @@ the framework, the operating system or the hardware did.
     A metric the contract requires was not derivable from the scenario's events, because an event the definition needs is missing.
     needs: requiredMetrics
     - A missing measurement is never recorded as zero. This invariant exists so that an incomplete recording cannot pass a gate on the strength of having no bad numbers in it.
+  http.unsafe-method-retried-unkeyed  [critical]
+    A method whose effect may repeat was retried with no idempotency key
+    An attempt carrying POST or PATCH was retried, and no attempt of that operation carries an idempotencyKey. Repeating one of those is specified to be able to apply the effect again, so without a key nothing lets the server recognise the second one.
+    needs: network.http.requireIdempotencyKeyForUnsafeMethods
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A key present is not a key honoured. Whether the server deduplicated on it is the server's behaviour, which APEX does not read.
+    - Nothing here establishes what the server received, what it stored or what it returned to anybody else.
+  http.retry-after-non-retryable-status  [high]
+    An attempt was retried after a status the contract does not retry
+    A request.sent followed a response.received whose status class is not in the contract's retryableStatuses. Repeating a request the server answered 400 sends the same wrong request again.
+    needs: network.http.retryableStatuses
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - HTTPStatusClass.mayAnswerDifferentlyUnretried is advisory and does not decide this. The contract's list does, because a 409 is retryable on a collaborative document and not on a payment.
+  http.correlation-missing  [medium]
+    A request carries no correlation identifier
+    A request.sent with no correlationID. Without one, a user's report of a failure cannot be joined to the server's own record of it.
+    needs: network.http.requireCorrelationID
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - An identifier present in the trace is not an identifier the server logged, and APEX never prints its value.
+  http.method-not-allowed  [high]
+    A method the contract does not allow was sent
+    A request.sent whose method is absent from the contract's allowedMethods. A screen that suddenly sends DELETE is worth a verdict even when the server refuses it.
+    needs: network.http.allowedMethods
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Nothing here establishes what the server received, what it stored or what it returned to anybody else.
+  timeout.budget-exceeded  [high]
+    One operation spent more than its total budget across every attempt
+    From the first request.sent to the operation's terminal event, across attempts and the backoff between them, exceeded totalBudgetNanoseconds. An operation can honour a per-attempt deadline five times over and still keep the user waiting.
+    needs: network.timeouts.totalBudgetNanoseconds
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Measured between two events on one clock domain. An operation whose attempts span two clocks is inconclusive rather than decided.
+    - The budget is the owner's figure. APEX ships none.
+  timeout.cancellation-not-propagated  [high]
+    A request was sent after its operation was cancelled
+    A request.sent for an operation that had already recorded operation.cancelled. This is the cancellation-during-backoff defect: the sleep returns, the retry fires, and nothing consulted the cancelled state.
+    needs: network.timeouts.requireCancellationPropagation
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Ordered inside one clock domain. A cancellation and a send on two clocks have no established ordering and are reported as inconclusive.
+  timeout.response-after-cancellation  [medium]
+    A response arrived after its operation was cancelled
+    A response.received for an operation that had recorded operation.cancelled. Weaker evidence than a sent request, because a response already in flight can legitimately arrive, which is why it is a separate opt-in.
+    needs: network.timeouts.forbidResponseAfterCancellation
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A response arriving is not a response acted on. Whether the client applied it is not established by this event.
+  amplification.requests-above-policy  [high]
+    One operation sent more requests than the contract allows
+    The count of request.sent for one operationID exceeded maximumRequestsPerOperation. A retry ceiling of three and a redirect chain of five is nine requests, and that is the figure the dependency feels.
+    needs: network.amplification.maximumRequestsPerOperation
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Counted from request.sent events. A trace a byte budget truncated holds fewer of them than the producer emitted, so this under-reports rather than over-reports.
+  amplification.circuit-not-opened  [high]
+    Consecutive failures reached the threshold and the client kept sending
+    The contract's circuitBreakerAfterConsecutiveFailures consecutive failures were recorded with no intervening success and no circuit.opened. Every client's retry policy being individually reasonable is how a failing dependency receives several times the traffic it was already failing to serve.
+    needs: network.amplification.circuitBreakerAfterConsecutiveFailures
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - This checks that the client stopped, not that a circuit breaker exists in the code. APEX reads no source here.
+    - Consecutive is counted over the scenario's recorded failures in one clock domain, which is not necessarily every failure the client saw.
+  amplification.request-while-circuit-open  [medium]
+    A request was sent while the circuit was open
+    A request.sent between circuit.opened and the circuit.closed after it. A breaker that opens and keeps sending is a log line.
+    needs: network.amplification.forbidRequestsWhileCircuitOpen
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A deliberate probe is the normal way a breaker decides to close again. A product that probes declares this invariant off, or records the probe as a half-open transition.
+  cache.stale-beyond-lifetime  [medium]
+    A cache entry was served past the freshness lifetime it declared
+    A cache.stale.served or cache.hit whose ageNanoseconds exceeds its own freshnessLifetimeNanoseconds. Serving stale on purpose is a feature, which is why this is opt-in.
+    needs: network.cache.forbidStaleBeyondFreshnessLifetime
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Both figures come from the event. APEX ships no freshness lifetime and computes no expiry of its own.
+    - An entry served stale is not an entry the user saw as wrong. Whether staleness was visible is a product question.
+  cache.revalidation-missing  [medium]
+    A stale entry was served and never revalidated
+    A cache.stale.served with no later cache.revalidated and no conditional request.sent for the same cacheKeyDigest. Stale-while-revalidate without the revalidate is a cache that never updates.
+    needs: network.cache.requireRevalidationAfterStaleServe
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Bounded by the scenario. A revalidation the producer performed after the recording stopped is invisible here, which is why the producer's knownGaps are reported beside this.
+  cache.owner-mismatch  [critical]
+    One cache entry was used under two owners
+    One cacheKeyDigest read under one account or session and read again under another, with no transfer between them. A cache keyed without the account is how one user is served another user's data, and it is invisible in every test run by one user.
+    needs: a network cache policy with ownerScope account or session
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Owner identifiers are compared in memory and printed only as a stable token, so a report naming this violation does not name the accounts.
+    - A shared key for genuinely public data is reported too. That is why the scope is declared per contract rather than assumed.
+  cache.coalescing-missing  [medium]
+    Two concurrent attempts for one key each sent their own request
+    Two request.sent events for one cacheKeyDigest overlapping between a first send and its response, with neither marked coalesced. The duplicate work a cache is supposed to prevent.
+    needs: network.cache.requireCoalescing
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Overlap is read from timestamps in one clock domain. Two sends the producer recorded on different clocks are reported as inconclusive rather than paired.
+  stream.heartbeat-overdue  [medium]
+    An open stream recorded nothing for longer than its heartbeat interval
+    The gap between consecutive recorded events on one open stream exceeded maximumHeartbeatIntervalNanoseconds. The silence a half-open connection produces, which looks exactly like a quiet one.
+    needs: network.streams.maximumHeartbeatIntervalNanoseconds
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - The interval is the owner's figure, not the protocol's. APEX ships none.
+    - A gap in the recording and a gap in the traffic are indistinguishable here. The producer's knownGaps are reported beside this.
+  stream.reconnect-backoff-decreasing  [high]
+    Successive reconnections waited less than the ones before them
+    The gap from an interruption to the reconnection after it shrank, beyond the declared jitter tolerance. A reconnection loop hammering a server that has just failed.
+    needs: network.streams.requireNonDecreasingReconnectBackoff
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - The weakest honest form of 'it backs off': it holds for exponential, linear and jittered schedules alike, and APEX prescribes none of them.
+    - Paired inside one clock domain; a reconnection and the interruption before it on two clocks are inconclusive.
+  stream.resumption-missing  [high]
+    A stream reconnected without resuming
+    A stream.reconnected with no stream.resumed after it. A stream that reconnects and starts from the beginning replays everything; one that starts from now loses whatever arrived in between.
+    needs: network.streams.requireResumptionAfterReconnect
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A stream.resumed is the client's claim that it asked to resume from a position. Whether the server honoured the position is the server's behaviour.
+  stream.offset-regression  [high]
+    A stream delivered a position it had already passed
+    A stream.message or stream.resumed whose streamOffset is at or below one already delivered on the same stream. Duplicate or out-of-order delivery, which after a resumption is the commonest form of it.
+    needs: network.streams.requireMonotonicOffsets
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A duplicate delivery is not a duplicate effect. Whether the client applied the message twice depends on its own deduplication, which this does not read.
+  stream.terminal-missing  [medium]
+    A stream opened and neither closed nor dropped
+    A stream.opened with no stream.closed and no stream.interrupted inside the scenario, so a silence is never read as a healthy connection.
+    needs: network.streams.requireTerminalEvent
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A scenario that was cut short while the stream was legitimately open produces this too, which is why the producer's knownGaps are reported beside it.
+  queue.overflow-unaccounted  [high]
+    A queue was filled to its capacity and nothing was recorded leaving it
+    A queue.enqueued whose queueDepth reached the queueCapacity the events declare, with no queue.dropped and no queue.flushed after it. An unbounded queue on a device is a memory leak with a sync feature attached.
+    needs: network.queue.requireBoundedQueue
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - The capacity comes from the events. APEX supplies none, and an enqueue carrying no queueCapacity is inconclusive rather than unbounded.
+  queue.drop-reason-missing  [high]
+    Work left the queue for no recorded reason
+    A queue.dropped with no queueDropReason, or one recording 'unknown'. Work that disappeared cannot be explained to the user whose work it was.
+    needs: network.queue.requireDropReason
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A reason recorded is the producer's classification of its own drop, not an independent account of where the work went.
+  queue.drop-forbidden  [critical]
+    Work was dropped from a queue the contract allows no drops from
+    Any queue.dropped at all, for a queue whose contents are the user's own unsynchronised work.
+    needs: network.queue.forbidDrop
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A drop the producer did not record is invisible. Absence of this violation is not evidence that nothing was lost.
+  transport.cleartext-request  [critical]
+    A request was recorded on a plaintext transport
+    A request.sent, connection.established or stream.opened whose transportSecurity is cleartext, or whose scheme cannot be encrypted. The event-level counterpart to the platform configuration the static rules read.
+    needs: network.security.forbidCleartext
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - An event recording neither transportSecurity nor a scheme is inconclusive, never compliant: a producer that omits both has established nothing about the connection.
+    - A transportSecurity of tls is the producer's claim. APEX verified no certificate, no chain and no pinned key.
+  transport.credential-forwarded-across-origin  [critical]
+    A redirect carried the client's credential to another origin
+    A redirect.followed with credentialForwarded and redirectCrossOrigin both true. A credential handed to a host the user never authenticated to is a credential disclosed, and the redirect was chosen by whoever controls the first host.
+    needs: network.security.forbidCredentialForwardingAcrossOrigin
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - Both fields are the producer's judgement: APEX holds no host and cannot compare two origins it never saw. A client that does not record the fEvery invariant is opt-in. One a contract does not declare is never evaluated, and a scenario with no contract is reported as such rather than as a pass.
+ields reports nothing here, which is not a pass.
+    - The credential's value never enters a trace and is never printed.
+  transport.redirect-downgrade  [critical]
+    A redirect moved from an encrypted scheme to a plaintext one
+    A redirect.followed whose redirectFromScheme is https or wss and whose redirectToScheme is http or ws.
+    needs: network.security.forbidSchemeDowngradeOnRedirect
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - A redirect with no redirectFromScheme recorded is inconclusive: a downgrade needs both ends to be decided.
+  transport.redirect-chain-above-policy  [medium]
+    An attempt followed more redirects than the contract allows
+    A redirect.followed whose redirectDepth exceeds maximumRedirects. A chain nobody bounded is a request amplifier and, with a cooperating server, a loop.
+    needs: network.security.maximumRedirects
+    - Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did.
+    - The depth is read from the event, never counted from repetitions, for the same reason an attempt number is: a truncated trace holds fewer events than the producer emitted.
 
 
 $ echo $?

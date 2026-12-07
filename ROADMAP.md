@@ -305,6 +305,71 @@ check into `ApexSwift`.
   [ADR 0013](Documentation/decisions/0013-lexical-source-analysis-boundary.md)
   refused the lexical route.
 
+## Shipped — networking and distributed systems
+
+No new module, for the reasons in
+[ADR 0028](Documentation/decisions/0028-network-evidence-boundary.md): a
+request is something an interaction did, so networking extends
+`ApexExperience` the way reliability did. Fifteen targets, fifteen layers and
+143 forbidden edges, all unchanged.
+
+- Twenty-four network event kinds and a `NetworkAttributes` value with
+  twenty-seven optional fields, none of which is a URL, a host or a query
+  string — because a query string carries credentials and a trace is a file
+  that gets committed.
+- Seven contract policies on `ScenarioContract` and twenty-six opt-in
+  invariants: HTTP semantics and idempotency, timeout budgets and
+  cancellation, retry amplification and circuit breakers, cache freshness,
+  isolation and coalescing, stream heartbeat, backoff, resumption and offsets,
+  bounded offline queues, and transport security with redirect safety.
+- Ten derived metrics with validated denominators, nearest-rank latency
+  percentiles paired per attempt, and the producer's own bandwidth estimate
+  carried as `external_tool` / `mobile_application` rather than relabelled as
+  something APEX measured.
+- A deterministic fault simulator over a virtual clock and a seeded sequence:
+  eleven faults, one of them the `clean` negative control, each targeting a
+  named invariant. `apex network simulate` exits 1 when the expected violation
+  does **not** fire, because a simulator whose scenarios have stopped
+  reproducing their defects must not read as a clean run.
+- `apex network inspect`, `validate` and `simulate`, and
+  `Skills/apex-network/` as the eleventh skill.
+- `Fixtures/NetworkProject` (four contracts, four traces, zero violations) and
+  `Fixtures/BrokenNetworkProject` (the same shape, twenty-five invariants
+  fired, 31 audit findings).
+- Four defects found by running the new fixtures through the CLI rather than
+  through a unit test: a total budget measured to an operation's first terminal
+  event, a stream resumption that satisfied every earlier reconnection, an
+  interruption counted as an ending, and a heartbeat window truncated at the
+  first interruption. All four had unit tests and all four were wrong about
+  which event answers the question.
+- Ten mutation controls, 84 in the harness, including one per fixed defect.
+
+## Next — what Round 11 deliberately did not build
+
+- **No real-transport integration test.** The brief allowed controlled local
+  ones. A loopback server proves the test harness can talk to itself; every
+  invariant here is a judgement over recorded events, and the simulator makes
+  each one fail on demand without a port, a timeout or a flake. If a future
+  round adds a transport, the test belongs beside it and must be labelled as
+  the one thing in the suite that opens a socket.
+- **No TLS, certificate-chain or pinning verification.** That needs a
+  handshake APEX does not perform. The configuration half already ships as
+  four Sentinel rules.
+- **No distributed-consistency property.** Nothing establishes
+  linearizability, serializability, exactly-once delivery or partition
+  tolerance, and a rule claiming to would be the worst possible change.
+- **No URL, host or query field**, and adding one is an ADR.
+- **No twelfth MCP tool.** Network findings reach an agent through
+  `experience.lifecycle-violation` in the audit the context document already
+  reads, so the agent layer gained no new surface and still cannot run
+  anything.
+- **No bandwidth, radio or battery model.** The producer's estimate is carried
+  and labelled; APEX computes no rate of its own and has no rate unit.
+- **Trailmark was not extended** with network declarations, for the same
+  reason Round 10 left it alone:
+  `Documentation/engineering/reference-application.md` asserts exact figures
+  for eleven commands and extending it means regenerating those.
+
 ## Next — what Round 10 deliberately did not build
 
 - **No signature system.** `authenticated` is declared and never produced.

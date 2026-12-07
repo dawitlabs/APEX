@@ -9,7 +9,7 @@ $ /workspace/.build/debug/apex agent doctor /tmp/<temporary>/AgentDemo --home /t
 a present directory is not a working integration: run 'apex agent status' for what APEX installed, and the client's own command to confirm it connects
 apex agent doctor
 
-  skills                 ok             10 skills, each declaring a name matching its directory and a description
+  skills                 ok             11 skills, each declaring a name matching its directory and a description
   claude-code            not-on-path    claude is not on PATH, so APEX cannot tell whether it is installed
   codex                  not-on-path    codex is not on PATH, so APEX cannot tell whether it is installed
   server-command         unresolvable   'apex' is not on PATH; pass --command with an absolute path, or install apex on PATH

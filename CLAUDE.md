@@ -114,7 +114,7 @@ annotations say in the specification itself that they must not be trusted.
 not an authorization**, and no prompt is ever stored because a prompt can carry
 a credential. And **a configuration file that parses is not a working
 integration**: Claude Code 2.1.337 was observed connecting to the server and
-Codex 0.174.0 discovering all ten skills, while Codex's MCP registration is
+Codex 0.174.0 discovering all ten skills that existed then, while Codex's MCP registration is
 configuration-validated only — say which client established what. Read
 [ADR 0023](Documentation/decisions/0023-agent-authorization-boundary.md),
 [ADR 0024](Documentation/decisions/0024-agent-context-engine.md) and
@@ -147,6 +147,37 @@ before writing a sentence about what a trace establishes. APEX's own repository
 declares no `.apex/experience.json`, because it has no interactions: both
 Experience rules correctly report `not_applicable` on it, and the demonstration
 lives in `Fixtures/InteractionProject`, whose audit genuinely fails.
+
+Networking is the fourth kind of evidence `ApexExperience` reads, and it is
+there rather than in a sixteenth target because a request is something an
+interaction did: the trace format, the byte budget, the structural validation,
+the redaction and the clock discipline already exist in that module. There is
+no `ApexNetwork`, and adding one is an ADR
+([ADR 0028](Documentation/decisions/0028-network-evidence-boundary.md)). Six
+things follow and getting any of them wrong is the characteristic mistake.
+**APEX opens no socket**: it resolves no name, performs no handshake and reads
+no packet, so a `transportSecurity: tls` field is the application's claim about
+its own client and never an observed handshake. **No event carries a URL**, and
+there is no URL, host or query field in `NetworkAttributes`, because a query
+string carries credentials and a trace is a file that gets committed — a
+cache-isolation violation names a digest and two owner tokens, never two
+accounts. **Nothing defaults**: no timeout, retry ceiling, backoff curve,
+jitter factor, heartbeat interval, redirect limit, queue bound or freshness
+lifetime is shipped for anybody, APEX included, so `Evaluated: 0` means nothing
+was asked. **An undecidable invariant is inconclusive with the missing field
+named**: a request recording neither a scheme nor a transport is not a secure
+request and not a cleartext one, and an attacker who omits a field must not
+thereby make a violation read as clean. **A simulation is not evidence about an
+application**: `apex network simulate` judges generated events against APEX's
+own contract, its traces declare `synthetic`, and its exit code is inverted
+because the named fault's violation is the expected result. And **no new
+Sentinel rule exists**: `experience.lifecycle-violation` reports these too,
+which is how a network violation reaches `apex audit`. Read
+[Documentation/network/limitations.md](Documentation/network/limitations.md)
+before writing a sentence about what a network reading establishes. APEX
+declares no network policy, so both Experience rules stay `not_applicable` on
+it; `Fixtures/NetworkProject` is the clean demonstration and
+`Fixtures/BrokenNetworkProject` fires twenty-five invariants.
 
 `ApexDesign` is the other module that reads evidence APEX did not produce, and
 its own characteristic mistake is overstating what a declaration establishes.
@@ -339,12 +370,12 @@ bounded and refuses anything outside the project root.
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
 - For a change to Sentinel, to the performance engine, to the design engine or
   to the capability engine, `./scripts/mutation-tests.sh` as well. It breaks
-  each of seventy-four guards — six in Sentinel, nine in Velocity and
+  each of eighty-four guards — six in Sentinel, nine in Velocity and
   Efficiency, eleven in Experience, eight in Design, five in Ecosystem, thirteen
   in Certification, seven in the agent layer, seven in evidence integrity, four
-  in reliability, one in the concurrency check's own negative control, one in
-  the Markdown boundary, one in the terminal boundary and one in the spawner —
-  and fails if the suite does not go red. Count them with
+  in reliability, ten in networking, one in the concurrency check's own negative
+  control, one in the Markdown boundary, one in the terminal boundary and one in
+  the spawner — and fails if the suite does not go red. Count them with
   `grep -c 'if selected ' scripts/mutation-tests.sh` rather than from this
   sentence, which is prose and goes stale. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
@@ -364,7 +395,7 @@ same approach for a new gate.
 
 ## Skills
 
-Ten, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
+Eleven, each a directory with `SKILL.md` carrying YAML frontmatter with `name` and
 `description`, which is the installed skill layout. `apex agent install` writes
 them into whichever directory the client reads, from `Skills/` rather than from
 the binary, so there is one copy to edit:
@@ -392,6 +423,9 @@ the binary, so there is one copy to edit:
   *Not checked* throughout.
 - `Skills/apex-agent/` — the agent layer itself: the context document,
   checkpoints, the eleven MCP tools, the installer.
+- `Skills/apex-network/` — HTTP semantics, deadlines and cancellation, retry
+  amplification, cache freshness and isolation, stream lifecycle, offline
+  queues, transport security, and the deterministic fault simulator.
 
 Install any of them by copying the directory into `~/.claude/skills/`, or run
 `apex agent install --claude`.
