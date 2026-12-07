@@ -21,8 +21,14 @@ import Testing
 /// power loss, `fsync` ordering, a device's write cache, or any mobile
 /// filesystem: the process is not killed, the kernel is not involved beyond
 /// ordinary file calls, and no barrier is tested. A crash between the write
-/// and the rename is modelled by returning early, which is what a portable
-/// test can do honestly.
+/// and the rename is modelled by returning early.
+///
+/// ``ProcessRecoveryTests`` is the stronger version of the same two
+/// strategies, where a child process really is killed with SIGKILL between the
+/// two writes. It does not supersede this file — the invariants and metrics
+/// here are driven over a much longer sequence than a killed child can record
+/// — and it does not reach durability either, for the same reason: surviving
+/// SIGKILL is not surviving power loss.
 ///
 /// Everything happens inside a ``TemporaryDirectory`` and nothing outside it
 /// is touched.
