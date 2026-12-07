@@ -357,7 +357,7 @@ extension Commands {
         var notes: [String]
     }
 
-    private func loadTrace(path: String, options: ExperienceOptions) throws -> LoadedTrace {
+    func loadTrace(path: String, options: ExperienceOptions) throws -> LoadedTrace {
         let location = try ProjectLocation(path: path)
         guard let filePath = options.filePath else {
             // One trace, one report: the declared traces are a policy input,

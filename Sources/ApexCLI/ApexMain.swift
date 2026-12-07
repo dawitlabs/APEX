@@ -28,6 +28,7 @@ struct ApexMain {
         "ecosystem": [],
         "intelligence": ["metrics"],
         "evidence": [],
+        "reliability": ["metrics", "invariants"],
         "certify": ["save"],
         "context": [],
         "checkpoint": [],
@@ -58,6 +59,7 @@ struct ApexMain {
         "ecosystem": ["format", "output", "component", "platform", "capability"],
         "intelligence": ["format", "output"],
         "evidence": ["format", "output", "report", "component", "expect-digest"],
+        "reliability": ["format", "output", "file", "producer"],
         "certify": [
             "format", "output", "stage", "candidate", "policy", "file",
             "expect-composition", "approved-framework", "audit-report",
@@ -81,6 +83,7 @@ struct ApexMain {
         "ecosystem": ["list", "inspect", "validate"],
         "intelligence": ["inspect", "validate"],
         "evidence": ["inspect", "validate"],
+        "reliability": ["inspect", "validate"],
         "certify": ["plan", "inspect", "import", "gate", "report"],
         "checkpoint": ["create", "inspect"],
         "mcp": ["serve", "tools"],
@@ -428,6 +431,27 @@ struct ApexMain {
                     return try await commands.intelligenceValidate(path: path, options: options)
                 default:
                     return try await commands.intelligenceInspect(path: path, options: options)
+                }
+            case "reliability":
+                let options = Commands.ExperienceOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    filePath: input.value("file"),
+                    producer: input.value("producer"),
+                    save: false,
+                    showMetrics: input.boolean("metrics"),
+                    showInvariants: input.boolean("invariants"),
+                    scenarios: nil,
+                    events: nil,
+                    seed: nil,
+                    redact: false
+                )
+                switch subcommand {
+                case "validate":
+                    return try commands.reliabilityValidate(path: path, options: options)
+                default:
+                    return try commands.reliabilityInspect(path: path, options: options)
                 }
             case "evidence":
                 let options = Commands.EvidenceOptions(

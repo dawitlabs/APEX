@@ -464,7 +464,15 @@ public enum EvidenceCorrespondence {
     ) -> EvidenceTrust {
         if declared == .synthetic { return .synthetic }
         guard !legacy else { return .producerAsserted }
-        let mismatched = fields.contains { $0.outcome == .mismatched }
+        // Only an *identity* mismatch collapses trust. Completion is not an
+        // identity: a run that stopped early is still evidence about this
+        // project, this revision and these inputs, and whether its
+        // incompleteness blocks a requirement is that requirement's business.
+        // Folding it in here made the reference application's own audit —
+        // partial because one policy rule had no evidence to read — drop to
+        // producer_asserted and fail a mandatory gate about four unrelated
+        // rules that had all run clean.
+        let mismatched = fields.contains { $0.outcome == .mismatched && $0.field != .completion }
         let projectMatched = fields.first { $0.field == .project }?.outcome == .matched
         guard !mismatched, projectMatched else { return .producerAsserted }
         let payloadMatched = fields.first { $0.field == .payload }?.outcome == .matched

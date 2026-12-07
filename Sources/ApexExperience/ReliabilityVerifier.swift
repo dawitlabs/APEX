@@ -54,7 +54,11 @@ extension LifecycleVerifier {
                 return lhs.sequence < rhs.sequence
             }
         let outcomeAfterLastAttempt = group.events.first { event in
-            guard event.kind.isOperationTerminal, let lastAttempt else { return false }
+            guard event.kind.isOperationTerminal else { return false }
+            // No start and no retry in this group: the terminal event is all
+            // there is, and it is the outcome. An operation whose only
+            // recorded event is its completion has reported one.
+            guard let lastAttempt else { return true }
             guard event.clockID == lastAttempt.clockID else { return false }
             return event.sequence > lastAttempt.sequence
         }

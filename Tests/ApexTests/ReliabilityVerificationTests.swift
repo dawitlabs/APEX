@@ -138,6 +138,18 @@ struct ReliabilityVerificationTests {
         #expect(violations(verification, InvariantCatalogue.retryExhaustedSilently.id).count == 1)
     }
 
+    @Test("An operation whose only recorded event is its outcome has reported one")
+    func terminalWithoutAnAttemptEventIsAnOutcome() throws {
+        // A late response applied under a new operation id records a
+        // completion and nothing else. Reading that as "spent its budget and
+        // said nothing" was a defect the demonstration fixture exposed.
+        let verification = Self.verify([
+            Self.event("e1", .operationCompleted, at: 10, sequence: 1, attempt: 3),
+        ], Self.contract(retry: RetryPolicy(maximumAttempts: 3)))
+        #expect(violations(verification, InvariantCatalogue.retryExhaustedSilently.id).isEmpty)
+        #expect(verification.evaluatedInvariants.contains(InvariantCatalogue.retryExhaustedSilently.id))
+    }
+
     @Test("A retry carrying no attempt leaves the budget undecided rather than satisfied")
     func retryWithNoAttemptIsUndecided() throws {
         // The trace validator calls this a defect in the producer. The

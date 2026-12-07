@@ -467,6 +467,17 @@ extension Commands {
         func assess(_ kind: ExternalEvidenceKind, _ relative: String, _ object: [String: Any]) async {
             var scoped = expectation
             scoped.declaredPayloadDigest = candidate.referencedEvidence[kind.rawValue]
+            // Each report stamps the identity of the policy *it* evaluated: an
+            // audit stamps the Sentinel policy, a design audit the design
+            // document, a capability report the capability policy. The gate
+            // reads the Sentinel policy out of the configuration and reads
+            // none of the others, so for every other kind there is nothing to
+            // compare against and the field says so. Comparing a design
+            // report's policy against the Sentinel policy's identity was a
+            // guaranteed mismatch over two unrelated documents, which made
+            // the reference application's design_checks requirement
+            // unsatisfiable.
+            if kind != .audit { scoped.policyID = nil }
             let observed = await hasher.digest(of: URL(fileURLWithPath: relative).standardizedFileURL)
             assessments.append(EvidenceCorrespondence.assess(
                 kind: kind.rawValue,

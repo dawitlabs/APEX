@@ -454,11 +454,19 @@ public enum CertificationEvaluator {
                 )
             }
 
+            // An aborted run is refused whatever the requirement asks: a run
+            // that was abandoned part-way says nothing reliable about what it
+            // did do. A *partial* run is different, and the distinction took a
+            // real case to find. A requirement naming four rules checks those
+            // four rules' own outcomes; refusing it because a fifth rule
+            // nobody asked about reported not_executed is the kind of
+            // over-strict gate that gets worked around. A policy that needs a
+            // complete run says so by declaring 'completion'.
             let completion = assessment.correspondence(.completion)
-            if assessment.envelope.completion == .partial || assessment.envelope.completion == .aborted {
+            if assessment.envelope.completion == .aborted {
                 return result(
                     .incomplete,
-                    "the \(kind.rawValue) report records a run that was \(assessment.envelope.completion.rawValue), so what it did not do established nothing",
+                    "the \(kind.rawValue) report records a run that was aborted, so nothing in it is a complete account of anything",
                     provenance: .imported
                 )
             }

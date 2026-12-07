@@ -1,0 +1,139 @@
+{
+  "apexVersion": "0.1.0",
+  "declaredProvenance": "recorded",
+  "generatedAt": "2026-12-01T09:00:00Z",
+  "limitations": [
+    "A fixture. These events describe no real session, and no device was involved.",
+    "The shape is what a producer would record: every event is the application's own account of what it did, never an observation of the operating system, the network stack or the filesystem.",
+    "A persistence.committed event means an application believes a write is durable. Nothing establishes that bytes would survive power loss."
+  ],
+  "producer": {
+    "name": "example-ios-instrumentation",
+    "notes": [
+      "Hand-written fixture for APEX's own demonstration."
+    ],
+    "version": "1.0.0"
+  },
+  "scenarios": [
+    {
+      "clocks": [
+        {
+          "id": "monotonic",
+          "kind": "monotonic"
+        }
+      ],
+      "contractID": "sync",
+      "environment": {
+        "buildMode": "release",
+        "deviceClass": "phone",
+        "notes": [
+          "Hand-written fixture. No device was involved and no network was taken away."
+        ],
+        "platform": "ios",
+        "platformVersion": "18.2"
+      },
+      "events": [
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "deadlineNanoseconds": 30000000000,
+          "id": "u1",
+          "idempotencyKey": "order-88-a1b2",
+          "kind": "operation.started",
+          "operationID": "sync.upload.order-88",
+          "sequence": 1,
+          "timestampNanoseconds": 0
+        },
+        {
+          "attempt": 1,
+          "clockID": "monotonic",
+          "failureCategory": "unavailable",
+          "failureReason": "the request could not reach the host",
+          "id": "u2",
+          "kind": "operation.failed",
+          "operationID": "sync.upload.order-88",
+          "sequence": 2,
+          "timestampNanoseconds": 1200000000
+        },
+        {
+          "attempt": 2,
+          "clockID": "monotonic",
+          "id": "u3",
+          "idempotencyKey": "order-88-a1b2",
+          "kind": "operation.retried",
+          "operationID": "sync.upload.order-88",
+          "sequence": 3,
+          "timestampNanoseconds": 3200000000
+        },
+        {
+          "attempt": 2,
+          "clockID": "monotonic",
+          "failureCategory": "unavailable",
+          "failureReason": "the request could not reach the host",
+          "id": "u4",
+          "kind": "operation.failed",
+          "operationID": "sync.upload.order-88",
+          "sequence": 4,
+          "timestampNanoseconds": 4400000000
+        },
+        {
+          "attempt": 3,
+          "clockID": "monotonic",
+          "id": "u5",
+          "idempotencyKey": "order-88-a1b2",
+          "kind": "operation.retried",
+          "operationID": "sync.upload.order-88",
+          "sequence": 5,
+          "timestampNanoseconds": 4700000000
+        },
+        {
+          "attempt": 3,
+          "clockID": "monotonic",
+          "id": "u6",
+          "idempotencyKey": "order-88-a1b2",
+          "kind": "operation.completed",
+          "operationID": "sync.upload.order-88",
+          "sequence": 6,
+          "timestampNanoseconds": 6100000000
+        },
+        {
+          "attempt": 3,
+          "clockID": "monotonic",
+          "id": "u7",
+          "idempotencyKey": "order-88-a1b2",
+          "kind": "operation.completed",
+          "note": "the server's late response to attempt 2 arrived after attempt 3 had been applied",
+          "operationID": "sync.upload.order-88-replay",
+          "sequence": 7,
+          "timestampNanoseconds": 6400000000
+        },
+        {
+          "clockID": "monotonic",
+          "id": "p1",
+          "kind": "persistence.began",
+          "recordID": "order-88",
+          "sequence": 8,
+          "timestampNanoseconds": 6500000000
+        },
+        {
+          "clockID": "monotonic",
+          "failureCategory": "interrupted",
+          "failureReason": "the application was suspended mid-write",
+          "id": "p2",
+          "kind": "persistence.interrupted",
+          "recordID": "order-88",
+          "sequence": 9,
+          "timestampNanoseconds": 6600000000
+        }
+      ],
+      "knownGaps": [
+        "A retry performed inside a networking client, with no event emitted for it, would not appear in a trace of this shape."
+      ],
+      "notes": [],
+      "scenarioID": "sync.upload",
+      "title": "Uploading a queued order after the network returns"
+    }
+  ],
+  "schemaVersion": 1,
+  "traceID": "sync-reliability-001"
+}

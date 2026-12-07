@@ -14,6 +14,7 @@ public struct SwiftAdapter: EcosystemAdapter {
         [
             SwiftSyntaxCheck.descriptor,
             SwiftTypeCheck.descriptor,
+            SwiftConcurrencyCheck.descriptor,
             SwiftPMChecks.manifestDescriptor,
             SwiftPMChecks.buildDescriptor,
             SwiftPMChecks.testDescriptor,
@@ -42,6 +43,8 @@ public struct SwiftAdapter: EcosystemAdapter {
             return await SwiftSyntaxCheck().run(context: context)
         case SwiftTypeCheck.checkID:
             return await SwiftTypeCheck().run(context: context)
+        case SwiftConcurrencyCheck.checkID:
+            return await SwiftConcurrencyCheck().run(context: context)
         case SwiftPMChecks.manifestCheckID:
             return await SwiftPMChecks().runManifest(context: context)
         case SwiftPMChecks.buildCheckID:
