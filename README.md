@@ -924,7 +924,9 @@ page. Six product-shape playbooks —
 [social feed, short-form video, messaging, fitness, audio streaming and
 productivity](Documentation/design/playbooks/README.md) — list the contracts
 worth declaring for each shape; they are advisory and APEX ships none of their
-values.
+values. Three of those shapes also have an engineering playbook in
+[Documentation/playbooks/](Documentation/playbooks/README.md), which points back
+here for the declarations rather than restating them.
 
 ## Native platform capabilities
 
@@ -1597,7 +1599,11 @@ The guides: [installation](Documentation/agent/installation.md),
 [workflows](Documentation/agent/workflows.md),
 [the context schema](Documentation/agent/context-schema.md),
 [the checkpoint schema](Documentation/agent/checkpoint-schema.md),
-[the threat model](Documentation/agent/threat-model.md).
+[the threat model](Documentation/agent/threat-model.md),
+[model validation](Documentation/agent/model-validation.md) — the seven stages
+between "the configuration parses" and "a model completed an engineering task",
+four of which are unverified — and
+[the Round 09 security review](Documentation/agent/security-review-round-09.md).
 
 ## Example output
 
@@ -1756,7 +1762,7 @@ Status:   PASSED  (3 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 establi
 
 Project inventory
   kinds:              android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
-  components:         14
+  components:         16
     gradle:Fixtures/AndroidLikeProject gradle_build (kotlin, 0 sources)
     gradle:Fixtures/AndroidLikeProject/app android_application (kotlin, 3 sources)
     gradle:Fixtures/AndroidLikeProject/core android_library (kotlin, 1 sources)
@@ -1765,16 +1771,18 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 216 sources)
+    swiftpm:.                          swift_package (swift, 217 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
+    swiftpm:Fixtures/ReferenceApplication swift_package (swift, 9 sources)
+    swiftpm:Fixtures/ReferenceApplicationCorrection/overlay swift_package (swift, 4 sources)
     swiftpm:Fixtures/ReleaseCandidateProject swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 169
-  test sources:       66  (files, not tests)
+  production sources: 180
+  test sources:       69  (files, not tests)
   unclassified:       6
-  manifests:          24
+  manifests:          26
 
 Environment capabilities
   missing                  android.build-tools
@@ -1801,12 +1809,12 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 210 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 210 discovered, 210 attempted, 210 passed, 0 failed, 0 skipped
+      All 211 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 211 discovered, 211 attempted, 211 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 15 of 210 discovered Swift files were type-checked; 195 were skipped with a reason recorded.
-      files: 210 discovered, 15 attempted, 15 passed, 0 failed, 195 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 15 of 211 discovered Swift files were type-checked; 196 were skipped with a reason recorded.
+      files: 211 discovered, 15 attempted, 15 passed, 0 failed, 196 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
       Manifest declares 15 targets (ApexAgent, ApexBenchmark, ApexCLI, ApexCertification, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
@@ -1817,7 +1825,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             54 test source files discovered (files, not tests)
+             55 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -2131,7 +2139,7 @@ Verdict:   FAILED  (7 blocker(s), 0 waived, 7 requirement(s))
 
 Requirements
   FAIL         native_tests_executed  (mandatory)
-      the newest test evidence was recorded 862.5 hours ago, over the 168-hour bound this requirement declares
+      the newest test evidence was recorded <evidence-age> hours ago, over the 168-hour bound this requirement declares
   INCONCLUSIVE no_failed_tests  (mandatory)
       every test record reports 0 failures and none reports a test that ran, so no test existed to fail
       evidence: imported
@@ -2508,6 +2516,10 @@ it to a public issue.
 | [Certification](Documentation/certification/README.md) | Six pages: the five subcommands, the release policy and its eighteen requirements, the candidate schema, the Apple and Android lanes, artifact inspection and the archive safety model, CI integration, and every limitation on one page |
 | [Decisions](Documentation/decisions/) | Twenty-one ADRs, including why there are no dependencies, no score, no plugin system, no platform version figures, no model parser and no decoded binary manifest |
 | [Building](Documentation/development/building.md) | Native and container workflows, the test suite, negative controls, the mutation table |
+| [Playbooks](Documentation/playbooks/README.md) | Three engineering playbooks — a social feed, short-form video, a fitness and health session: the architecture, the native implementation, the failure scenarios, which command judges what, and what needs a device |
+| [The reference application](Documentation/engineering/reference-application.md) | What eleven commands report on one project before and after a correction, with the eight defects named |
+| [Adoption and cost](Documentation/engineering/developer-experience.md) | The measured cost of every command, the context document's size, and the adoption friction found and dealt with |
+| [Commercial pilot plan](Documentation/engineering/commercial-pilot.md) | How APEX would be adopted on one authorized commercial repository. Nothing in it has been executed |
 | [AGENTS.md](AGENTS.md) | Engineering contract for AI coding agents |
 
 ## For AI coding agents

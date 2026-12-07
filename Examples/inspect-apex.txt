@@ -12,11 +12,11 @@ APEX 0.1.0 — inventory of APEX
   git:   <branch> @ <revision>
 
 Observed
-  manifests:            24
+  manifests:            26
   lockfiles:            0
   gradle wrappers:      1
 
-Components (14)
+Components (16)
   gradle:Fixtures/AndroidLikeProject
     classification: gradle_build
     ecosystem:      kotlin
@@ -79,7 +79,7 @@ Components (14)
     build systems:  swiftpm
     languages:      kotlin, swift
     platforms:      unknown
-    sources:        156 production, 54 test, 6 unclassified
+    sources:        156 production, 55 test, 6 unclassified
   swiftpm:Fixtures/FailingTestsPackage
     classification: swift_package
     ecosystem:      swift
@@ -94,6 +94,20 @@ Components (14)
     languages:      swift
     platforms:      unknown
     sources:        1 production, 1 test, 0 unclassified
+  swiftpm:Fixtures/ReferenceApplication
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      swift
+    platforms:      unknown
+    sources:        8 production, 1 test, 0 unclassified
+  swiftpm:Fixtures/ReferenceApplicationCorrection/overlay
+    classification: swift_package
+    ecosystem:      swift
+    build systems:  swiftpm
+    languages:      swift
+    platforms:      unknown
+    sources:        3 production, 1 test, 0 unclassified
   swiftpm:Fixtures/ReleaseCandidateProject
     classification: swift_package
     ecosystem:      swift
@@ -117,34 +131,34 @@ Components (14)
     sources:        1 production, 1 test, 0 unclassified
 
 Inferred classification
-  production sources:   169
-  test sources (files): 66
+  production sources:   180
+  test sources (files): 69
   unclassified sources: 6
-  by language:          java: 1, kotlin: 18, swift: 222
+  by language:          java: 1, kotlin: 18, swift: 236
 
-Manifests (24)
+Manifests (26)
   Fixtures/AndroidLikeProject/app/build.gradle.kts
   Fixtures/AndroidLikeProject/app/src/main/AndroidManifest.xml
   Fixtures/AndroidLikeProject/core/build.gradle.kts
   Fixtures/AndroidLikeProject/core/src/main/AndroidManifest.xml
-  … 20 more
+  … 22 more
 
 Gradle wrappers (1)
   Fixtures/KotlinOnlyProject/gradle/wrapper/gradle-wrapper.properties → https://services.gradle.org/distributions/gradle-8.6-bin.zip
 
-Production sources (169)
+Production sources (180)
   Fixtures/AndroidLikeProject/app/src/main/kotlin/com/example/androidlike/MainActivity.kt [kotlin]
   Fixtures/AndroidLikeProject/core/src/main/kotlin/com/example/core/Repository.kt [kotlin]
   Fixtures/BrokenEcosystemProject/Sources/Features.swift [swift]
   Fixtures/EcosystemAndroidProject/app/src/main/kotlin/com/example/sessions/SessionSync.kt [kotlin]
-  … 165 more
+  … 176 more
 
-Test sources (66)
+Test sources (69)
   Fixtures/AndroidLikeProject/app/src/androidTest/kotlin/com/example/androidlike/MainActivityInstrumentedTest.kt [kotlin]
   Fixtures/AndroidLikeProject/app/src/test/kotlin/com/example/androidlike/GreetingTest.kt [kotlin]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveSwiftTestingTests.swift [swift]
   Fixtures/FailingTestsPackage/Tests/FailingTestsPackageTests/DefectiveTests.swift [swift]
-  … 62 more
+  … 65 more
 
 Unclassified sources (6)
   Examples/instrumentation/AndroidComposeInstrumentation.kt [kotlin]
@@ -153,12 +167,12 @@ Unclassified sources (6)
   Fixtures/KotlinSources/SyntaxInvalid.kt [kotlin]
   … 2 more
 
-Excluded directories (12)
+Excluded directories (14)
   .apex
   .build
   .git
   Fixtures/BrokenDesignSystem/.apex
-  … 8 more
+  … 10 more
 
 Notes
   - Source classification is inferred from directory layout and file names; it is not read from any build system.

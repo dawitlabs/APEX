@@ -17,7 +17,13 @@ set -uo pipefail
 APEX="${APEX_BINARY:-/workspace/.build/debug/apex}"
 REPO="${APEX_REPO:-/workspace}"
 WORK="$(mktemp -d)"
-trap 'rm -rf "${WORK}"' EXIT
+RC_CANDIDATE="${REPO}/Fixtures/ReleaseCandidateProject/.apex/release-candidate.json"
+restore() {
+    rm -rf "${WORK}"
+    [[ -f "${WORK}.candidate" ]] && mv "${WORK}.candidate" "${RC_CANDIDATE}"
+    return 0
+}
+trap restore EXIT
 
 CHECK=0
 [[ "${1:-}" == "--check" ]] && CHECK=1
@@ -57,6 +63,12 @@ heading() {
 # git revision each run recorded. An interaction trace's own byte count is
 # exempt: it is a committed file, so the figure is deterministic, and blanking
 # it made a true number read as a defect.
+#
+# The age of a fixture's evidence is replaced for the same reason the revision
+# is: the fixture's recordedAt is a fixed instant, so "recorded N hours ago"
+# grows with real time and the gate goes red roughly every half hour, including
+# on the commit that regenerated it. The bound it is compared against, and the
+# FAIL it produces, are kept exactly as captured.
 #
 # The revision is real evidence, and it is replaced anyway because keeping it
 # makes --check unsatisfiable rather than strict: a capture that names the
@@ -101,6 +113,7 @@ normalize() {
         -e 's/in [0-9]+\.[0-9]+ \([0-9.]+\) seconds/in <duration>/g' \
         -e 's/after [0-9]+\.[0-9]+ seconds/after <duration>/g' \
         -e 's/\(([0-9]+\.[0-9]+)s\)/(<duration>)/g' \
+        -e 's/recorded [0-9]+\.[0-9]+ hours ago/recorded <evidence-age> hours ago/g' \
         "${file}.normalized"
     mv "${file}.normalized" "${file}"
 }
@@ -392,6 +405,25 @@ capture ecosystem-help.txt "${APEX}" --help intelligence
 RC="${REPO}/Fixtures/ReleaseCandidateProject"
 RC_BROKEN="${REPO}/Fixtures/BrokenReleaseCandidate"
 
+# The clean candidate's evidence is stamped an hour old for the capture, and the
+# committed file is put back immediately afterwards.
+#
+# Three of its requirements declare maximumEvidenceAgeHours, which is measured
+# from the candidate's own recordedAt. A committed timestamp therefore ages:
+# certify-gate-production.txt was captured as a PASS and flipped to FAIL the day
+# the 24-hour bound elapsed, with nothing in the repository having changed. A
+# capture whose outcome depends on the date it is read is not reproducible, and
+# normalizing the printed figure hides the flip rather than preventing it.
+#
+# BrokenReleaseCandidate is deliberately left alone: its evidence is meant to be
+# stale, every bound it declares is already exceeded, and its FAIL is therefore
+# stable. Its printed elapsed figure is normalized.
+[[ -L "${RC_CANDIDATE}" ]] && { echo "${RC_CANDIDATE} is a symlink; sed -i would replace it" >&2; exit 1; }
+cp "${RC_CANDIDATE}" "${WORK}.candidate"
+RC_STAMP="$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)"
+sed -i -E "s/\"(generatedAt|startedAt|finishedAt|recordedAt)\": \"[^\"]*\"/\"\\1\": \"${RC_STAMP}\"/" "${RC_CANDIDATE}"
+grep -q "${RC_STAMP}" "${RC_CANDIDATE}" || { echo "no timestamp was stamped in ${RC_CANDIDATE}; its evidence would age" >&2; exit 1; }
+
 heading certify-plan.txt "What genuine native verification would take, and what this host can actually do. Seventeen steps, each with its blocker, its owner, its commands and whether it costs money. Nothing is installed and nothing is dispatched; the command always exits 0."
 capture certify-plan.txt "${APEX}" certify plan "${RC}"
 
@@ -409,6 +441,8 @@ capture certify-inspect-refused.txt "${APEX}" certify inspect "${RC}/artifacts/l
 
 heading certify-help.txt "The certify help, generated from the binary."
 capture certify-help.txt "${APEX}" --help certify
+
+mv "${WORK}.candidate" "${RC_CANDIDATE}"
 
 heading experience-authorization.txt "The authorization contract: a grant used and then withdrawn is verified; a route with no grant, a withdrawn consent spent afterwards and one account's grant used for another are three critical violations, with both account identifiers hashed."
 capture experience-authorization.txt "${APEX}" experience validate "${FIXTURE}" --file "${FIXTURE}/traces/authorization-verified.json"
