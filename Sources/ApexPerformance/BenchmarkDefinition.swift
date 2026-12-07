@@ -363,9 +363,9 @@ public struct BenchmarkSuite: Codable, Sendable, Equatable {
             guard budgetIDs.insert(budget.id).inserted else {
                 throw ApexError.configurationInvalid(reason: "performance budget id '\(budget.id)' is declared more than once")
             }
-            guard seen.contains(budget.benchmark) else {
+            guard seen.contains(budget.benchmark) || budget.traceDerivedBenchmark else {
                 throw ApexError.configurationInvalid(
-                    reason: "performance budget '\(budget.id)' names benchmark '\(budget.benchmark)', which this suite does not declare"
+                    reason: "performance budget '\(budget.id)' names benchmark '\(budget.benchmark)', which this suite does not declare. A budget on a scenario measured by 'apex experience measure' declares traceDerivedBenchmark: true, because a trace-derived scenario has no executable to declare"
                 )
             }
         }

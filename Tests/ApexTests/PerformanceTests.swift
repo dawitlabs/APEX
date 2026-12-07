@@ -308,6 +308,35 @@ struct BenchmarkDefinitionTests {
         #expect(suite.limits == .default)
     }
 
+    @Test("A budget naming a benchmark the suite does not declare is refused")
+    func budgetWithoutItsBenchmark() {
+        let json = """
+        {"schemaVersion":1,"benchmarks":[],"budgets":[{"id":"b","benchmark":"scenario.one",
+        "metric":"time.elapsed.wall","unit":"seconds","maximum":0.2}]}
+        """
+        #expect(throws: ApexError.self) { try BenchmarkSuite.decode(from: Data(json.utf8)) }
+    }
+
+    @Test("A trace-derived budget needs no benchmark definition, because a scenario has no executable")
+    func traceDerivedBudgetLoads() throws {
+        // The documented workflow: 'apex experience measure' writes a run whose
+        // result id is the scenario id, and a budget names that scenario. The
+        // scenario has no executable, so it cannot be a benchmark definition,
+        // and without the opt-in the suite refused the budget at load and the
+        // workflow could not be used at all.
+        let json = """
+        {"schemaVersion":1,"benchmarks":[],"budgets":[{"id":"b","benchmark":"scenario.one",
+        "metric":"time.elapsed.wall","unit":"seconds","maximum":0.2,
+        "traceDerivedBenchmark":true}]}
+        """
+        let suite = try BenchmarkSuite.decode(from: Data(json.utf8))
+        #expect(suite.budgets.count == 1)
+        #expect(suite.budgets[0].traceDerivedBenchmark)
+        // Nothing is loosened: the suite declares no benchmark of that id, so a
+        // run carrying no such result still leaves the budget unsatisfied.
+        #expect(suite.benchmark(id: "scenario.one") == nil)
+    }
+
     @Test("An absolute executable path is refused")
     func absoluteExecutable() {
         let definition = PerformanceFixtures.definition(executable: "/usr/bin/true")

@@ -104,6 +104,15 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
     /// budget is, and 'apex benchmark gate --shared-only' enforces only the
     /// ones that travel.
     public var machineSpecific: Bool
+    /// True when the sample comes from `apex experience measure` rather than
+    /// from a workload this suite declares.
+    ///
+    /// A trace-derived scenario has no executable, so it cannot be a benchmark
+    /// definition, and the suite would otherwise refuse the budget for naming a
+    /// benchmark nobody declared. Nothing is loosened by the flag: the gate
+    /// still reports `not_satisfied_missing_evidence` when no run carries a
+    /// result with this id, so a typo fails rather than passes.
+    public var traceDerivedBenchmark: Bool
     public var note: String?
 
     public init(
@@ -122,6 +131,7 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
         requiredEnvironment: BudgetEnvironmentRequirement? = nil,
         failureBehavior: BudgetFailureBehavior = .fail,
         machineSpecific: Bool = false,
+        traceDerivedBenchmark: Bool = false,
         note: String? = nil
     ) {
         self.id = id
@@ -139,6 +149,7 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
         self.requiredEnvironment = requiredEnvironment
         self.failureBehavior = failureBehavior
         self.machineSpecific = machineSpecific
+        self.traceDerivedBenchmark = traceDerivedBenchmark
         self.note = note
     }
 
@@ -159,6 +170,7 @@ public struct PerformanceBudget: Codable, Sendable, Equatable {
         requiredEnvironment = try container.decodeIfPresent(BudgetEnvironmentRequirement.self, forKey: .requiredEnvironment)
         failureBehavior = try container.decodeIfPresent(BudgetFailureBehavior.self, forKey: .failureBehavior) ?? .fail
         machineSpecific = try container.decodeIfPresent(Bool.self, forKey: .machineSpecific) ?? false
+        traceDerivedBenchmark = try container.decodeIfPresent(Bool.self, forKey: .traceDerivedBenchmark) ?? false
         note = try container.decodeIfPresent(String.self, forKey: .note)
     }
 
