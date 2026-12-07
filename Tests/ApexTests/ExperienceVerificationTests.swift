@@ -1343,7 +1343,10 @@ struct ExperienceCLITests {
         #expect(result.standardOutput.text.contains("interaction.commit.latency"))
         #expect(result.standardOutput.text.contains("trace_derived"))
         let everything = result.standardOutput.text + result.standardError.text
-        #expect(everything.contains("None is a host-process, device or frame measurement"))
+        #expect(everything.contains("None of these is a host-process, device or frame measurement"))
+        // The catalogue is no longer all trace_derived, so the note must name
+        // the one metric that is not rather than generalise over all 35.
+        #expect(everything.contains("one, network.bandwidth.estimate, is external_tool"))
     }
 
     @Test("validate without --file is a usage error")
