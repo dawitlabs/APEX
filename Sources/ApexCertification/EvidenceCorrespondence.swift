@@ -213,7 +213,7 @@ public struct EvidenceAssessment: Codable, Sendable, Equatable {
 /// says it is.** There is no signature anywhere in this path: whoever supplied
 /// the digest could have computed it over bytes they also supplied, and an
 /// unsigned JSON document holding hashes is not trustworthy for holding them
-/// ([ADR 0025](Documentation/decisions/0025-evidence-trust-model.md)).
+/// ([ADR 0027](Documentation/decisions/0027-evidence-trust-model.md)).
 ///
 /// ## Why filesystem modification time is used nowhere here
 ///

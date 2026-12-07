@@ -72,6 +72,11 @@ public struct TraceRecorder: Sendable {
         phase: LifecyclePhase? = nil,
         visibility: VisibilityState? = nil,
         failureReason: String? = nil,
+        failureCategory: FailureCategory? = nil,
+        attempt: Int? = nil,
+        deadlineNanoseconds: Int64? = nil,
+        recordID: String? = nil,
+        idempotencyKey: String? = nil,
         attributes: EventAttributes? = nil,
         note: String? = nil
     ) -> String? {
@@ -93,6 +98,11 @@ public struct TraceRecorder: Sendable {
             phase: phase,
             visibility: visibility,
             failureReason: failureReason,
+            failureCategory: failureCategory,
+            attempt: attempt,
+            deadlineNanoseconds: deadlineNanoseconds,
+            recordID: recordID,
+            idempotencyKey: idempotencyKey,
             attributes: attributes,
             note: note
         ))

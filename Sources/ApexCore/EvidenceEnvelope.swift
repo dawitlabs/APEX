@@ -19,7 +19,7 @@ import Foundation
 /// and so that adding signature verification later is a new producer rather
 /// than a new vocabulary. APEX holds no keys, verifies no signatures, and
 /// ships no in-toto, SLSA or Sigstore support
-/// ([ADR 0025](Documentation/decisions/0025-evidence-trust-model.md)).
+/// ([ADR 0027](Documentation/decisions/0027-evidence-trust-model.md)).
 public enum EvidenceTrust: String, Codable, Sendable, CaseIterable {
     /// Authored by hand or generated as a fixture. It demonstrates a shape and
     /// establishes nothing about any run.

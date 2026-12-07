@@ -11,7 +11,7 @@ import Foundation
 /// lives in `ApexCore` beside the artifact hasher, and only the CLI calls it.
 /// Neither the rule engine nor the certification gate can: they do not hold a
 /// process runner, and the identity reaches them as a value
-/// ([ADR 0025](Documentation/decisions/0025-evidence-trust-model.md)).
+/// ([ADR 0027](Documentation/decisions/0027-evidence-trust-model.md)).
 ///
 /// ## What the digest is, exactly
 ///

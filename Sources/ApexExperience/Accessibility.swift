@@ -607,7 +607,7 @@ public struct AccessibilityReport: Codable, Sendable, Equatable {
     /// the tool that computes one. Absent on a report written by an APEX older
     /// than this field, and a reader classifies that as legacy evidence rather
     /// than filling the fields in from whatever it is being compared against
-    /// ([ADR 0025](Documentation/decisions/0025-evidence-trust-model.md)).
+    /// ([ADR 0027](Documentation/decisions/0027-evidence-trust-model.md)).
     public var evidence: EvidenceEnvelope?
     public var limitations: [String]
 

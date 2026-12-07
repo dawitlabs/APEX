@@ -512,12 +512,25 @@ public enum LifecycleVerifier {
             state.evaluated(reentry)
             var terminalEvent: InteractionEvent?
             for event in group.events {
-                if let terminal = terminalEvent,
-                   event.kind == .operationStarted || event.kind == .operationSuperseded {
+                // A retry reopens the operation, which is the one legitimate
+                // way work continues after a terminal event: started, failed,
+                // retried, completed is a successful retry and not a defect.
+                if event.kind == .operationRetried {
+                    terminalEvent = nil
+                    continue
+                }
+                let reopens = event.kind == .operationStarted || event.kind == .operationSuperseded
+                // A second terminal event of a *different* kind with no retry
+                // between them is the same defect: a timeout followed by a
+                // completion is an answer to work that was declared over. Two
+                // completions are left to duplicateCompletion, which says so
+                // more precisely.
+                let contradicts = event.kind.isOperationTerminal && event.kind != terminalEvent?.kind
+                if let terminal = terminalEvent, reopens || contradicts {
                     state.violate(
                         reentry,
                         subject: group.subject,
-                        detail: "operation '\(group.subject)' reached \(terminal.kind.rawValue) and then recorded \(event.kind.rawValue)",
+                        detail: "operation '\(group.subject)' reached \(terminal.kind.rawValue) and then recorded \(event.kind.rawValue), with no operation.retried between them",
                         eventIDs: [terminal.id, event.id]
                     )
                     break
