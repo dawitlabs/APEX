@@ -92,6 +92,11 @@
         },
         {
           "from": "core",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexCore",
+          "to": "agent"
+        },
+        {
+          "from": "core",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexCore",
           "to": "cli"
         },
@@ -152,6 +157,11 @@
         },
         {
           "from": "discovery",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexDiscovery",
+          "to": "agent"
+        },
+        {
+          "from": "discovery",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexDiscovery",
           "to": "cli"
         },
@@ -204,6 +214,11 @@
           "from": "verification",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexVerification",
           "to": "reporting"
+        },
+        {
+          "from": "verification",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexVerification",
+          "to": "agent"
         },
         {
           "from": "verification",
@@ -262,6 +277,11 @@
         },
         {
           "from": "sentinel",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexSentinel",
+          "to": "agent"
+        },
+        {
+          "from": "sentinel",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexSentinel",
           "to": "cli"
         },
@@ -302,6 +322,11 @@
         },
         {
           "from": "swift",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexSwift",
+          "to": "agent"
+        },
+        {
+          "from": "swift",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexSwift",
           "to": "cli"
         },
@@ -339,6 +364,11 @@
           "from": "kotlin",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexKotlin",
           "to": "reporting"
+        },
+        {
+          "from": "kotlin",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexKotlin",
+          "to": "agent"
         },
         {
           "from": "kotlin",
@@ -397,6 +427,11 @@
         },
         {
           "from": "performance",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexPerformance",
+          "to": "agent"
+        },
+        {
+          "from": "performance",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexPerformance",
           "to": "cli"
         },
@@ -447,6 +482,11 @@
         },
         {
           "from": "benchmark",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexBenchmark",
+          "to": "agent"
+        },
+        {
+          "from": "benchmark",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexBenchmark",
           "to": "cli"
         },
@@ -489,6 +529,11 @@
           "from": "experience",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexExperience",
           "to": "reporting"
+        },
+        {
+          "from": "experience",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexExperience",
+          "to": "agent"
         },
         {
           "from": "experience",
@@ -537,6 +582,11 @@
         },
         {
           "from": "design",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexDesign",
+          "to": "agent"
+        },
+        {
+          "from": "design",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexDesign",
           "to": "cli"
         },
@@ -579,6 +629,11 @@
           "from": "ecosystem",
           "reason": "Package.swift does not list ApexReporting as a dependency of ApexEcosystem",
           "to": "reporting"
+        },
+        {
+          "from": "ecosystem",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexEcosystem",
+          "to": "agent"
         },
         {
           "from": "ecosystem",
@@ -627,6 +682,11 @@
         },
         {
           "from": "certification",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexCertification",
+          "to": "agent"
+        },
+        {
+          "from": "certification",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexCertification",
           "to": "cli"
         },
@@ -652,7 +712,37 @@
         },
         {
           "from": "reporting",
+          "reason": "Package.swift does not list ApexAgent as a dependency of ApexReporting",
+          "to": "agent"
+        },
+        {
+          "from": "reporting",
           "reason": "Package.swift does not list ApexCLI as a dependency of ApexReporting",
+          "to": "cli"
+        },
+        {
+          "from": "agent",
+          "reason": "Package.swift does not list ApexVerification as a dependency of ApexAgent",
+          "to": "verification"
+        },
+        {
+          "from": "agent",
+          "reason": "Package.swift does not list ApexSwift as a dependency of ApexAgent",
+          "to": "swift"
+        },
+        {
+          "from": "agent",
+          "reason": "Package.swift does not list ApexKotlin as a dependency of ApexAgent",
+          "to": "kotlin"
+        },
+        {
+          "from": "agent",
+          "reason": "Package.swift does not list ApexBenchmark as a dependency of ApexAgent",
+          "to": "benchmark"
+        },
+        {
+          "from": "agent",
+          "reason": "Package.swift does not list ApexCLI as a dependency of ApexAgent",
           "to": "cli"
         }
       ],
@@ -772,6 +862,15 @@
           "name": "reporting",
           "paths": [
             "Sources/ApexReporting"
+          ]
+        },
+        {
+          "modules": [
+            "ApexAgent"
+          ],
+          "name": "agent",
+          "paths": [
+            "Sources/ApexAgent"
           ]
         },
         {
