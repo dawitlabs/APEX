@@ -57,6 +57,16 @@ trap cleanup EXIT INT TERM
 
 MUTATED=()
 
+# The working tree as it was before anything was mutated.
+#
+# `git diff` was the wrong instrument for the restoration check: it cannot see
+# an untracked file, so an unrestored mutation in a new module would have gone
+# unreported, and it fails on work that was already uncommitted before the run.
+# `git status --porcelain` lists both, and comparing the before and after
+# answers the question actually being asked — did this run leave the tree as it
+# found it.
+TREE_BEFORE="$(git -C "$ROOT" status --porcelain -- Sources Tests)"
+
 # mutate <relative path> <python replacement expression>
 mutate() {
     local relative="$1" old="$2" new="$3"
@@ -693,6 +703,84 @@ if selected certification-terminal-escaping-bypassed; then
         "A value interpolated into a terminal line is no longer sanitized, so an artifact entry name or a project name can drive the reader terminal: clear the screen, move the cursor over a real count, open a hyperlink or write the clipboard."
 fi
 
+# --- the agent layer ----------------------------------------------------------
+#
+# Seven bypasses, each one a way to make APEX tell a coding agent something
+# untrue, or to let a model-generated request reach something it must not.
+
+if selected agent-root-confinement-removed; then
+    mutate Sources/ApexAgent/AgentScope.swift \
+        '        guard parts.count >= rootParts.count, Array(parts.prefix(rootParts.count)) == rootParts else {
+            return nil
+        }
+        return Array(parts.dropFirst(rootParts.count))' \
+        '        return Array(parts.dropFirst(min(rootParts.count, parts.count)))'
+    check agent-root-confinement-removed "AgentScopeTests|AgentProtocolTests" \
+        "Containment no longer holds, so an absolute path, a traversal and a symbolic link out of the project all resolve: a model-generated argument reads any file on the machine."
+fi
+
+if selected agent-unauthorized-execution-allowed; then
+    mutate Sources/ApexAgent/AgentScope.swift \
+        '    public init(root: URL, allowsExecution: Bool = false, limits: AgentLimits = .default) throws {' \
+        '    public init(root: URL, allowsExecution: Bool = true, limits: AgentLimits = .default) throws {'
+    check agent-unauthorized-execution-allowed "AgentScopeTests|AgentProtocolTests" \
+        "The scope defaults to allowing execution, so the one field that says whether a build or a benchmark may be spawned is on by default and no caller had to ask for it."
+fi
+
+if selected agent-owner-configuration-overwritten; then
+    mutate Sources/ApexAgent/AgentInstallation.swift \
+        '        guard let entry = recorded[key] else {
+            return PlannedChange(
+                url: url, label: key, action: .conflictExistingIntegration, kind: kind, contents: nil,
+                note: "a file is already here that APEX did not write; move it aside and run install again"
+            )
+        }
+        guard entry.hash == FindingFingerprint.hash(existing) else {
+            return PlannedChange(
+                url: url, label: key, action: .conflictOwnerModified, kind: kind, contents: nil,
+                note: "APEX wrote this file and it has been edited since; your edit is kept"
+            )
+        }' \
+        '        _ = recorded[key]'
+    check agent-owner-configuration-overwritten "AgentInstallTests" \
+        "Neither conflict is detected, so a skill file the developer wrote, and one APEX wrote and the developer then edited, are both overwritten by install."
+fi
+
+if selected agent-stale-evidence-marked-current; then
+    mutate Sources/ApexAgent/ContextEngine.swift \
+        '    public static func freshness(of recorded: String?, against tree: String?, exists: Bool) -> EvidenceFreshness {' \
+        '    public static func freshness(of recorded: String?, against tree: String?, exists: Bool) -> EvidenceFreshness {
+        if true { return .current }'
+    check agent-stale-evidence-marked-current "AgentContextTests" \
+        "Every stored run reports as current, so a verification recorded at another revision — or never recorded at all — is handed to an agent as the state of the tree in front of it."
+fi
+
+if selected agent-critical-findings-dropped; then
+    mutate Sources/ApexAgent/AgentContext.swift \
+        '    public static let undroppableSeverities: Set<FindingSeverity> = [.critical, .high]' \
+        '    public static let undroppableSeverities: Set<FindingSeverity> = []'
+    check agent-critical-findings-dropped "AgentContextTests" \
+        "No severity is protected from the byte budget, so a compact context drops a critical finding to fit a number and reports the project as having fewer problems than it has."
+fi
+
+if selected agent-release-blockers-hidden; then
+    mutate Sources/ApexAgent/ContextEngine.swift \
+        '        let blockers = report.results
+            .filter { $0.mandatory && !$0.outcome.satisfiesMandatory }' \
+        '        let blockers = report.results
+            .filter { _ in false }'
+    check agent-release-blockers-hidden "AgentContextTests" \
+        "A mandatory requirement that did not pass is no longer a blocker, so a context document reports a release as unblocked while the gate it would face fails."
+fi
+
+if selected agent-mcp-output-contaminated; then
+    mutate Sources/ApexAgent/AgentText.swift \
+        '        guard text.unicodeScalars.contains(where: SafeText.isControl) else { return text }' \
+        '        if true { return text }'
+    check agent-mcp-output-contaminated "AgentProtocolTests" \
+        "Project text reaches a tool result unsanitized, so a crafted file name carries an escape sequence into the client terminal, and a newline into the stdio framing that every later response depends on."
+fi
+
 # --- the ordinary binary ------------------------------------------------------
 #
 # Nothing above wrote to .build/debug, but saying so is not evidence. This
@@ -701,11 +789,20 @@ fi
 # source and can be named.
 printf '\n=== the ordinary binary ===\n'
 restore
-if git -C "$ROOT" diff --quiet -- Sources Tests; then
-    printf 'sources restored: git reports no difference under Sources or Tests.\n'
+TREE_AFTER="$(git -C "$ROOT" status --porcelain -- Sources Tests)"
+if [ "$TREE_BEFORE" = "$TREE_AFTER" ]; then
+    printf 'sources restored: Sources and Tests are exactly as this run found them.\n'
+    if [ -n "$TREE_BEFORE" ]; then
+        printf 'note: the tree was already dirty before the run, and still is, unchanged.\n'
+    fi
 else
-    printf 'SOURCES NOT RESTORED: git reports changes under Sources or Tests.\n'
-    git -C "$ROOT" diff --name-only -- Sources Tests | sed 's/^/  /'
+    printf 'SOURCES NOT RESTORED: Sources or Tests differ from the pre-run state.\n'
+    diff <(printf '%s\n' "$TREE_BEFORE") <(printf '%s\n' "$TREE_AFTER") | sed 's/^/  /'
+    FAILED=$((FAILED + 1))
+fi
+if [ -n "$(ls -A "$BACKUP" 2>/dev/null | grep -v '\.log$' || true)" ]; then
+    printf 'BACKUPS LEFT BEHIND: a mutation was never restored.\n'
+    ls -A "$BACKUP" | grep -v '\.log$' | sed 's/^/  /'
     FAILED=$((FAILED + 1))
 fi
 rm -rf "$ROOT/$MUTANT_SCRATCH"
