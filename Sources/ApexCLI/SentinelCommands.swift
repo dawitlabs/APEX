@@ -4,30 +4,6 @@ import ApexReporting
 import ApexSentinel
 import Foundation
 
-/// Reads and writes the baseline file.
-///
-/// The only writer is `apex baseline create`. `apex audit` reads it and never
-/// touches it: an audit that added its own findings to the baseline would make
-/// the gate permanently green and would look exactly like a tool that works.
-struct BaselineStore {
-    let url: URL
-
-    var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
-
-    func load() throws -> SentinelBaseline? {
-        guard exists else { return nil }
-        return try SentinelBaseline.decode(from: try Data(contentsOf: url))
-    }
-
-    func write(_ baseline: SentinelBaseline) throws {
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try baseline.encoded().write(to: url, options: .atomic)
-    }
-}
-
 extension Commands {
     // MARK: audit
 

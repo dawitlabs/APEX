@@ -28,6 +28,10 @@ struct ApexMain {
         "ecosystem": [],
         "intelligence": ["metrics"],
         "certify": ["save"],
+        "context": [],
+        "checkpoint": [],
+        "mcp": [],
+        "agent": ["claude", "codex", "dry-run"],
     ]
 
     private static let commandValues: [String: Set<String>] = [
@@ -57,6 +61,10 @@ struct ApexMain {
             "expect-composition", "approved-framework", "audit-report",
             "design-report", "accessibility-report", "capability-report",
         ],
+        "context": ["format", "output", "focus", "component", "max-bytes", "stage"],
+        "checkpoint": ["format", "objective", "completed", "decision", "next", "uncommitted", "stage"],
+        "mcp": ["format"],
+        "agent": ["format", "scope", "skills", "home", "command"],
     ]
 
     /// Commands whose first positional is a subcommand rather than a path, so
@@ -70,6 +78,9 @@ struct ApexMain {
         "ecosystem": ["list", "inspect", "validate"],
         "intelligence": ["inspect", "validate"],
         "certify": ["plan", "inspect", "import", "gate", "report"],
+        "checkpoint": ["create", "inspect"],
+        "mcp": ["serve", "tools"],
+        "agent": ["install", "uninstall", "status", "doctor"],
     ]
 
     /// A subcommand that takes a subcommand of its own. One entry, because one
@@ -443,6 +454,66 @@ struct ApexMain {
                     return try await commands.certifyReport(path: path, options: options)
                 default:
                     return try commands.certifyPlan(path: path, options: options)
+                }
+            case "context":
+                return try commands.context(path: path, options: .init(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    focus: input.value("focus"),
+                    component: input.value("component"),
+                    maxBytes: try input.integer("max-bytes"),
+                    stage: input.value("stage")
+                ))
+            case "checkpoint":
+                let options = Commands.CheckpointOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    objective: input.value("objective"),
+                    completed: list(input.value("completed")) ?? [],
+                    decisions: list(input.value("decision")) ?? [],
+                    next: input.value("next"),
+                    uncommitted: try input.nonNegativeInteger("uncommitted"),
+                    stage: input.value("stage")
+                )
+                switch subcommand {
+                case "create":
+                    return try commands.checkpointCreate(path: path, options: options)
+                default:
+                    return try commands.checkpointInspect(path: path, options: options)
+                }
+            case "mcp":
+                let options = Commands.MCPOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal)
+                )
+                switch subcommand {
+                case "serve":
+                    return try commands.mcpServe(path: path)
+                default:
+                    return try commands.mcpTools(options: options)
+                }
+            case "agent":
+                let options = Commands.AgentOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    claude: input.boolean("claude"),
+                    codex: input.boolean("codex"),
+                    scope: input.value("scope"),
+                    dryRun: input.boolean("dry-run"),
+                    skillsDirectory: input.value("skills"),
+                    home: input.value("home"),
+                    command: input.value("command")
+                )
+                switch subcommand {
+                case "install":
+                    return try commands.agentInstall(path: path, options: options)
+                case "uninstall":
+                    return try commands.agentUninstall(path: path, options: options)
+                case "status":
+                    return try commands.agentStatus(path: path, options: options)
+                default:
+                    return try commands.agentDoctor(path: path, options: options)
                 }
             default:
                 terminal.failure("\(ApexError.unknownCommand(input.command ?? "").description)")

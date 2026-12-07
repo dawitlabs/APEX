@@ -12,7 +12,7 @@ let package = Package(
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
                 "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexCertification",
-                "ApexReporting",
+                "ApexReporting", "ApexAgent",
             ]
         ),
     ],
@@ -113,13 +113,29 @@ let package = Package(
                 "ApexDesign", "ApexEcosystem", "ApexCertification",
             ]
         ),
+        // The agent layer: the engineering context document, the checkpoint,
+        // the MCP protocol subset and the installer. Like ApexReporting it
+        // depends on neither ApexVerification nor ApexBenchmark, so nothing an
+        // MCP client can reach is able to build, test or benchmark anything
+        // ([ADR 0022](Documentation/decisions/0022-mcp-protocol-subset.md)).
+        // It links neither ecosystem adapter either: the rule registry and the
+        // host capability arrive as values the CLI composes, for the same
+        // reason the certification gate's digests do.
+        .target(
+            name: "ApexAgent",
+            dependencies: [
+                "ApexCore", "ApexDiscovery", "ApexSentinel", "ApexPerformance",
+                "ApexExperience", "ApexDesign", "ApexEcosystem", "ApexCertification",
+                "ApexReporting",
+            ]
+        ),
         .executableTarget(
             name: "ApexCLI",
             dependencies: [
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
                 "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexCertification",
-                "ApexReporting",
+                "ApexReporting", "ApexAgent",
             ]
         ),
         .testTarget(
@@ -128,7 +144,7 @@ let package = Package(
                 "ApexCore", "ApexDiscovery", "ApexVerification", "ApexSentinel",
                 "ApexEcosystem", "ApexSwift", "ApexKotlin", "ApexPerformance",
                 "ApexBenchmark", "ApexExperience", "ApexDesign", "ApexCertification",
-                "ApexReporting",
+                "ApexReporting", "ApexAgent",
             ]
         ),
     ],
