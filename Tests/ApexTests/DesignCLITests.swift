@@ -348,10 +348,30 @@ struct DesignCLITests {
         #expect(result.standardOutput.text.contains("design"))
     }
 
-    @Test("Two identical invocations produce identical output")
+    @Test("Two identical invocations differ only in the time the evidence was recorded")
     func deterministicOutput() async throws {
         let first = try await CLI.run(["design", "audit", broken, "--format", "json"])
         let second = try await CLI.run(["design", "audit", broken, "--format", "json"])
-        #expect(first.standardOutput.text == second.standardOutput.text)
+        // Every report carries the time its run happened, so byte equality is
+        // the wrong assertion: it would be satisfied only by a report that
+        // does not say when it was produced. The gate it was actually guarding
+        // — sorted keys, no set iteration order, no path or clock anywhere
+        // else — is what this compares, with the one volatile field masked and
+        // its presence asserted on both sides so masking cannot hide its loss.
+        func masked(_ text: String) -> String {
+            text.split(separator: "\n", omittingEmptySubsequences: false)
+                .map { $0.contains("\"recordedAt\"") ? "      \"recordedAt\" : \"<masked>\"" : String($0) }
+                .joined(separator: "\n")
+        }
+        #expect(first.standardOutput.text.contains("\"recordedAt\""))
+        #expect(second.standardOutput.text.contains("\"recordedAt\""))
+        #expect(masked(first.standardOutput.text) == masked(second.standardOutput.text))
+        // The evidence identity is derived from what the evidence is about, so
+        // it is the same in both. A nonce here would have made every APEX
+        // report non-reproducible.
+        #expect(
+            first.standardOutput.text.split(separator: "\n").first { $0.contains("\"evidenceID\"") }
+                == second.standardOutput.text.split(separator: "\n").first { $0.contains("\"evidenceID\"") }
+        )
     }
 }

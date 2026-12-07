@@ -18,6 +18,7 @@ enum Help {
         ("design", "Validate a design system's tokens, contracts and declared accessibility"),
         ("ecosystem", "Inventory declared native platform capabilities and judge them against policy"),
         ("intelligence", "Validate declared on-device model metadata and its imported measurements"),
+        ("evidence", "Read a report's envelope, and whether it is evidence about this release"),
         ("certify", "Inspect a built artifact and gate a release against a stage policy"),
         ("context", "Write the engineering context document a coding agent reads"),
         ("checkpoint", "Record or read a structured handoff for the next session"),
@@ -93,6 +94,8 @@ enum Help {
       apex ecosystem inspect ./MyApp
       apex ecosystem validate ./MyApp
       apex intelligence validate ./MyApp
+      apex evidence inspect audit.json
+      apex evidence validate ./MyApp --report audit.json
       apex certify plan ./MyApp
       apex certify inspect ./build/MyApp.ipa
       apex certify gate ./MyApp --stage production
@@ -722,6 +725,49 @@ enum Help {
       apex intelligence validate ./MyApp --format markdown --output models.md
     """
 
+    static let evidence = """
+    apex evidence — where a report came from, and whether it is about this release
+
+    USAGE
+      apex evidence inspect <report> [options]
+      apex evidence validate [path] --report <report> [options]
+
+    SUBCOMMANDS
+      inspect   Print the evidence envelope a report carries: producer,
+                project, revision, working tree, policy, input identity,
+                whether the run finished, and the trust level it claims.
+                Needs no project — a report is a file. Always exits 0
+      validate  Compare a report with a project: is this evidence about this
+                release. Exits 1 where the evidence is about another project
+                or its bytes are not the ones declared
+
+    OPTIONS
+      --report <path>          The APEX JSON report to read
+      --component <id>         Scope the input identity to one component
+      --expect-digest <sha256> Compare the report's bytes against this digest,
+                               for a caller with no release candidate to
+                               declare one in
+      --format <fmt>           terminal | markdown | json
+      --output <path>          Write the result to a file
+
+    WHAT AN ENVELOPE ESTABLISHES, AND WHAT IT DOES NOT
+    Every field in an envelope is written by the producer, so inspecting one
+    establishes what the producer claims and never that any run produced it.
+    There is no signature anywhere in this path: APEX holds no keys and
+    verifies none, so the strongest level a report read from a path can reach
+    is integrity_checked — its identity corresponds and its bytes hash to a
+    digest declared outside the document. A matching digest establishes
+    correspondence, not the authenticity of the producer.
+
+    A filesystem modification time is never used as a creation time. Copying a
+    file sets it to now, which would make a stale report look fresh.
+
+    A report written by an APEX older than the envelope is read as legacy
+    evidence: it is still readable, and what it cannot establish is stated.
+    Regenerate it by re-running the command that produced it. APEX never fills
+    a missing identity field in from the project reading the report.
+    """
+
     static let certify = """
     apex certify — what a built artifact is, and whether a release may ship
 
@@ -996,6 +1042,7 @@ enum Help {
         case "design": return design
         case "ecosystem": return ecosystem
         case "intelligence": return intelligence
+        case "evidence": return evidence
         case "certify": return certify
         case "context": return context
         case "checkpoint": return checkpoint

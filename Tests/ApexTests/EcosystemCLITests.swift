@@ -85,7 +85,11 @@ struct EcosystemCLITests {
     func validateJSON() async throws {
         let result = try await CLI.run(["ecosystem", "validate", broken, "--format", "json"])
         #expect(result.exitCode == ApexExitCode.verificationFailed.rawValue)
-        let report = try JSONDecoder().decode(
+        // ApexJSON.decoder(), not a bare JSONDecoder: an APEX report encodes
+        // dates as ISO-8601, which is the contract every reader of one has to
+        // follow. A bare decoder expects a Double and worked only while no
+        // report carried a date.
+        let report = try ApexJSON.decoder().decode(
             EcosystemReport.self,
             from: Data(result.standardOutput.text.utf8)
         )

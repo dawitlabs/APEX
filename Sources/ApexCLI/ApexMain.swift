@@ -248,7 +248,7 @@ struct ApexMain {
                     current: input.value("current")
                 ))
             case "audit":
-                return try commands.audit(path: path, options: .init(
+                return try await commands.audit(path: path, options: .init(
                     format: try input.value("format").map { try AuditFormat.parse($0) } ?? .terminal,
                     output: input.value("output"),
                     rules: list(input.value("rule")) ?? [],
@@ -319,7 +319,7 @@ struct ApexMain {
                 case "compare":
                     return try commands.benchmarkCompare(path: path, options: options)
                 case "gate":
-                    return try commands.benchmarkGate(path: path, options: options)
+                    return try await commands.benchmarkGate(path: path, options: options)
                 case "accept":
                     return try commands.benchmarkAccept(path: path, options: options)
                 default:
@@ -348,7 +348,7 @@ struct ApexMain {
                 case "measure":
                     return try commands.experienceMeasure(path: path, options: options)
                 case "accessibility":
-                    return try commands.experienceAccessibility(path: path, options: options)
+                    return try await commands.experienceAccessibility(path: path, options: options)
                 case "synthesize":
                     return try commands.experienceSynthesize(path: path, options: options)
                 default:
@@ -380,7 +380,7 @@ struct ApexMain {
                 case "tokens resolve":
                     return try commands.designTokensResolve(path: path, options: options)
                 case "audit":
-                    return try commands.designAudit(path: path, options: options)
+                    return try await commands.designAudit(path: path, options: options)
                 case "contrast":
                     return try commands.designContrast(path: path, options: options)
                 case "export":
@@ -406,7 +406,7 @@ struct ApexMain {
                 case "inspect":
                     return try commands.ecosystemInspect(path: path, options: options)
                 case "validate":
-                    return try commands.ecosystemValidate(path: path, options: options)
+                    return try await commands.ecosystemValidate(path: path, options: options)
                 default:
                     return try commands.ecosystemList(options: options)
                 }
@@ -425,6 +425,30 @@ struct ApexMain {
                     return try await commands.intelligenceValidate(path: path, options: options)
                 default:
                     return try await commands.intelligenceInspect(path: path, options: options)
+                }
+            case "evidence":
+                let options = Commands.EvidenceOptions(
+                    format: try input.value("format").map { try ReportFormat.parse($0) }
+                        ?? (json ? ReportFormat.json : ReportFormat.terminal),
+                    output: input.value("output"),
+                    reportPath: input.value("report"),
+                    component: input.value("component"),
+                    expectDigest: input.value("expect-digest")
+                )
+                switch subcommand {
+                case "validate":
+                    return try await commands.evidenceValidate(path: path, options: options)
+                case "inspect":
+                    guard let report = options.reportPath ?? (path == "." ? nil : path) else {
+                        terminal.failure("apex evidence inspect needs a report: 'apex evidence inspect <path>' or --report <path>")
+                        return .usageError
+                    }
+                    return try commands.evidenceInspect(reportPath: report, options: options)
+                default:
+                    terminal.failure("apex evidence takes 'inspect' or 'validate'")
+                    terminal.writeError("")
+                    terminal.writeErrorDocument(Help.evidence)
+                    return .usageError
                 }
             case "certify":
                 let options = Commands.CertifyOptions(

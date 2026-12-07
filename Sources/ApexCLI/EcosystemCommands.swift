@@ -81,8 +81,8 @@ extension Commands {
     /// Judges the policy. Exits 1 on a missing required capability, a prohibited
     /// one, an unknown capability id, or a required capability APEX could not
     /// establish the absence of.
-    func ecosystemValidate(path: String, options: EcosystemOptions) throws -> ApexExitCode {
-        let loaded = try loadEcosystem(path: path, options: options)
+    func ecosystemValidate(path: String, options: EcosystemOptions) async throws -> ApexExitCode {
+        var loaded = try loadEcosystem(path: path, options: options)
         guard loaded.policy != nil else {
             terminal.failure("no capability policy at \(CapabilityPolicy.defaultRelativePath)")
             terminal.writeError(
@@ -91,6 +91,18 @@ extension Commands {
             terminal.writeError("Run 'apex ecosystem list' for the capabilities this build can detect, and 'apex ecosystem inspect' to see what is already declared in the project.")
             return .usageError
         }
+        // A declaration APEX could not decide established nothing, so the run
+        // is partial: an unreadable Info.plist must not make a prohibited
+        // capability read as clean.
+        let location = try ProjectLocation(path: path)
+        loaded.report.evidence = try await stampedEnvelope(
+            kind: .capability,
+            location: location,
+            configuration: try location.loadConfiguration(),
+            policyID: Self.policyIdentity(loaded.policy),
+            component: loaded.report.componentID,
+            completion: loaded.report.indeterminateCount == 0 ? .complete : .partial
+        )
         try emitEcosystem(
             try renderer(options).render(loaded.report, as: options.format),
             to: options.output,

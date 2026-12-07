@@ -599,6 +599,16 @@ public struct AccessibilityEvaluation: Codable, Sendable, Equatable {
 
 public struct AccessibilityReport: Codable, Sendable, Equatable {
     public var evaluations: [AccessibilityEvaluation]
+    /// Where this report came from: project, revision, inputs, policy, the
+    /// producer and whether the run finished.
+    ///
+    /// Written by the CLI after the engine has produced the report, because
+    /// the identity of the inputs needs a SHA-256 and no engine here may spawn
+    /// the tool that computes one. Absent on a report written by an APEX older
+    /// than this field, and a reader classifies that as legacy evidence rather
+    /// than filling the fields in from whatever it is being compared against
+    /// ([ADR 0025](Documentation/decisions/0025-evidence-trust-model.md)).
+    public var evidence: EvidenceEnvelope?
     public var limitations: [String]
 
     public init(evaluations: [AccessibilityEvaluation], limitations: [String] = []) {

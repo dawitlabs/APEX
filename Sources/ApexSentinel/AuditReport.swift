@@ -116,6 +116,16 @@ public struct AuditReport: Codable, Sendable {
     public static let supportedSchemaVersions = [1]
 
     public var schemaVersion: Int
+    /// Where this report came from: project, revision, inputs, policy, the
+    /// producer and whether the run finished.
+    ///
+    /// Written by the CLI after the engine has produced the report, because
+    /// the identity of the inputs needs a SHA-256 and no engine here may spawn
+    /// the tool that computes one. Absent on a report written by an APEX older
+    /// than this field, and a reader classifies that as legacy evidence rather
+    /// than filling the fields in from whatever it is being compared against
+    /// ([ADR 0025](Documentation/decisions/0025-evidence-trust-model.md)).
+    public var evidence: EvidenceEnvelope?
     public var apexVersion: String
     public var runID: String
     public var generatedAt: Date
@@ -193,6 +203,25 @@ public struct AuditReport: Codable, Sendable {
     /// Rules that ran to completion, whether or not they found anything.
     public var completedRuleIDs: Set<String> {
         Set(evaluations.filter { !$0.outcome.isIncomplete }.map(\.ruleID))
+    }
+
+    /// Rules stopped by the environment or by APEX itself, rather than by the
+    /// policy.
+    ///
+    /// Distinct from ``incompleteEvaluations``, which includes `skipped`: a
+    /// rule the policy never enabled, or whose subject the project does not
+    /// declare, is the policy working as written and does not make the run
+    /// unfinished. A rule the host could not support, one nobody ran, one that
+    /// could not decide and one that failed inside APEX do — the finding each
+    /// would have reported is simply absent, which is what
+    /// ``EvidenceCompletion/partial`` records.
+    public var environmentallyStoppedEvaluations: [RuleEvaluation] {
+        evaluations.filter {
+            switch $0.outcome {
+            case .unsupported, .notExecuted, .inconclusive, .infrastructureError: return true
+            case .passed, .findings, .notApplicable, .skipped: return false
+            }
+        }
     }
 
     /// Rules that could not complete. Reported separately from passes, because

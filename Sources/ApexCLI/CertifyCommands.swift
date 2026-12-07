@@ -351,11 +351,36 @@ extension Commands {
             projectRoot: location.root,
             relativePath: options.policyPath ?? ReleasePolicy.defaultRelativePath
         )
+        // What is being certified, so each report the caller named can be
+        // compared with it. The revision and the working tree come from the
+        // candidate rather than from this host: the candidate is the record of
+        // the build being certified, and a gate run on a different machine
+        // must compare evidence with that build and not with whatever is
+        // checked out here.
+        let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
+        let expectation = EvidenceExpectation(
+            project: configuration?.project.name ?? location.displayName,
+            sourceRevision: candidate.source.revision ?? inventory.git?.headRevision,
+            workingTree: candidate.source.dirty.map { $0 ? .dirty : .clean } ?? .unknown,
+            inputs: await inputIdentity(
+                location: location, configuration: configuration, inventory: inventory,
+                component: nil, recordFileDigests: true
+            ),
+            configurationID: Self.policyIdentity(configuration),
+            policyID: configuration?.sentinelPolicy.identity,
+            artifactDigest: candidate.primaryArtifact?.digest.computed
+                ?? candidate.primaryArtifact?.digest.declared
+        )
         return LoadedCertification(
             candidate: candidate,
             policy: policy,
             host: Self.hostCapability(),
-            external: try externalEvidence(options: options),
+            external: try await externalEvidence(
+                options: options,
+                expectation: expectation,
+                candidate: candidate,
+                workingDirectory: location.root.path
+            ),
             projectName: configuration?.project.name ?? location.displayName
         )
     }
@@ -403,9 +428,16 @@ extension Commands {
     /// `ApexCertification` links none of those engines, so the gate is handed
     /// summaries rather than being able to run anything. A report nobody named
     /// stays `nil`, which fails a requirement that needs it.
-    private func externalEvidence(options: CertifyOptions) throws -> ExternalEvidenceSummary {
+    private func externalEvidence(
+        options: CertifyOptions,
+        expectation: EvidenceExpectation,
+        candidate: ReleaseCandidate,
+        workingDirectory: String
+    ) async throws -> ExternalEvidenceSummary {
         var summary = ExternalEvidenceSummary()
         var newest: Date?
+        var assessments: [EvidenceAssessment] = []
+        let hasher = ArtifactHasher(runner: SystemProcessRunner(), workingDirectory: workingDirectory)
 
         func readJSON(_ relative: String?) throws -> (object: [String: Any], modified: Date?)? {
             guard let relative else { return nil }
@@ -422,6 +454,27 @@ extension Commands {
             }
             let modified = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? nil
             return (object, modified)
+        }
+
+        /// Judges one report before anything it contains is used.
+        ///
+        /// The report's own bytes are hashed here and compared with the digest
+        /// the candidate declared for that kind in `referencedEvidence`. The
+        /// digest is declared outside the document on purpose: a document
+        /// cannot carry a digest of itself, and one that carried a field
+        /// called `payloadDigest` would be carrying whatever its author put
+        /// there.
+        func assess(_ kind: ExternalEvidenceKind, _ relative: String, _ object: [String: Any]) async {
+            var scoped = expectation
+            scoped.declaredPayloadDigest = candidate.referencedEvidence[kind.rawValue]
+            let observed = await hasher.digest(of: URL(fileURLWithPath: relative).standardizedFileURL)
+            assessments.append(EvidenceCorrespondence.assess(
+                kind: kind.rawValue,
+                path: relative,
+                envelope: Self.envelope(inReportObject: object),
+                observedPayloadDigest: observed.computed,
+                expectation: scoped
+            ))
         }
 
         if let audit = try readJSON(options.auditPath) {
@@ -452,6 +505,7 @@ extension Commands {
             }
             summary.sentinelFindingsByRule = counts
             summary.sentinelReportPath = options.auditPath
+            if let relative = options.auditPath { await assess(.audit, relative, audit.object) }
             newest = [newest, audit.modified].compactMap { $0 }.max()
         }
         if let performance = try readJSON(options.performancePath) {
@@ -469,6 +523,7 @@ extension Commands {
                 if !gating.isEmpty {
                     summary.performanceBudgetsPassed = gating.allSatisfy { ($0["outcome"] as? String) == "satisfied" }
                     summary.performanceReportPath = options.performancePath
+                    if let relative = options.performancePath { await assess(.performance, relative, performance.object) }
                 }
                 newest = [newest, performance.modified].compactMap { $0 }.max()
             }
@@ -487,6 +542,7 @@ extension Commands {
             }
             summary.designCheckOutcomes = outcomes
             summary.designReportPath = options.designPath
+            if let relative = options.designPath { await assess(.design, relative, design.object) }
             newest = [newest, design.modified].compactMap { $0 }.max()
         }
         if let accessibility = try readJSON(options.accessibilityPath) {
@@ -505,6 +561,7 @@ extension Commands {
                     summary.accessibilityOutcome = "\(worst) for \(unsatisfied.count) of \(outcomes.count) declared requirement(s)"
                 }
                 summary.accessibilityReportPath = options.accessibilityPath
+                if let relative = options.accessibilityPath { await assess(.accessibility, relative, accessibility.object) }
             }
             newest = [newest, accessibility.modified].compactMap { $0 }.max()
         }
@@ -519,9 +576,11 @@ extension Commands {
             }
             summary.capabilityOutcomes = outcomes
             summary.capabilityReportPath = options.capabilityPath
+            if let relative = options.capabilityPath { await assess(.capability, relative, capabilities.object) }
             newest = [newest, capabilities.modified].compactMap { $0 }.max()
         }
         summary.recordedAt = newest
+        summary.assessments = assessments
         return summary
     }
 

@@ -219,7 +219,7 @@ extension Commands {
 
     // MARK: gate
 
-    func benchmarkGate(path: String, options: BenchmarkOptions) throws -> ApexExitCode {
+    func benchmarkGate(path: String, options: BenchmarkOptions) async throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         guard let suite = try BenchmarkSuite.load(projectRoot: location.root) else {
             terminal.failure("no benchmark suite at \(BenchmarkSuite.defaultRelativePath), so there are no budgets to enforce")
@@ -253,7 +253,18 @@ extension Commands {
                 )
             }
         }
-        let report = BudgetEvaluator.evaluate(budgets: selected, run: current, baseline: baseline)
+        var report = BudgetEvaluator.evaluate(budgets: selected, run: current, baseline: baseline)
+        // Fewer budgets evaluated than the suite declares is a partial run,
+        // whether --benchmarks or --shared-only narrowed it. A gate that
+        // enforced four of twelve budgets has not enforced the suite.
+        report.evidence = try await stampedEnvelope(
+            kind: .performance,
+            location: location,
+            configuration: try location.loadConfiguration(),
+            policyID: Self.policyIdentity(selected),
+            workloadID: current.runID,
+            completion: selected.count == suite.budgets.count ? .complete : .partial
+        )
         try emit(try BenchmarkRenderer(style: .init(color: terminal.colorEnabled && options.output == nil, verbose: verbose))
             .render(report, as: options.format), to: options.output, label: options.format.rawValue)
         return report.exitCode

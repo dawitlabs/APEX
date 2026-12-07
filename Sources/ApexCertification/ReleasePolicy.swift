@@ -120,6 +120,24 @@ public enum ReleaseRequirementID: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// Requirements satisfied by a report the caller names on the command
+    /// line rather than by a field of the candidate.
+    ///
+    /// These are the ones evidence substitution reaches: the gate runs none of
+    /// the engines behind them, so the only thing standing between a release
+    /// and somebody else's clean report is the identity comparison. The
+    /// evidence-identity and trust declarations apply to exactly this set, and
+    /// declaring them anywhere else is refused at load rather than ignored.
+    public var readsExternalReport: Bool {
+        switch self {
+        case .securityRules, .designChecks, .performanceBudgets,
+             .accessibilityEvidence, .nativeIntegrationEvidence:
+            return true
+        default:
+            return false
+        }
+    }
+
     /// Requirements whose evidence only a native toolchain can produce. On a
     /// host with no such toolchain these are `unsupported`, which fails a
     /// mandatory gate: that is the whole point of the outcome.
@@ -166,6 +184,27 @@ public struct ReleaseRequirement: Codable, Sendable, Equatable {
     /// a release today. Nil means age is not checked, which is stated in the
     /// report rather than implied.
     public var maximumEvidenceAgeHours: Int?
+    /// Identity fields that must **match** for this requirement's external
+    /// evidence, over and above the two that always bind.
+    ///
+    /// `project` and `payload` need no declaration: evidence about another
+    /// project, or whose bytes are not the bytes the candidate declared, is
+    /// refused at every stage because no stage has a legitimate reading of it.
+    /// The rest are opt-in because a dirty tree and a changed revision are
+    /// ordinary during development, and a gate that refused them would be
+    /// worked around rather than used. Declare `source_revision` and `inputs`
+    /// for a release stage; declare `policy` where the rules the producer
+    /// evaluated are part of the claim.
+    public var requiredEvidenceIdentity: [EvidenceIdentityField]
+    /// The weakest trust level this requirement's evidence may carry.
+    ///
+    /// Nil is not "any": a mandatory requirement defaults to
+    /// ``EvidenceTrust/imported``, which is the level a reader can establish
+    /// only by finding the evidence's identity corresponds. An advisory
+    /// requirement defaults to no floor and reports what it found.
+    /// `authenticated` is declarable and nothing here will satisfy it, which
+    /// is a refusal rather than a pass.
+    public var minimumEvidenceTrust: EvidenceTrust?
 
     public init(
         requirement: ReleaseRequirementID,
@@ -174,7 +213,9 @@ public struct ReleaseRequirement: Codable, Sendable, Equatable {
         expectedValue: String? = nil,
         values: [String] = [],
         requireLocalExecution: Bool = false,
-        maximumEvidenceAgeHours: Int? = nil
+        maximumEvidenceAgeHours: Int? = nil,
+        requiredEvidenceIdentity: [EvidenceIdentityField] = [],
+        minimumEvidenceTrust: EvidenceTrust? = nil
     ) {
         self.requirement = requirement
         self.mandatory = mandatory
@@ -183,6 +224,17 @@ public struct ReleaseRequirement: Codable, Sendable, Equatable {
         self.values = values
         self.requireLocalExecution = requireLocalExecution
         self.maximumEvidenceAgeHours = maximumEvidenceAgeHours
+        self.requiredEvidenceIdentity = requiredEvidenceIdentity
+        self.minimumEvidenceTrust = minimumEvidenceTrust
+    }
+
+    /// The trust floor actually in force: the declared one, or `imported` for
+    /// a mandatory requirement that declares none. A mandatory gate enforcing
+    /// no trust level at all is how a report nothing had checked came to
+    /// satisfy one.
+    public var effectiveMinimumTrust: EvidenceTrust? {
+        if let minimumEvidenceTrust { return minimumEvidenceTrust }
+        return mandatory ? .imported : nil
     }
 
     public init(from decoder: Decoder) throws {
@@ -194,6 +246,8 @@ public struct ReleaseRequirement: Codable, Sendable, Equatable {
         values = try container.decodeIfPresent([String].self, forKey: .values) ?? []
         requireLocalExecution = try container.decodeIfPresent(Bool.self, forKey: .requireLocalExecution) ?? false
         maximumEvidenceAgeHours = try container.decodeIfPresent(Int.self, forKey: .maximumEvidenceAgeHours)
+        requiredEvidenceIdentity = try container.decodeIfPresent([EvidenceIdentityField].self, forKey: .requiredEvidenceIdentity) ?? []
+        minimumEvidenceTrust = try container.decodeIfPresent(EvidenceTrust.self, forKey: .minimumEvidenceTrust)
     }
 }
 
@@ -259,6 +313,26 @@ public struct ReleasePolicy: Codable, Sendable, Equatable {
                 if requirement.requirement.needsExpectedValue, requirement.expectedValue?.isEmpty ?? true {
                     throw ApexError.configurationInvalid(
                         reason: "\(Self.defaultRelativePath): stage '\(name)' requirement '\(requirement.requirement.rawValue)' needs an expectedValue, because there is nothing to compare against without one"
+                    )
+                }
+                if !requirement.requirement.readsExternalReport {
+                    if !requirement.requiredEvidenceIdentity.isEmpty {
+                        throw ApexError.configurationInvalid(
+                            reason: "\(Self.defaultRelativePath): stage '\(name)' requirement '\(requirement.requirement.rawValue)' declares requiredEvidenceIdentity, which applies only to a requirement satisfied by a report the caller names. This one is judged from the candidate's own fields, so the declaration would have no effect"
+                        )
+                    }
+                    if requirement.minimumEvidenceTrust != nil {
+                        throw ApexError.configurationInvalid(
+                            reason: "\(Self.defaultRelativePath): stage '\(name)' requirement '\(requirement.requirement.rawValue)' declares minimumEvidenceTrust, which applies only to a requirement satisfied by a report the caller names. Use requireLocalExecution for evidence carried in the candidate"
+                        )
+                    }
+                }
+                if requirement.requiredEvidenceIdentity.contains(where: { EvidenceIdentityField.alwaysBinding.contains($0) }) {
+                    let named = requirement.requiredEvidenceIdentity
+                        .filter { EvidenceIdentityField.alwaysBinding.contains($0) }
+                        .map(\.rawValue).sorted().joined(separator: ", ")
+                    throw ApexError.configurationInvalid(
+                        reason: "\(Self.defaultRelativePath): stage '\(name)' requirement '\(requirement.requirement.rawValue)' declares \(named) in requiredEvidenceIdentity. \(named) binds at every stage and needs no declaration; listing it reads as though the others were optional by comparison"
                     )
                 }
                 if let hours = requirement.maximumEvidenceAgeHours, hours <= 0 {

@@ -55,6 +55,11 @@ public struct RequirementResult: Codable, Sendable, Equatable {
     /// any. A `local_execution` pass and an `imported` pass are different
     /// claims and the report prints which.
     public var provenance: EvidenceProvenance?
+    /// What the reader established about the evidence, where the verdict rests
+    /// on a report the caller named. Printed beside the outcome because
+    /// `passed` on `integrity_checked` evidence and `passed` on
+    /// `producer_asserted` evidence are different claims.
+    public var trust: EvidenceTrust?
     /// The outcome before the waiver was applied. Set only when the outcome is
     /// `waived`, so a report can never hide what was waived.
     public var waivedOutcome: CertificationOutcome?
@@ -68,6 +73,7 @@ public struct RequirementResult: Codable, Sendable, Equatable {
         outcome: CertificationOutcome,
         summary: String,
         provenance: EvidenceProvenance? = nil,
+        trust: EvidenceTrust? = nil,
         waivedOutcome: CertificationOutcome? = nil,
         waiver: Waiver? = nil,
         rationale: String? = nil,
@@ -78,6 +84,7 @@ public struct RequirementResult: Codable, Sendable, Equatable {
         self.outcome = outcome
         self.summary = summary
         self.provenance = provenance
+        self.trust = trust
         self.waivedOutcome = waivedOutcome
         self.waiver = waiver
         self.rationale = rationale
@@ -113,6 +120,20 @@ public struct ExternalEvidenceSummary: Codable, Sendable, Equatable {
     public var capabilityReportPath: String?
     /// When these were produced, for the staleness checks.
     public var recordedAt: Date?
+    /// One entry per report the caller named, judged against what is being
+    /// certified by ``EvidenceCorrespondence``.
+    ///
+    /// Separate from the summaries above because the two answer different
+    /// questions: those say what the report *found*, this says whether the
+    /// report is *about this release*. Round 09 had only the first, so a clean
+    /// audit of an unrelated project satisfied a mandatory `security_rules`
+    /// requirement and was labelled `local_execution` while doing it.
+    public var assessments: [EvidenceAssessment]
+
+    /// The assessment for one kind of report, by the key the CLI records.
+    public func assessment(kind: String) -> EvidenceAssessment? {
+        assessments.first { $0.kind == kind }
+    }
 
     public init(
         sentinelFindingsByRule: [String: Int]? = nil,
@@ -125,7 +146,8 @@ public struct ExternalEvidenceSummary: Codable, Sendable, Equatable {
         accessibilityReportPath: String? = nil,
         capabilityOutcomes: [String: String]? = nil,
         capabilityReportPath: String? = nil,
-        recordedAt: Date? = nil
+        recordedAt: Date? = nil,
+        assessments: [EvidenceAssessment] = []
     ) {
         self.sentinelFindingsByRule = sentinelFindingsByRule
         self.sentinelReportPath = sentinelReportPath
@@ -138,6 +160,25 @@ public struct ExternalEvidenceSummary: Codable, Sendable, Equatable {
         self.capabilityOutcomes = capabilityOutcomes
         self.capabilityReportPath = capabilityReportPath
         self.recordedAt = recordedAt
+        self.assessments = assessments
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            sentinelFindingsByRule: try container.decodeIfPresent([String: Int].self, forKey: .sentinelFindingsByRule),
+            sentinelReportPath: try container.decodeIfPresent(String.self, forKey: .sentinelReportPath),
+            designCheckOutcomes: try container.decodeIfPresent([String: String].self, forKey: .designCheckOutcomes),
+            designReportPath: try container.decodeIfPresent(String.self, forKey: .designReportPath),
+            performanceBudgetsPassed: try container.decodeIfPresent(Bool.self, forKey: .performanceBudgetsPassed),
+            performanceReportPath: try container.decodeIfPresent(String.self, forKey: .performanceReportPath),
+            accessibilityOutcome: try container.decodeIfPresent(String.self, forKey: .accessibilityOutcome),
+            accessibilityReportPath: try container.decodeIfPresent(String.self, forKey: .accessibilityReportPath),
+            capabilityOutcomes: try container.decodeIfPresent([String: String].self, forKey: .capabilityOutcomes),
+            capabilityReportPath: try container.decodeIfPresent(String.self, forKey: .capabilityReportPath),
+            recordedAt: try container.decodeIfPresent(Date.self, forKey: .recordedAt),
+            assessments: try container.decodeIfPresent([EvidenceAssessment].self, forKey: .assessments) ?? []
+        )
     }
 }
 
@@ -363,15 +404,96 @@ public enum CertificationEvaluator {
                !stated.contains(provenance.limitation) {
                 stated.append(provenance.limitation)
             }
+            // The assessment's own limitations ride along with every verdict
+            // that rests on that report, so a pass can never be printed
+            // without what the reader could not establish about the evidence
+            // behind it.
+            var trust: EvidenceTrust?
+            if let kind = requirement.requirement.externalEvidenceKind,
+               let assessment = external.assessment(kind: kind.rawValue) {
+                trust = assessment.effectiveTrust
+                for note in assessment.limitations where !stated.contains(note) {
+                    stated.append(note)
+                }
+            }
             return RequirementResult(
                 requirement: requirement.requirement,
                 mandatory: requirement.mandatory,
                 outcome: outcome,
                 summary: summary,
                 provenance: provenance,
+                trust: trust,
                 rationale: requirement.rationale,
                 limitations: stated
             )
+        }
+
+        /// Refuses a report that is not about this release, before anything it
+        /// contains is read.
+        ///
+        /// This is the correction Round 10 exists for. The gate runs none of
+        /// the engines whose reports it reads, so a path on the command line
+        /// is the whole of the trust boundary: before this, a clean audit of
+        /// an unrelated project satisfied a mandatory `security_rules`
+        /// requirement, and the result said `local_execution` while doing it.
+        ///
+        /// Four refusals, in order of how little room there is to argue:
+        /// evidence about another project or with altered bytes, which no
+        /// stage has a legitimate reading of; a run the producer says did not
+        /// finish; an identity field the policy declared and that does not
+        /// correspond; and evidence below the trust floor in force.
+        func refusedForEvidenceIntegrity() -> RequirementResult? {
+            guard let kind = requirement.requirement.externalEvidenceKind,
+                  let assessment = external.assessment(kind: kind.rawValue) else { return nil }
+
+            if let binding = assessment.bindingMismatches.first {
+                return result(
+                    .failed,
+                    "the \(kind.rawValue) report at \(assessment.path) is not evidence about this release: \(binding.detail)",
+                    provenance: .imported
+                )
+            }
+
+            let completion = assessment.correspondence(.completion)
+            if assessment.envelope.completion == .partial || assessment.envelope.completion == .aborted {
+                return result(
+                    .incomplete,
+                    "the \(kind.rawValue) report records a run that was \(assessment.envelope.completion.rawValue), so what it did not do established nothing",
+                    provenance: .imported
+                )
+            }
+
+            for field in requirement.requiredEvidenceIdentity {
+                guard let comparison = field == .completion ? completion : assessment.correspondence(field) else { continue }
+                switch comparison.outcome {
+                case .matched:
+                    continue
+                case .mismatched:
+                    return result(
+                        .failed,
+                        "this requirement declares that the \(kind.rawValue) evidence's \(field.rawValue) must correspond, and it does not: \(comparison.detail)",
+                        provenance: .imported
+                    )
+                case .indeterminate, .notApplicable:
+                    return result(
+                        .incomplete,
+                        "this requirement declares that the \(kind.rawValue) evidence's \(field.rawValue) must correspond, and the comparison is \(comparison.outcome.rawValue): \(comparison.detail)",
+                        provenance: .imported
+                    )
+                }
+            }
+
+            if let floor = requirement.effectiveMinimumTrust, assessment.effectiveTrust < floor {
+                let unreachable = !EvidenceTrust.producible.contains(floor)
+                return result(
+                    unreachable ? .unsupported : .incomplete,
+                    unreachable
+                        ? "this requirement needs '\(floor.rawValue)' evidence and this build produces none: APEX holds no keys and verifies no signatures"
+                        : "the \(kind.rawValue) report carries '\(assessment.effectiveTrust.rawValue)' trust and this requirement needs at least '\(floor.rawValue)'",
+                    provenance: .imported
+                )
+            }
+            return nil
         }
 
         /// Imported evidence, where the requirement insists on local
@@ -565,6 +687,7 @@ public enum CertificationEvaluator {
             guard let findings = external.sentinelFindingsByRule else {
                 return result(.notExecuted, "no audit report was read, so no rule is known to have run. Pass --audit-report with 'apex audit --json' output")
             }
+            if let refusal = refusedForEvidenceIntegrity() { return refusal }
             guard !requirement.values.isEmpty else {
                 return result(.incomplete, "the requirement names no rule, so there is nothing to check. List the rule ids in 'values'")
             }
@@ -573,7 +696,7 @@ public enum CertificationEvaluator {
                 return result(
                     .incomplete,
                     "the audit reports nothing for \(missing.sorted().joined(separator: ", ")), so those rules established nothing",
-                    provenance: .localExecution,
+                    provenance: .imported,
                     limitations: ["A rule absent from an audit report did not run. An absent finding count is not a count of zero."]
                 )
             }
@@ -582,19 +705,20 @@ public enum CertificationEvaluator {
                 return result(
                     .failed,
                     "\(offending.sorted().map { "\($0) (\(findings[$0] ?? 0))" }.joined(separator: ", "))",
-                    provenance: .localExecution
+                    provenance: .imported
                 )
             }
             return result(
                 .passed,
                 "\(requirement.values.count) required rule(s) ran and reported no findings\(external.sentinelReportPath.map { " (\($0))" } ?? "")",
-                provenance: .localExecution
+                provenance: .imported
             )
 
         case .designChecks:
             guard let outcomes = external.designCheckOutcomes else {
                 return result(.notExecuted, "no design report was read, so no design check is known to have run. Pass --design-report with 'apex design audit --json' output")
             }
+            if let refusal = refusedForEvidenceIntegrity() { return refusal }
             guard !requirement.values.isEmpty else {
                 return result(.incomplete, "the requirement names no design check. List the check ids in 'values'")
             }
@@ -611,16 +735,16 @@ public enum CertificationEvaluator {
                 return result(
                     .incomplete,
                     "the design report carries no outcome for \(unestablished.sorted().joined(separator: ", "))",
-                    provenance: .localExecution
+                    provenance: .imported
                 )
             }
             guard failing.isEmpty else {
-                return result(.failed, failing.sorted().joined(separator: ", "), provenance: .localExecution)
+                return result(.failed, failing.sorted().joined(separator: ", "), provenance: .imported)
             }
             return result(
                 .passed,
                 "\(requirement.values.count) required design check(s) passed",
-                provenance: .localExecution,
+                provenance: .imported,
                 limitations: ["Every design verdict is arithmetic over declarations in files. APEX renders nothing and decodes no image."]
             )
 
@@ -628,19 +752,21 @@ public enum CertificationEvaluator {
             guard let passed = external.performanceBudgetsPassed else {
                 return result(.notExecuted, "no performance budget report was read, so no budget is known to have been evaluated")
             }
+            if let refusal = refusedForEvidenceIntegrity() { return refusal }
             return passed
                 ? result(
                     .passed,
                     "every declared budget passed\(external.performanceReportPath.map { " (\($0))" } ?? "")",
-                    provenance: .localExecution,
+                    provenance: .imported,
                     limitations: ["A host-process measurement is not a device, app, frame, battery or thermal measurement."]
                 )
-                : result(.failed, "at least one declared budget was exceeded", provenance: .localExecution)
+                : result(.failed, "at least one declared budget was exceeded", provenance: .imported)
 
         case .accessibilityEvidence:
             guard let outcome = external.accessibilityOutcome else {
                 return result(.notExecuted, "no accessibility report was read, so no accessibility evidence exists for this candidate. Pass --accessibility-report with 'apex experience accessibility --json' output")
             }
+            if let refusal = refusedForEvidenceIntegrity() { return refusal }
             guard outcome == "satisfied" else {
                 // A requirement the report says needs a device is not a defect
                 // in the product: it is evidence this host cannot produce, and
@@ -666,6 +792,7 @@ public enum CertificationEvaluator {
             guard let outcomes = external.capabilityOutcomes else {
                 return result(.notExecuted, "no capability report was read, so no native integration is known to have been checked. Pass --capability-report with 'apex ecosystem validate --json' output")
             }
+            if let refusal = refusedForEvidenceIntegrity() { return refusal }
             guard !requirement.values.isEmpty else {
                 return result(.incomplete, "the requirement names no capability. List the capability ids in 'values'")
             }
@@ -682,16 +809,16 @@ public enum CertificationEvaluator {
                 return result(
                     .incomplete,
                     "the capability report carries no outcome for \(absent.sorted().joined(separator: ", "))",
-                    provenance: .localExecution
+                    provenance: .imported
                 )
             }
             guard unsatisfied.isEmpty else {
-                return result(.failed, unsatisfied.sorted().joined(separator: ", "), provenance: .localExecution)
+                return result(.failed, unsatisfied.sorted().joined(separator: ", "), provenance: .imported)
             }
             return result(
                 .passed,
                 "\(requirement.values.count) required capability declaration(s) are satisfied",
-                provenance: .localExecution,
+                provenance: .imported,
                 limitations: ["A portable capability pass does not establish native integration readiness: a framework named in source is not a configured capability, and neither is a signed entitlement."]
             )
 

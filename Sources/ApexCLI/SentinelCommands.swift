@@ -19,7 +19,7 @@ extension Commands {
         var baselinePath: String?
     }
 
-    func audit(path: String, options: AuditOptions) throws -> ApexExitCode {
+    func audit(path: String, options: AuditOptions) async throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         let configuration = try location.loadConfiguration()
         var policy = configuration?.sentinelPolicy ?? .default
@@ -46,7 +46,7 @@ extension Commands {
         let baselineStore = BaselineStore(url: location.root.appendingPathComponent(policy.resolvedBaselinePath))
         let baseline = options.useBaseline ? try baselineStore.load() : nil
 
-        let report = Adapters.sentinel.audit(
+        var report = Adapters.sentinel.audit(
             inventory: inventory,
             root: location.root,
             policy: policy,
@@ -61,6 +61,20 @@ extension Commands {
             baseline: baseline,
             baselineExists: baselineStore.exists,
             runID: UUID().uuidString
+        )
+
+        // The envelope is stamped after the engine has run, because binding a
+        // report to its inputs needs a SHA-256 and the rule engine holds no
+        // process runner. A rule that could not complete makes the run
+        // partial: the finding it would have reported is simply not here.
+        report.evidence = await evidenceEnvelope(
+            kind: .audit,
+            location: location,
+            configuration: configuration,
+            inventory: inventory,
+            policyID: report.policyID,
+            component: options.component,
+            completion: report.environmentallyStoppedEvaluations.isEmpty ? .complete : .partial
         )
 
         let renderer = FindingsRenderer(style: .init(

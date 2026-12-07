@@ -274,13 +274,23 @@ extension Commands {
 
     // MARK: accessibility
 
-    func experienceAccessibility(path: String, options: ExperienceOptions) throws -> ApexExitCode {
+    func experienceAccessibility(path: String, options: ExperienceOptions) async throws -> ApexExitCode {
         let location = try ProjectLocation(path: path)
         guard let suite = try ExperienceSuite.load(projectRoot: location.root) else {
             terminal.failure("no experience suite at \(ExperienceSuite.defaultRelativePath), so no accessibility requirement is declared")
             return .usageError
         }
-        let report = AccessibilityEvaluator.evaluate(suite.accessibility)
+        var report = AccessibilityEvaluator.evaluate(suite.accessibility)
+        // A requirement awaiting a device was not evaluated here, so the run
+        // that produced this report did not do all of the work the policy
+        // declares.
+        report.evidence = try await stampedEnvelope(
+            kind: .accessibility,
+            location: location,
+            configuration: try location.loadConfiguration(),
+            policyID: Self.policyIdentity(suite.accessibility),
+            completion: report.awaitingNativeVerification.isEmpty ? .complete : .partial
+        )
         try emitExperience(
             try renderer(options).render(report, as: options.format),
             to: options.output,

@@ -206,7 +206,7 @@ extension Commands {
 
     // MARK: audit
 
-    func designAudit(path: String, options: DesignOptions) throws -> ApexExitCode {
+    func designAudit(path: String, options: DesignOptions) async throws -> ApexExitCode {
         guard let loaded = try loadDesignSystem(path: path, options: options) else { return .usageError }
         let auditor = DesignAuditor(
             document: loaded.document,
@@ -214,7 +214,18 @@ extension Commands {
             themed: loaded.themed,
             loadedEvidence: loaded.evidence
         )
-        let report = auditor.audit(checks: options.checks ?? Set(DesignCheckID.allCases))
+        var report = auditor.audit(checks: options.checks ?? Set(DesignCheckID.allCases))
+        // A selection of checks is a partial run. So is a check that
+        // established nothing: a report with either in it must not satisfy a
+        // mandatory requirement as though the whole audit had been done.
+        let everyCheck = options.checks == nil || options.checks == Set(DesignCheckID.allCases)
+        report.evidence = try await stampedEnvelope(
+            kind: .design,
+            location: try ProjectLocation(path: path),
+            configuration: try ProjectLocation(path: path).loadConfiguration(),
+            policyID: Self.policyIdentity(loaded.document),
+            completion: everyCheck && report.incomplete.isEmpty ? .complete : .partial
+        )
         try emitDesign(
             try designRenderer(options).render(report, as: options.format),
             to: options.output,
