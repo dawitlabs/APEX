@@ -108,7 +108,19 @@ totals = {
 }
 
 for path in paths:
-    root = ET.parse(path).getroot()
+    # A report that does not parse is reported as such. Letting the exception
+    # out also fails, but the line CI quotes is then a Python traceback rather
+    # than the reason, and "the accounting could not read its input" and "the
+    # counts did not reconcile" are different facts.
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as error:
+        print(
+            f"{os.path.relpath(path)} is not parseable XML: {error}. The accounting "
+            f"establishes nothing about this run; re-run the suite without --reuse.",
+            file=sys.stderr,
+        )
+        sys.exit(3)
     suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
     entry = {
         "path": os.path.relpath(path),
