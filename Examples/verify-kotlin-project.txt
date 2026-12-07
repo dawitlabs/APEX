@@ -7,14 +7,14 @@
 
 $ /workspace/.build/debug/apex verify /workspace/Fixtures/KotlinOnlyProject --checks all --no-save
 No .apex/config.json found; using defaults for the ecosystems discovered: kotlin.gradle.wrapper, kotlin.compile. Run 'apex init' to record them.
-Running 10 checks: swift.syntax, swift.typecheck, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
+Running 11 checks: swift.syntax, swift.typecheck, swift.concurrency, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: gradle:.
 
 APEX 0.1.0 — verification report
 Project:  KotlinOnlyProject (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>
-Status:   PASSED  (1 passed, 6 skipped, 1 unsupported, 2 not_executed; 9 established nothing)
+Status:   PASSED  (1 passed, 7 skipped, 1 unsupported, 2 not_executed; 10 established nothing)
 
 Project inventory
   kinds:              kotlin_jvm_module
@@ -55,6 +55,9 @@ Checks
   SKIP  swift.typecheck [gradle:.] — Swift type check
       Nothing in the selected component is verifiable by 'swift.typecheck', so it did not run.
 
+  SKIP  swift.concurrency [gradle:.] — Swift concurrency check
+      Nothing in the selected component is verifiable by 'swift.concurrency', so it did not run.
+
   SKIP  swiftpm.manifest [gradle:.] — Swift package manifest evaluation
       Nothing in the selected component is verifiable by 'swiftpm.manifest', so it did not run.
 
@@ -87,7 +90,7 @@ Recommendations
   - Name the build's real compile task in verification.kotlin.gradleCompileTasks, then run 'apex verify --checks kotlin.gradle.compile --allow-build'.
   - Name the build's real test task in verification.kotlin.gradleTestTasks, then run 'apex verify --checks kotlin.gradle.test --allow-test'.
 
-23 recorded limitations are hidden; run with --verbose or read the JSON report.
+25 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0

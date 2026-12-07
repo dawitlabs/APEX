@@ -10,10 +10,13 @@ apex 0.1.0 — policy audit
 Project:  InteractionProject (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   359f604bc5f8ec35
-Status:   FAILED  (1 new finding, 1 rule clean, 6 incomplete)
+Status:   FAILED  (5 new findings, 1 rule clean, 6 incomplete)
 
 Findings
-  CRITICAL     1
+  CRITICAL     2
+  HIGH         1
+  MEDIUM       1
+  LOW          1
 
 New findings
   CRITICAL  experience.lifecycle-violation  traces/account-owner-change.json
@@ -29,6 +32,53 @@ New findings
       note: An event with no owner identifier is not evidence that the resource was shared: the invariant reports inconclusive for that resource rather than a violation.
       note: Identifiers are compared in memory and printed only as a stable token, so a report does not carry account identifiers.
       fingerprint: c1680084e2abb209
+  CRITICAL  experience.lifecycle-violation  traces/sync-reliability.json
+      reliability.duplicate-side-effect: 2 completions share one idempotency key, across operation(s) sync.upload.order-88, sync.upload.order-88-replay
+      at: sync.upload/key:55536707c02c
+      evidence: events u6, u7
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: Keys are compared, never printed: a producer that derives one from a payment reference would otherwise have put that reference in the report.
+      fingerprint: 15529b8ec03da4dc
+  HIGH  experience.lifecycle-violation  traces/sync-reliability.json
+      persistence.interruption-unrecovered: record 'order-88' was interrupted and the scenario records no checkpoint.restored and no later commit of it
+      at: sync.upload/order-88
+      evidence: events p2
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      fingerprint: 45d3cb91853c0554
+  MEDIUM  experience.lifecycle-violation  traces/sync-reliability.json
+      reliability.backoff-below-minimum: operation 'sync.upload.order-88' was retried 300000000 ns after the failure before it, below the 500000000 ns the contract declares
+      at: sync.upload/sync.upload.order-88
+      evidence: events u4, u5
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: Evaluated against the retry policy the owner declared, over the attempts the producer recorded. It does not read the retry code, so it establishes that the recorded attempts are consistent with the policy, never that the code implements it.
+      fingerprint: ff521a79c709e6ce
+  LOW  experience.lifecycle-violation  traces/sync-reliability.json
+      reliability.backoff-decreasing: operation 'sync.upload.order-88' waited 300000000 ns before one retry and 2000000000 ns before the one before it, a drop of 1700000000 ns against a declared jitter tolerance of 200000000 ns
+      at: sync.upload/sync.upload.order-88
+      evidence: events u3, u5
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: Measured between two events on one clock domain. Retries spanning two clocks are reported as inconclusive, because nothing establishes an ordering between two clocks.
+      fingerprint: 793aaee3d89a2739
 
 Rules
   N/A           android.cleartext-traffic
@@ -72,10 +122,10 @@ Rules
   SKIP          ecosystem.required-capability-missing
       Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
   CLEAN         experience.evidence-incomplete
-      4 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
-      inspected 5 files
+      5 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
+      inspected 6 files
   FINDINGS      experience.lifecycle-violation
-      1 lifecycle violation(s) across 4 trace(s)
+      5 lifecycle violation(s) across 5 trace(s)
   SKIP          intelligence.model-metadata-invalid
       Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   N/A           policy.expired-suppression
@@ -103,11 +153,11 @@ Incomplete analysis
   SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
 
 Why this audit did not pass
-  - 1 new finding at or above the 'medium' threshold
+  - 4 new findings at or above the 'medium' threshold
 
 Cost
   30 rule evaluations over 0 source files in scope
-  read 5 files, 29919 bytes, in <duration>
+  read 6 files, 36465 bytes, in <duration>
 
 $ echo $?
 1

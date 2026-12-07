@@ -450,7 +450,7 @@ the missing event named rather than zero.
 <!-- apex:example experience-validate.txt -->
 ```text
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject
-error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 4: `apex audit` evaluates all of them, and --file reports on one.
+error: this command requires --file <path to an APEX interaction trace>. .apex/experience.json declares 5: `apex audit` evaluates all of them, and --file reports on one.
 
 $ echo $?
 2
@@ -500,10 +500,13 @@ apex 0.1.0 — policy audit
 Project:  InteractionProject (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   359f604bc5f8ec35
-Status:   FAILED  (1 new finding, 1 rule clean, 6 incomplete)
+Status:   FAILED  (5 new findings, 1 rule clean, 6 incomplete)
 
 Findings
-  CRITICAL     1
+  CRITICAL     2
+  HIGH         1
+  MEDIUM       1
+  LOW          1
 
 New findings
   CRITICAL  experience.lifecycle-violation  traces/account-owner-change.json
@@ -519,6 +522,53 @@ New findings
       note: An event with no owner identifier is not evidence that the resource was shared: the invariant reports inconclusive for that resource rather than a violation.
       note: Identifiers are compared in memory and printed only as a stable token, so a report does not carry account identifiers.
       fingerprint: c1680084e2abb209
+  CRITICAL  experience.lifecycle-violation  traces/sync-reliability.json
+      reliability.duplicate-side-effect: 2 completions share one idempotency key, across operation(s) sync.upload.order-88, sync.upload.order-88-replay
+      at: sync.upload/key:55536707c02c
+      evidence: events u6, u7
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: Keys are compared, never printed: a producer that derives one from a payment reference would otherwise have put that reference in the report.
+      fingerprint: 15529b8ec03da4dc
+  HIGH  experience.lifecycle-violation  traces/sync-reliability.json
+      persistence.interruption-unrecovered: record 'order-88' was interrupted and the scenario records no checkpoint.restored and no later commit of it
+      at: sync.upload/order-88
+      evidence: events p2
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      fingerprint: 45d3cb91853c0554
+  MEDIUM  experience.lifecycle-violation  traces/sync-reliability.json
+      reliability.backoff-below-minimum: operation 'sync.upload.order-88' was retried 300000000 ns after the failure before it, below the 500000000 ns the contract declares
+      at: sync.upload/sync.upload.order-88
+      evidence: events u4, u5
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: Evaluated against the retry policy the owner declared, over the attempts the producer recorded. It does not read the retry code, so it establishes that the recorded attempts are consistent with the policy, never that the code implements it.
+      fingerprint: ff521a79c709e6ce
+  LOW  experience.lifecycle-violation  traces/sync-reliability.json
+      reliability.backoff-decreasing: operation 'sync.upload.order-88' waited 300000000 ns before one retry and 2000000000 ns before the one before it, a drop of 1700000000 ns against a declared jitter tolerance of 200000000 ns
+      at: sync.upload/sync.upload.order-88
+      evidence: events u3, u5
+      basis: structured, policy violation
+      fix: Read the violation's own detail and the events it names, then fix the lifecycle it describes. Where the behaviour is deliberate, say so in the contract: an operation that legitimately runs concurrently declares ownership 'concurrent', and a pipeline that delivers and discards a late result declares allowCompletionAfterCancellation.
+      note: Established from events the application emitted into a trace APEX read. It is not evidence of what a framework, the operating system, a display or an actuator did.
+      note: A trace establishes what it reports. APEX did not record it and cannot tell whether the producer recorded everything that happened.
+      note: An invariant the events could not decide is reported as inconclusive by 'apex experience validate' and produces no finding here. Absence of a finding is therefore not a pass.
+      note: Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+      note: Measured between two events on one clock domain. Retries spanning two clocks are reported as inconclusive, because nothing establishes an ordering between two clocks.
+      fingerprint: 793aaee3d89a2739
 
 Rules
   N/A           android.cleartext-traffic
@@ -562,10 +612,10 @@ Rules
   SKIP          ecosystem.required-capability-missing
       Not enabled: the project declares no .apex/capabilities.json, so no capability requirement exists to evaluate.
   CLEAN         experience.evidence-incomplete
-      4 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
-      inspected 5 files
+      5 declared trace(s) are present, parse, carry no structural defect and are claimed by a contract
+      inspected 6 files
   FINDINGS      experience.lifecycle-violation
-      1 lifecycle violation(s) across 4 trace(s)
+      5 lifecycle violation(s) across 5 trace(s)
   SKIP          intelligence.model-metadata-invalid
       Not enabled: the project declares no .apex/intelligence.json, so no model is declared.
   N/A           policy.expired-suppression
@@ -593,11 +643,11 @@ Incomplete analysis
   SKIP          policy.missing-verification — Not enabled: list check ids in sentinel.requiredVerificationChecks.
 
 Why this audit did not pass
-  - 1 new finding at or above the 'medium' threshold
+  - 4 new findings at or above the 'medium' threshold
 
 Cost
   30 rule evaluations over 0 source files in scope
-  read 5 files, 29919 bytes, in <duration>
+  read 6 files, 36465 bytes, in <duration>
 
 $ echo $?
 1
@@ -1363,6 +1413,149 @@ run against itself. Read
 and [ADR 0021](Documentation/decisions/0021-certification-module-architecture.md)
 before writing a sentence about what a certification establishes.
 
+## Reliability
+
+APEX's reliability verification is arithmetic and predicate evaluation over
+events a producer recorded. It runs no application, kills no process, parses no
+crash log format and touches no device.
+
+### Nothing is shipped, so nothing is a default
+
+There is no retry count, no backoff curve, no jitter factor, no deadline and no
+availability objective. The right figures depend on what an operation costs,
+what the user is waiting for and what the dependency can take, and a number
+APEX invented would be quoted as though it had been derived. Every field of a
+retry, deadline or record contract is unset until the project states it:
+
+```json
+{
+  "id": "sync",
+  "scenarios": ["sync.*"],
+  "operations": [
+    {
+      "operations": "sync.upload.*",
+      "retry": {
+        "maximumAttempts": 3,
+        "retryableFailures": ["unavailable", "timeout"],
+        "requireNonDecreasingBackoff": true,
+        "backoffToleranceNanoseconds": 200000000,
+        "minimumBackoffNanoseconds": 500000000,
+        "requireIdempotencyKey": true,
+        "forbidDuplicateSideEffects": true
+      },
+      "deadline": { "enforceDeclaredDeadline": true }
+    }
+  ],
+  "records": [
+    {
+      "records": "order-*",
+      "requireTerminalEvent": true,
+      "requireRecoveryAfterInterruption": true
+    }
+  ]
+}
+```
+
+A contract that declares none of this evaluates none of it, and
+`apex reliability validate` says `Evaluated: 0` rather than reporting a clean
+run. **Absence of a finding is not a pass.**
+
+### A committed write is a claim, not durability
+
+`persistence.committed` is the producer saying it believes a write is durable.
+Whether the bytes survive power loss depends on the filesystem, its journal
+mode, whether `fsync` returned before the write was acknowledged and whether
+the device's write cache honoured a barrier. APEX reads none of that.
+
+The one test here that really executes something —
+`Tests/ApexTests/DurableWriteRecoveryTests.swift` — writes files in a temporary
+directory, interrupts a write part-way and recovers. It establishes that
+write-temporary-then-rename leaves a readable store where truncate-and-write
+does not, on the host filesystem, in one process. It does not kill the process,
+and the trace it records declares that gap itself.
+
+### Attempts are read, ratios have denominators
+
+The number of attempts comes from the `attempt` field, never from counting
+`operation.retried` events: a trace truncated by a byte budget holds fewer
+repetitions than the producer emitted, so counting them would under-report
+exactly when it matters.
+
+`operation.success.ratio` and `operation.cancellation.ratio` share one
+denominator — operations with any terminal event. An operation still in flight
+when the recording stopped is in neither term, because counting it as a failure
+would make a truncated trace look like an outage and counting it as a success
+would hide one. An empty denominator is `unavailable` with the reason named:
+**a ratio over no observations is not 100%.** The cancellation ratio has no
+preferred direction, because a user who changed their mind is not a product
+failure.
+
+[Documentation/reliability/limitations.md](Documentation/reliability/limitations.md)
+is the full list of sentences that must not be written about any of it.
+
+## Evidence integrity
+
+A gate reads reports the caller names. Before Round 10 it read their contents
+and nothing else, so a clean audit report from an unrelated project satisfied a
+mandatory requirement. Every report now carries an **evidence envelope** saying
+what it is about, and the gate judges that against what is being certified:
+
+```
+  FAIL         security_rules  (mandatory)
+      the audit report at foreign.json is not evidence about this release:
+      the evidence names APEX and what is being certified is Ledger
+      evidence: imported
+```
+
+`project` and `payload` bind at every stage. Revision, inputs, configuration,
+policy, artifact and workload are declared per requirement, because a dirty
+tree and a revision that has moved on are ordinary during development and a
+gate nobody can live with is a gate that gets worked around.
+
+### Seven levels of trust, and a ceiling
+
+`synthetic`, `producer_asserted`, `imported`, `integrity_checked`,
+`locally_recomputed`, `locally_executed`, `authenticated`.
+
+A document read from a path cannot exceed `integrity_checked` whatever it
+claims, and what it claimed is recorded beside what the reader established.
+`authenticated` is declared and never produced: APEX holds no keys and verifies
+no signatures, so a requirement demanding it is `unsupported` rather than
+`not_executed`.
+
+**A matching digest proves correspondence with an expected digest, not the
+authenticity of the evidence producer.** Whoever declared the digest could have
+computed it over bytes they also supplied
+([ADR 0027](Documentation/decisions/0027-evidence-trust-model.md)).
+
+### What a report is about
+
+```
+$ apex evidence inspect audit.json
+Kind:      audit
+Project:   APEX
+Revision:  acb1542da29f4b38bcb9eff34ad05f121584c074 (round-10-reliability-observability)
+Tree:      dirty
+Recorded:  2026-12-07T10:32:23Z  (the producer's claim)
+Run:       complete
+Claimed:   locally_executed
+Inputs:    eb2164b6abf72cf08ed38e9d7612a25753576c79420050d92f5964e831453065
+           298 file(s), 3413189 bytes
+           scope: discovered source files, manifests, lockfiles, configuration files, .apex/*.json
+```
+
+The input identity is SHA-256 over a canonical manifest of a **stated** set.
+Files that look like secrets are excluded with the reason recorded, no file's
+contents reach a report, and a truncated inventory says it is truncated rather
+than reading as a complete snapshot. The recorded time is the producer's claim:
+a filesystem timestamp is not a creation time, and a `cp` that refreshes an
+mtime leaves the identity fields that catch it untouched.
+
+Reports written before the envelope existed stay readable, classified as legacy
+with every identity indeterminate. There is no `apex evidence migrate`:
+[Documentation/certification/evidence-migration.md](Documentation/certification/evidence-migration.md)
+says why, and what to do instead.
+
 ## Working with a coding agent
 
 APEX needs no AI. This is for people who use one anyway.
@@ -1750,7 +1943,7 @@ APEX's own inventory, which finds thirteen components across its fixtures, is in
 <!-- apex:example verify-apex.txt -->
 ```text
 $ /workspace/.build/debug/apex verify /workspace --checks all --allow-manifest --no-save
-Running 10 checks: swift.syntax, swift.typecheck, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
+Running 11 checks: swift.syntax, swift.typecheck, swift.concurrency, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: swiftpm:.
 
 APEX 0.1.0 — verification report
@@ -1758,7 +1951,7 @@ Project:  APEX (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>
 Revision: <revision>
-Status:   PASSED  (3 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 established nothing)
+Status:   PASSED  (4 passed, 4 skipped, 1 unsupported, 2 not_executed; 7 established nothing)
 
 Project inventory
   kinds:              android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
@@ -1771,7 +1964,7 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 217 sources)
+    swiftpm:.                          swift_package (swift, 230 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
     swiftpm:Fixtures/ReferenceApplication swift_package (swift, 9 sources)
@@ -1779,8 +1972,8 @@ Project inventory
     swiftpm:Fixtures/ReleaseCandidateProject swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 180
-  test sources:       69  (files, not tests)
+  production sources: 189
+  test sources:       73  (files, not tests)
   unclassified:       6
   manifests:          26
 
@@ -1809,12 +2002,16 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 211 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 211 discovered, 211 attempted, 211 passed, 0 failed, 0 skipped
+      All 224 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 224 discovered, 224 attempted, 224 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 15 of 211 discovered Swift files were type-checked; 196 were skipped with a reason recorded.
-      files: 211 discovered, 15 attempted, 15 passed, 0 failed, 196 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 17 of 224 discovered Swift files were type-checked; 207 were skipped with a reason recorded.
+      files: 224 discovered, 17 attempted, 17 passed, 0 failed, 207 skipped
+
+  PASS  swift.concurrency [swiftpm:.] — Swift concurrency check
+      1 group raised no diagnostic under Swift 6 language mode with -strict-concurrency=complete. 17 of 224 discovered Swift files were checked under Swift 6 language mode with -strict-concurrency=complete; 207 were skipped with a reason recorded.
+      files: 224 discovered, 17 attempted, 17 passed, 0 failed, 207 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
       Manifest declares 15 targets (ApexAgent, ApexBenchmark, ApexCLI, ApexCertification, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
@@ -1825,7 +2022,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             55 test source files discovered (files, not tests)
+             59 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
@@ -1847,7 +2044,7 @@ Recommendations
   - Run 'apex verify --checks swiftpm.test --allow-test' to execute the suite; no test evidence exists yet.
   - Apple-platform targets are unverified here. Re-run APEX on macOS with Xcode to cover them.
 
-41 recorded limitations are hidden; run with --verbose or read the JSON report.
+64 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0
@@ -1873,14 +2070,14 @@ kind of wrong.
 ```text
 $ /workspace/.build/debug/apex verify /workspace/Fixtures/KotlinOnlyProject --checks all --no-save
 No .apex/config.json found; using defaults for the ecosystems discovered: kotlin.gradle.wrapper, kotlin.compile. Run 'apex init' to record them.
-Running 10 checks: swift.syntax, swift.typecheck, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
+Running 11 checks: swift.syntax, swift.typecheck, swift.concurrency, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: gradle:.
 
 APEX 0.1.0 — verification report
 Project:  KotlinOnlyProject (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>
-Status:   PASSED  (1 passed, 6 skipped, 1 unsupported, 2 not_executed; 9 established nothing)
+Status:   PASSED  (1 passed, 7 skipped, 1 unsupported, 2 not_executed; 10 established nothing)
 
 Project inventory
   kinds:              kotlin_jvm_module
@@ -1921,6 +2118,9 @@ Checks
   SKIP  swift.typecheck [gradle:.] — Swift type check
       Nothing in the selected component is verifiable by 'swift.typecheck', so it did not run.
 
+  SKIP  swift.concurrency [gradle:.] — Swift concurrency check
+      Nothing in the selected component is verifiable by 'swift.concurrency', so it did not run.
+
   SKIP  swiftpm.manifest [gradle:.] — Swift package manifest evaluation
       Nothing in the selected component is verifiable by 'swiftpm.manifest', so it did not run.
 
@@ -1953,7 +2153,7 @@ Recommendations
   - Name the build's real compile task in verification.kotlin.gradleCompileTasks, then run 'apex verify --checks kotlin.gradle.compile --allow-build'.
   - Name the build's real test task in verification.kotlin.gradleTestTasks, then run 'apex verify --checks kotlin.gradle.test --allow-test'.
 
-23 recorded limitations are hidden; run with --verbose or read the JSON report.
+25 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 $ echo $?
 0
@@ -1986,6 +2186,8 @@ Verdict:  REGRESSED
       skipped → absent: a check present in the baseline is absent from the current run
   CHECK GONE    kotlin.gradle.wrapper [swiftpm:.]
       skipped → absent: a check present in the baseline is absent from the current run
+  CHECK GONE    swift.concurrency [swiftpm:.]
+      passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
   CHECK GONE    swift.typecheck [swiftpm:.]
       passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
   CHECK GONE    swiftpm.build [swiftpm:.]
@@ -2060,10 +2262,14 @@ $ echo $?
 ```
 <!-- /apex:example -->
 
-The same candidate at `production` fails, and must: `physical_device_testing`
-and `signature_verified` report `unsupported` on a host with no device and no
-signing toolchain, and a mandatory requirement with `unsupported` fails the
-gate rather than passing with a caveat.
+The same candidate at `production` fails, and must. `physical_device_testing`
+reports `failed`, because the destinations the evidence records are every one a
+simulator or the host; `signature_verified` reports `incomplete`, because the
+candidate carries no signature evidence at all. Both are mandatory, and a
+mandatory requirement that does not pass fails the gate rather than passing
+with a caveat. Neither is `unsupported` — that outcome is for a host that
+cannot produce the evidence, and it is what the Apple and Android *checks*
+report here, which is a different question from what a requirement concluded.
 
 <!-- apex:example certify-gate-production.txt -->
 ```text

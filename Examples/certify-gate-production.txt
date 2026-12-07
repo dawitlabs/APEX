@@ -1,4 +1,4 @@
-# The same candidate at production, which fails — and must. physical_device_testing and signature_verified report unsupported because this host has no device and no signing toolchain, and a mandatory requirement with unsupported fails the gate rather than passing with a caveat.
+# The same candidate at production, which fails — and must. physical_device_testing reports failed because every destination the evidence records is a simulator or the host, and signature_verified reports incomplete because the candidate carries no signature evidence. A mandatory requirement that does not pass fails the gate rather than passing with a caveat.
 #
 # Normalized for documentation: timestamps, run ids, temporary paths, durations
 # and SwiftPM build progress are placeholders. Outcomes, counts, exit codes,

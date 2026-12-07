@@ -19,6 +19,7 @@ enum Help {
         ("ecosystem", "Inventory declared native platform capabilities and judge them against policy"),
         ("intelligence", "Validate declared on-device model metadata and its imported measurements"),
         ("evidence", "Read a report's envelope, and whether it is evidence about this release"),
+        ("reliability", "Retry, deadline and durable-record invariants over an interaction trace"),
         ("certify", "Inspect a built artifact and gate a release against a stage policy"),
         ("context", "Write the engineering context document a coding agent reads"),
         ("checkpoint", "Record or read a structured handoff for the next session"),
@@ -56,7 +57,7 @@ enum Help {
       apex <command> [path] [options]
 
     COMMANDS
-    \(commands.map { "  \($0.name.padded(to: 10))\($0.blurb)" }.joined(separator: "\n"))
+    \(commands.map { "  \($0.name.padded(to: 13))\($0.blurb)" }.joined(separator: "\n"))
 
     GLOBAL OPTIONS
       --json              Machine-readable output, free of terminal escape codes
@@ -725,6 +726,53 @@ enum Help {
       apex intelligence validate ./MyApp --format markdown --output models.md
     """
 
+    static let reliability = """
+    apex reliability — retries, deadlines and durable records
+
+    USAGE
+      apex reliability inspect [path] [options]
+      apex reliability validate [path] --file <trace> [options]
+
+    inspect prints the vocabulary: thirteen invariants with what each needs and
+    what each cannot establish, seven metrics, the eight reliability event
+    kinds, and the ten failure categories.
+
+    validate runs the same engine as `apex experience validate` and reports
+    only the reliability invariants and metrics, because during an incident the
+    other twenty-six invariants are noise. The JSON document says so in a
+    `scope` field: the others were evaluated and are not in it.
+
+    OPTIONS
+      --file <path>    The interaction trace to read
+      --format <f>     terminal (default), json
+      --output <path>  Write the report to a file instead of stdout
+      --producer <id>  Override the producer recorded in the trace
+
+    WHAT APEX DOES NOT SHIP
+    No retry count, no backoff curve, no jitter factor, no deadline and no
+    availability objective. Every field of a retry, deadline or record contract
+    is unset until the project declares it, and an invariant nothing declares is
+    never evaluated — which is not a pass. `Evaluated: 0` says exactly that.
+
+    WHAT A VERDICT ESTABLISHES
+    Arithmetic and predicate evaluation over events a producer recorded. A
+    persistence.committed event is the producer saying it believes a write is
+    durable: APEX reads no filesystem journal, runs on no device and tests no
+    write barrier, so nothing here establishes durability under power loss.
+    Attempts are read from the attempt field rather than counted from
+    repetitions a byte budget may have dropped, and a backoff measured across
+    two clock domains is inconclusive rather than computed.
+
+    EXAMPLES
+      apex reliability inspect
+      apex reliability validate --file traces/sync.json
+      apex reliability validate --file traces/sync.json --format json
+
+    SEE ALSO
+      Documentation/reliability/limitations.md
+      apex experience validate — every invariant, not only these
+    """
+
     static let evidence = """
     apex evidence — where a report came from, and whether it is about this release
 
@@ -1043,6 +1091,7 @@ enum Help {
         case "ecosystem": return ecosystem
         case "intelligence": return intelligence
         case "evidence": return evidence
+        case "reliability": return reliability
         case "certify": return certify
         case "context": return context
         case "checkpoint": return checkpoint

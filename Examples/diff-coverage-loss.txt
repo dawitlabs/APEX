@@ -21,6 +21,8 @@ Verdict:  REGRESSED
       skipped → absent: a check present in the baseline is absent from the current run
   CHECK GONE    kotlin.gradle.wrapper [swiftpm:.]
       skipped → absent: a check present in the baseline is absent from the current run
+  CHECK GONE    swift.concurrency [swiftpm:.]
+      passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
   CHECK GONE    swift.typecheck [swiftpm:.]
       passed → absent: a check that passed in the baseline is absent from the current run; coverage was lost, which is not an improvement
   CHECK GONE    swiftpm.build [swiftpm:.]

@@ -395,6 +395,62 @@
         "artifacts" : [
 
         ],
+        "checkID" : "swift.concurrency",
+        "checkVersion" : 1,
+        "commands" : [
+          {
+            "arguments" : [
+              "-typecheck",
+              "-swift-version",
+              "6",
+              "-strict-concurrency=complete",
+              "<project>/Sources/SamplePackage/Arithmetic.swift"
+            ],
+            "durationSeconds" : 0,
+            "executable" : "/usr/bin/swiftc",
+            "exitCode" : 0,
+            "standardErrorBytes" : 0,
+            "standardOutputBytes" : 0,
+            "terminatedBySignal" : false,
+            "timedOut" : false
+          }
+        ],
+        "componentID" : "swiftpm:.",
+        "diagnostics" : [
+
+        ],
+        "durationSeconds" : 0,
+        "ecosystem" : "swift",
+        "files" : {
+          "attempted" : 1,
+          "discovered" : 3,
+          "failed" : 0,
+          "passed" : 1,
+          "skipped" : 2
+        },
+        "limitations" : [
+          "The verdict is for Swift 6 language mode with -strict-concurrency=complete. The same sources under another mode are a different question, and this check never reports one mode's result as the other's.",
+          "Bounded the same way as swift.typecheck: a group is attempted only where the compiler can resolve every module it imports without a build system, decided from imports before anything runs.",
+          "A pass means the compiler raised no diagnostic under this mode. It is not freedom from data races: the checking is static, nonisolated(unsafe), @unchecked Sendable and @preconcurrency all silence it by design, and nothing here runs a thread.",
+          "Warnings are not failures here. Under Swift 5 mode most concurrency diagnostics are warnings, which is exactly why the mode is recorded.",
+          "not checked — Tests/SamplePackageTests (2 files): Tests/SamplePackageTests/SwiftTestingCases.swift imports 'SamplePackage', a module no isolated type check can resolve"
+        ],
+        "outcome" : "passed",
+        "startedAt" : "<timestamp>",
+        "summary" : "1 group raised no diagnostic under Swift 6 language mode with -strict-concurrency=complete. 1 of 3 discovered Swift files were checked under Swift 6 language mode with -strict-concurrency=complete; 2 were skipped with a reason recorded.",
+        "title" : "Swift concurrency check",
+        "toolchain" : {
+          "path" : "/usr/bin/swiftc",
+          "targetTriple" : "x86_64-unknown-linux-gnu",
+          "tool" : "swiftc",
+          "versionDescription" : "Swift version 6.1.3 (swift-6.1.3-RELEASE)"
+        },
+        "workingDirectory" : "<project>"
+      },
+      {
+        "artifacts" : [
+
+        ],
         "checkID" : "swiftpm.manifest",
         "checkVersion" : 1,
         "commands" : [

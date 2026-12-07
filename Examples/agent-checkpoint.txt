@@ -19,9 +19,11 @@ Completed (2)
   - wrote the trace
   - validated it
 
-Outstanding failures (2)
-  - 1 new finding at or above the 'medium' threshold
+Outstanding failures (4)
+  - 4 new findings at or above the 'medium' threshold
   - experience.lifecycle-violation critical at traces/account-owner-change.json: ownership.owner-change-without-transfer: resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+  - experience.lifecycle-violation critical at traces/sync-reliability.json: reliability.duplicate-side-effect: 2 completions share one idempotency key, across operation(s) sync.upload.order-88, sync.upload.order-88-replay
+  - experience.lifecycle-violation high at traces/sync-reliability.json: persistence.interruption-unrecovered: record 'order-88' was interrupted and the scenario records no checkpoint.restored and no later commit of it
 
 Unsupported here (1)
   - no build, test or benchmark ran while this checkpoint was written
@@ -53,9 +55,11 @@ Completed (2)
   - wrote the trace
   - validated it
 
-Outstanding failures (2)
-  - 1 new finding at or above the 'medium' threshold
+Outstanding failures (4)
+  - 4 new findings at or above the 'medium' threshold
   - experience.lifecycle-violation critical at traces/account-owner-change.json: ownership.owner-change-without-transfer: resource 'avatar-cache' is scoped to one account and moved from account:1c8f262020cc to account:0e4fa19167c4 with no resource.transferred between
+  - experience.lifecycle-violation critical at traces/sync-reliability.json: reliability.duplicate-side-effect: 2 completions share one idempotency key, across operation(s) sync.upload.order-88, sync.upload.order-88-replay
+  - experience.lifecycle-violation high at traces/sync-reliability.json: persistence.interruption-unrecovered: record 'order-88' was interrupted and the scenario records no checkpoint.restored and no later commit of it
 
 Unsupported here (1)
   - no build, test or benchmark ran while this checkpoint was written

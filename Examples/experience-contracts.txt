@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex experience contracts --invariants
-Lifecycle invariants (27)
+Lifecycle invariants (40)
 
   lifecycle.interaction-terminal-missing  [high]
     An interaction started and never committed or cancelled
@@ -139,7 +139,6 @@ Lifecycle invariants (27)
     - This is the application's own account of what it was allowed to do. It does not establish what the operating system had actually granted.
   authorization.use-after-revocation  [critical]
     A revoked authorization was used afterwards
-Every invariant is opt-in. One a contract does not declare is never evaluated, and a scenario with no contract is reported as such rather than as a pass.
     An authorization.used after authorization.revoked for the same scope. Consent withdrawn and then spent is the defect this finds.
     needs: authorization.forbidUseAfterRevocation, and both events on one clock domain
     - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
@@ -152,6 +151,83 @@ Every invariant is opt-in. One a contract does not declare is never evaluated, a
     - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
     - The owner identifiers are compared and hashed, never printed. Two identifiers that differ are reported as differing; APEX does not know which one is correct.
     - An owner the producer claimed. Nothing here independently authenticates it, so a trace that labels every event with the same account satisfies this clause by construction.
+  reliability.retry-budget-exceeded  [medium]
+    An operation was retried more times than the policy allows
+    An operation.retried, or a terminal event, carrying an attempt above the contract's maximumAttempts.
+    needs: an operation contract with retry.maximumAttempts
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Evaluated against the retry policy the owner declared, over the attempts the producer recorded. It does not read the retry code, so it establishes that the recorded attempts are consistent with the policy, never that the code implements it.
+  reliability.retry-exhausted-silently  [high]
+    An operation spent its retry budget and never reported an outcome
+    The last attempt reached maximumAttempts and the scenario records no completion, failure, cancellation or timeout for the operation. The work stopped and nothing says so, which is the failure mode a retry loop creates.
+    needs: an operation contract with retry.maximumAttempts
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - An operation still legitimately in flight when the recording stopped produces this too, which is why the producer's knownGaps are reported beside it.
+  reliability.retry-after-non-retryable-failure  [medium]
+    An operation was retried after a failure the policy says is not retryable
+    An operation.retried following an operation.failed whose failureCategory is not in the contract's retryableFailures. Retrying an invalid_input sends the same wrong input again; retrying a permission_denied with nothing else changed is a loop.
+    needs: an operation contract with retry.retryableFailures
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Evaluated against the retry policy the owner declared, over the attempts the producer recorded. It does not read the retry code, so it establishes that the recorded attempts are consistent with the policy, never that the code implements it.
+    - A failure the producer did not classify cannot be judged against the list, and is reported as inconclusive rather than as a violation.
+  reliability.backoff-decreasing  [low]
+    Successive retries waited less than the ones before them
+    The gap between a failure and the retry after it shrank by more than the declared jitter tolerance. The weakest honest form of 'there is a backoff': it holds for exponential, linear and jittered schedules alike.
+    needs: an operation contract with retry.requireNonDecreasingBackoff
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Measured between two events on one clock domain. Retries spanning two clocks are reported as inconclusive, because nothing establishes an ordering between two clocks.
+  reliability.backoff-below-minimum  [medium]
+    A retry followed its failure sooner than the policy allows
+    The gap between an operation.failed and the operation.retried after it is below the contract's minimumBackoffNanoseconds. An immediate retry of a timeout is how one slow dependency becomes a thundering herd.
+    needs: an operation contract with retry.minimumBackoffNanoseconds
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Evaluated against the retry policy the owner declared, over the attempts the producer recorded. It does not read the retry code, so it establishes that the recorded attempts are consistent with the policy, never that the code implements it.
+  reliability.idempotency-key-missing  [high]
+    A retried operation carried no idempotency key
+    An operation the contract says must carry an idempotency key has attempts without one. Without a key, two completions are two completions and nothing establishes whether the side effect happened twice.
+    needs: an operation contract with retry.requireIdempotencyKey
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - A key establishes that the producer intended the effect to happen once. It does not establish that the receiving system honoured it: that is the receiver's property and APEX reads nothing of the receiver.
+  reliability.duplicate-side-effect  [critical]
+    Two completions shared one idempotency key
+    Two operation.completed events carrying the same idempotency key. The key exists to make the effect happen once; two completions under it are two chances for it to have happened twice.
+    needs: an operation contract with retry.forbidDuplicateSideEffects
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Keys are compared, never printed: a producer that derives one from a payment reference would otherwise have put that reference in the report.
+  reliability.deadline-exceeded  [medium]
+    An operation finished after the deadline it declared
+    A terminal event whose timestamp is past the deadlineNanoseconds the operation's own events carry, on the same clock.
+    needs: an operation contract with deadline.enforceDeclaredDeadline
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - APEX supplies no deadline. It reads the one the producer put on the event, and reports inconclusive where there is none.
+  reliability.deadline-passed-without-timeout  [medium]
+    An operation ran past its deadline and completed anyway
+    An operation.completed past the declared deadline with no operation.timed_out recorded. A product that honours its own deadline stops; one that completes late has a deadline nothing enforces.
+    needs: an operation contract with deadline.requireTimeoutEventPastDeadline
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what Every invariant is opt-in. One a contract does not declare is never evaluated, and a scenario with no contract is reported as such rather than as a pass.
+the framework, the operating system or the hardware did.
+  persistence.terminal-missing  [high]
+    A durable write began and neither committed nor was interrupted
+    A persistence.began with no persistence.committed and no persistence.interrupted for the same recordID. Neither event is a silence, and silence is the state a reader would otherwise have to guess about.
+    needs: a record contract with requireTerminalEvent
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - A commit event is the producer saying it believes the write is durable. APEX runs on no device and reads no filesystem journal, so it establishes nothing about whether the bytes would survive power loss.
+  persistence.interruption-unrecovered  [high]
+    An interrupted write was never recovered
+    A persistence.interrupted with no checkpoint.restored and no later persistence.committed for the same record. An interruption nobody recovered from is lost work.
+    needs: a record contract with requireRecoveryAfterInterruption
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+  persistence.duplicate-commit  [high]
+    One record committed more than once
+    Two persistence.committed events for one recordID. Products that version records legitimately commit the same id repeatedly, which is why the contract has to ask for this.
+    needs: a record contract with forbidDuplicateCommits
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+  persistence.owner-mismatch  [critical]
+    One record was written under two owners
+    A record committed under one account or session and committed again under another, with no transfer between them. That is one user's data reached under another's identity.
+    needs: a record contract with ownerScope account or session
+    - Established from events the application emitted. It is evidence of what the application recorded, not of what the framework, the operating system or the hardware did.
+    - Owner identifiers are compared in memory and printed only as a stable token, so a report naming this violation does not name the accounts.
   evidence.provenance-insufficient  [high]
     The evidence is weaker than the contract requires
     The trace's declared provenance is below the contract's requiredDeclaredProvenance.

@@ -430,7 +430,7 @@ capture certify-plan.txt "${APEX}" certify plan "${RC}"
 heading certify-gate.txt "The demonstration candidate against its own internal_testing policy, on portable evidence: a SwiftPM build, host-process tests and a recomputed artifact digest. The assurance statement at the end is what a pass means, and it is not store approval."
 capture certify-gate.txt "${APEX}" certify gate "${RC}" --stage internal_testing
 
-heading certify-gate-production.txt "The same candidate at production, which fails — and must. physical_device_testing and signature_verified report unsupported because this host has no device and no signing toolchain, and a mandatory requirement with unsupported fails the gate rather than passing with a caveat."
+heading certify-gate-production.txt "The same candidate at production, which fails — and must. physical_device_testing reports failed because every destination the evidence records is a simulator or the host, and signature_verified reports incomplete because the candidate carries no signature evidence. A mandatory requirement that does not pass fails the gate rather than passing with a caveat."
 capture certify-gate-production.txt "${APEX}" certify gate "${RC}" --stage production
 
 heading certify-gate-broken.txt "Every way a release candidate can fail, in one fixture: a build that never ran, a test record with zero executed tests, a digest that does not match the bytes on disk, a dirty working tree, an expired waiver and a report nobody passed in. Each failure names its own reason. Exits 1."

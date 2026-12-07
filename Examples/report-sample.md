@@ -67,6 +67,7 @@ Source classification notes:
 | --- | --- | --- | --- |
 | `swift.syntax` | `swiftpm:.` | **PASS** | All 3 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE). |
 | `swift.typecheck` | `swiftpm:.` | **PASS** | 1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 1 of 3 discovered Swift files were type-checked; 2 were skipped with a reason recorded. |
+| `swift.concurrency` | `swiftpm:.` | **PASS** | 1 group raised no diagnostic under Swift 6 language mode with -strict-concurrency=complete. 1 of 3 discovered Swift files were checked under Swift 6 language mode with -strict-concurrency=complete; 2 were skipped with a reason recorded. |
 | `swiftpm.manifest` | `swiftpm:.` | **PASS** | Manifest declares 1 target (SamplePackage) and 1 test target (SamplePackageTests). |
 | `swiftpm.build` | `swiftpm:.` | **PASS** | 'swift build' completed for the default configuration on Linux. |
 | `swiftpm.test` | `swiftpm:.` | **PASS** | 4 tests executed with no failures (SwiftTesting: 2, XCTest: 2). |
@@ -108,6 +109,24 @@ Limitations:
 - A module declared by this project is not available here, so a file importing one is skipped rather than reported as broken.
 - Passing a group proves its declarations type-check together. It does not prove the project builds or links.
 - not type-checked — Tests/SamplePackageTests (2 files): Tests/SamplePackageTests/SwiftTestingCases.swift imports 'SamplePackage', a module no isolated type check can resolve
+
+### `swift.concurrency` — Swift concurrency check
+
+- Outcome: **PASS**
+- Component: `swiftpm:.`
+- Summary: 1 group raised no diagnostic under Swift 6 language mode with -strict-concurrency=complete. 1 of 3 discovered Swift files were checked under Swift 6 language mode with -strict-concurrency=complete; 2 were skipped with a reason recorded.
+- Duration: <duration>
+- Toolchain: Swift version 6.1.3 (swift-6.1.3-RELEASE) (x86\_64-unknown-linux-gnu)
+- Files: 3 discovered, 1 attempted, 1 passed, 0 failed, 2 skipped
+- Command: `/usr/bin/swiftc -typecheck -swift-version 6 -strict-concurrency=complete &lt;project&gt;/Sources/SamplePackage/Arithmetic.swift` → exit 0
+
+Limitations:
+
+- The verdict is for Swift 6 language mode with -strict-concurrency=complete. The same sources under another mode are a different question, and this check never reports one mode's result as the other's.
+- Bounded the same way as swift.typecheck: a group is attempted only where the compiler can resolve every module it imports without a build system, decided from imports before anything runs.
+- A pass means the compiler raised no diagnostic under this mode. It is not freedom from data races: the checking is static, nonisolated(unsafe), @unchecked Sendable and @preconcurrency all silence it by design, and nothing here runs a thread.
+- Warnings are not failures here. Under Swift 5 mode most concurrency diagnostics are warnings, which is exactly why the mode is recorded.
+- not checked — Tests/SamplePackageTests (2 files): Tests/SamplePackageTests/SwiftTestingCases.swift imports 'SamplePackage', a module no isolated type check can resolve
 
 ### `swiftpm.manifest` — Swift package manifest evaluation
 

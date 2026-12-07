@@ -182,9 +182,58 @@ apex certify gate . --stage production
 declared for one stage.
 
 **Does not establish:** store approval. No store API is called. On this host a
-`production` gate cannot pass, because `physical_device_testing` and
-`signature_verified` report `unsupported` and a mandatory requirement with
-`unsupported` fails the gate.
+`production` gate cannot pass: `physical_device_testing` reports `failed`
+(every recorded destination is a simulator or the host) and
+`signature_verified` reports `incomplete` (the candidate carries no signature
+evidence), and a mandatory requirement that does not pass fails the gate. Read
+the outcome rather than assuming `unsupported`: five of the seven outcomes are
+not a pass and they do not mean the same thing.
+
+---
+
+## 11. Check that a report is evidence about this release
+
+```sh
+apex evidence inspect audit.json
+apex evidence validate . --report audit.json      # exits 1 if it does not correspond
+apex certify gate . --stage internal_testing --audit-report audit.json
+```
+
+**Establishes:** which project, revision, inputs, configuration and policy the
+report describes; whether its bytes match the digest the candidate declared;
+and the trust a reader of a document on disk can reach for it.
+
+**Does not establish:** authenticity. A matching digest is correspondence with
+an expected digest — whoever declared it could have computed it over bytes they
+also supplied. `integrity_checked` is the ceiling for anything read from a
+path, and `authenticated` is declared and never produced because APEX holds no
+keys.
+
+A report written before the envelope existed reads as legacy:
+`producer_asserted`, every identity indeterminate. The remedy is to produce it
+again; APEX never fills the fields in from the project reading it.
+
+---
+
+## 12. Work a reliability incident
+
+```sh
+apex reliability inspect
+apex reliability validate . --file incident/trace.json
+apex verify . --checks swift.concurrency
+```
+
+**Establishes:** whether the attempts, deadlines and durable writes the
+producer recorded are consistent with the contract the project declared; and
+whether the sources in range compile with data-race checking under a recorded
+language mode.
+
+**Does not establish:** that no data was lost, that durability was verified, or
+that the retry code implements the policy. `Evaluated: 0` means nothing was
+asked, not that nothing is wrong, and an empty denominator is `unavailable`
+rather than 100%.
+[Documentation/reliability/incident-engineering.md](../reliability/incident-engineering.md)
+is the longer version, with the sentences not to write in a review.
 
 ---
 
