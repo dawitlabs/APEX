@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "apexVersion": "0.1.0",
+  "generatedAt": "2026-12-07T09:10:00Z",
+  "candidateID": "trailmark-0.3.0-rc1",
+  "stage": "internal_testing",
+  "platform": "portable",
+  "application": {
+    "identifier": "invalid.example.trailmark",
+    "name": "Trailmark",
+    "marketingVersion": "0.3.0",
+    "buildVersion": "117"
+  },
+  "source": {
+    "revision": "0000000000000000000000000000000000000000",
+    "branch": "main",
+    "dirty": false,
+    "provenance": "local_execution",
+    "dependencyLockDigests": {}
+  },
+  "build": {
+    "provenance": "local_execution",
+    "buildSystem": "swiftpm",
+    "configuration": "release",
+    "target": "TrailmarkFeature",
+    "outcome": "passed",
+    "startedAt": "2026-12-07T09:08:00Z",
+    "durationSeconds": 12.0,
+    "producedArtifactDigest": "a394a6c4bfe4258fa2f9e9d13da962dcc5e46724730104f5d651ba8f8fb83e25",
+    "diagnostics": [],
+    "limitations": [
+      "A portable SwiftPM build on a Linux host. It establishes nothing about compiling the same sources with Xcode for a device, which is a different toolchain and a different SDK."
+    ]
+  },
+  "tests": [],
+  "artifacts": [
+    {
+      "kind": "other",
+      "path": "artifacts/trailmark-0.3.0.bin",
+      "byteCount": 35,
+      "digest": {
+        "algorithm": "sha256",
+        "state": "declared",
+        "declared": "a394a6c4bfe4258fa2f9e9d13da962dcc5e46724730104f5d651ba8f8fb83e25"
+      },
+      "identity": {
+        "identifier": "invalid.example.trailmark",
+        "marketingVersion": "0.3.0",
+        "buildVersion": "117"
+      },
+      "observations": [
+        "A stand-in for a build product, not a packaged application. There is no bundle, no signature and no platform in it."
+      ],
+      "limitations": []
+    }
+  ],
+  "referencedEvidence": {},
+  "waivers": [],
+  "notes": [
+    "DEFECT 8, deliberate: the tests array is empty. The build was recorded and the suite was not, so native_tests_executed and no_failed_tests have nothing to judge. 'apex certify gate --stage internal_testing' must refuse this candidate.",
+    "Authored for APEX's reference application. It is not derived from any product."
+  ]
+}

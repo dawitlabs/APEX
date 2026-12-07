@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "declarations": [
+    {
+      "capability": "apple.background-tasks",
+      "requirement": "required",
+      "rationale": "A session that ended while the app was backgrounded is reconciled with the server before the next launch.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "apple.core-location",
+      "requirement": "optional",
+      "rationale": "A route is recorded where the user allows it; a session without one is still a session."
+    },
+    {
+      "capability": "apple.healthkit",
+      "requirement": "required",
+      "rationale": "A finished session is written back as a workout, which is the product's reason to exist.",
+      "requireConfigurationEvidence": true
+    },
+    {
+      "capability": "apple.mapkit",
+      "requirement": "optional",
+      "rationale": "A route is drawn with the system's own map view only; no third-party map SDK and no tile cache of our own."
+    },
+    {
+      "capability": "apple.storekit",
+      "requirement": "prohibited",
+      "rationale": "There is no in-app purchase, and adding one is a decision nobody has taken."
+    }
+  ]
+}

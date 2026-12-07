@@ -64,6 +64,72 @@ enum Repository {
         try FileManager.default.copyItem(at: source, to: destination)
         return destination
     }
+
+    /// Materialises the reference application's corrected candidate, the same
+    /// way `scripts/reference-candidate.sh` does: the defective fixture copied,
+    /// then the overlay's files written over it.
+    ///
+    /// Re-implemented here rather than shelled out to, so the test suite needs
+    /// no shell, and every overlay path is asserted to be either a file the
+    /// fixture already has or one `additions.txt` declares. A mistyped overlay
+    /// path fails the test instead of quietly adding a stray file.
+    static func correctedReferenceApplication(into directory: TemporaryDirectory) throws -> URL {
+        let destination = try copyFixture("ReferenceApplication", into: directory)
+        let correction = fixtures.appendingPathComponent("ReferenceApplicationCorrection", isDirectory: true)
+        let overlay = correction.appendingPathComponent("overlay", isDirectory: true)
+        let additions = Set(
+            try String(contentsOf: correction.appendingPathComponent("additions.txt"), encoding: .utf8)
+                .split(separator: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        )
+
+        let manager = FileManager.default
+        for directoryName in [".apex/evidence", ".apex/performance", ".build"] {
+            try? manager.removeItem(at: destination.appendingPathComponent(directoryName, isDirectory: true))
+        }
+
+        var replaced = 0
+        var added = 0
+        let enumerator = try #require(manager.enumerator(at: overlay, includingPropertiesForKeys: [.isRegularFileKey]))
+        for case let file as URL in enumerator {
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            let relative = String(file.path.dropFirst(overlay.path.count + 1))
+            let target = destination.appendingPathComponent(relative)
+            if manager.fileExists(atPath: target.path) {
+                replaced += 1
+                try manager.removeItem(at: target)
+            } else {
+                #expect(additions.contains(relative), "overlay file \(relative) is neither in the fixture nor in additions.txt")
+                added += 1
+                try manager.createDirectory(
+                    at: target.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+            }
+            try manager.copyItem(at: file, to: target)
+        }
+        #expect(replaced == 11, "the overlay replaced \(replaced) file(s)")
+        #expect(added == 1, "the overlay added \(added) file(s)")
+
+        // A release candidate is produced at the moment of the cut. Three of
+        // this project's requirements declare maximumEvidenceAgeHours, measured
+        // from the candidate's own recordedAt, so a committed timestamp would
+        // make these tests pass this week and fail next week with nothing
+        // having changed. scripts/reference-candidate.sh stamps it the same
+        // way.
+        let candidate = destination.appendingPathComponent(".apex/release-candidate.json")
+        let committed = try String(contentsOf: candidate, encoding: .utf8)
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60))
+        let stamped = committed.replacingOccurrences(
+            of: "\"(generatedAt|startedAt|finishedAt|recordedAt)\": \"[^\"]*\"",
+            with: "\"$1\": \"\(stamp)\"",
+            options: .regularExpression
+        )
+        #expect(stamped != committed, "no timestamp in the candidate was stamped, so its evidence will age")
+        try Data(stamped.utf8).write(to: candidate, options: .atomic)
+        return destination
+    }
 }
 
 /// A deterministic stand-in for the real process runner, so check logic can be

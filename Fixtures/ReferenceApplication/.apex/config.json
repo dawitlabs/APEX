@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 3,
+  "project": {
+    "name": "Trailmark"
+  },
+  "discovery": {
+    "excludedDirectories": [".apex", ".build", ".git"],
+    "followSymlinks": false,
+    "maximumFileCount": 50000,
+    "sourceRoots": []
+  },
+  "reporting": {
+    "evidenceDirectory": ".apex/evidence",
+    "portablePaths": true
+  },
+  "verification": {
+    "allowBuildExecution": false,
+    "allowManifestExecution": false,
+    "allowTestExecution": false,
+    "checks": ["swift.syntax", "swiftpm.manifest"],
+    "dockerImage": "swift:6.1",
+    "maximumParallelProcesses": 2,
+    "timeoutSeconds": 600
+  },
+  "sentinel": {
+    "failOn": "medium",
+    "mandatoryRules": [
+      "arch.forbidden-import",
+      "arch.layer-cycle",
+      "design.contrast-violation",
+      "design.unresolved-token",
+      "ecosystem.required-capability-missing",
+      "experience.lifecycle-violation"
+    ],
+    "requiredVerificationChecks": ["swift.syntax", "swiftpm.manifest"],
+    "architecture": {
+      "detectCycles": true,
+      "layers": [
+        { "name": "data", "modules": ["TrailmarkData"], "paths": ["Sources/TrailmarkData"] },
+        { "name": "core", "modules": ["TrailmarkCore"], "paths": ["Sources/TrailmarkCore"] },
+        { "name": "feature", "modules": ["TrailmarkFeature"], "paths": ["Sources/TrailmarkFeature"] }
+      ],
+      "forbidden": [
+        { "from": "core", "to": "data", "reason": "The domain is pure: a summary must be computable without a cache, a store or a file." },
+        { "from": "core", "to": "feature", "reason": "The domain does not know what presents it." },
+        { "from": "data", "to": "core", "reason": "Storage holds rows, not domain types: a schema change must not be a domain change." },
+        { "from": "data", "to": "feature", "reason": "Storage does not know what presents it." }
+      ]
+    }
+  }
+}

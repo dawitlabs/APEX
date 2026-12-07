@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "benchmarks": [],
+  "budgets": [
+    {
+      "id": "feed.first-page.readiness",
+      "benchmark": "feed.first-page",
+      "metric": "image.readiness.latency",
+      "statistic": "median",
+      "maximum": 0.25,
+      "unit": "seconds",
+      "failureBehavior": "fail",
+      "minimumMeasuredIterations": 1,
+      "traceDerivedBenchmark": true,
+      "note": "The first card's thumbnail must be ready inside 250 ms of the request. Derived from this product's own target, not from a published figure."
+    },
+    {
+      "id": "session.save.commit-latency",
+      "benchmark": "session.save",
+      "metric": "interaction.commit.latency",
+      "statistic": "median",
+      "maximum": 0.15,
+      "unit": "seconds",
+      "failureBehavior": "fail",
+      "minimumMeasuredIterations": 1,
+      "traceDerivedBenchmark": true
+    },
+    {
+      "id": "session.save.stale-completions",
+      "benchmark": "session.save",
+      "metric": "operation.stale-completion.count",
+      "statistic": "median",
+      "maximum": 0,
+      "unit": "count",
+      "failureBehavior": "fail",
+      "minimumMeasuredIterations": 1,
+      "traceDerivedBenchmark": true
+    }
+  ]
+}

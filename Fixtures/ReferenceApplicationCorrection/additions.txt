@@ -1,0 +1,6 @@
+# Overlay paths the correction ADDS rather than replaces, one per line.
+#
+# Every other overlay file must already exist in Fixtures/ReferenceApplication.
+# Without this list a mistyped overlay path would quietly add a stray file to
+# the candidate instead of correcting anything.
+Resources/App.entitlements

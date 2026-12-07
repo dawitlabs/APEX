@@ -5,6 +5,8 @@
 .apex/evidence/
 .apex/scratch/
 Fixtures/*/.build/
+Fixtures/*/.apex/evidence/
+Fixtures/*/.apex/performance/
 Toolchains/
 .apex/benchmark-fixtures/
 .apex/performance/

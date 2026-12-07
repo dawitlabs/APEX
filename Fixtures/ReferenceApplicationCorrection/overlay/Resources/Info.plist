@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>invalid.example.trailmark</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>processing</string>
+    </array>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>invalid.example.trailmark.reconcile</string>
+    </array>
+    <key>NSHealthShareUsageDescription</key>
+    <string>Read workout samples so a session recorded elsewhere is not recorded twice.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>Write a finished session back as a workout.</string>
+</dict>
+</plist>

@@ -1,0 +1,77 @@
+{
+  "color": {
+    "$type": "color",
+    "ink": {
+      "900": { "$value": "#121417", "$description": "Body and heading text on paper." },
+      "600": { "$value": "#4B5159" },
+      "450": { "$value": "#767C85", "$description": "The lightest ink that still clears 3:1 on paper.000." }
+    },
+    "paper": {
+      "000": { "$value": "#FFFFFF" },
+      "100": { "$value": "#F5F6F8" }
+    },
+    "trail": {
+      "600": { "$value": "#1F6FEB", "$description": "The accent. Clears 4.5:1 against paper.000 in reverse." },
+      "400": { "$value": "#4C8DF5", "$description": "The light accent used behind the pace chip." }
+    },
+    "status": {
+      "error": { "$value": "#B3261E" },
+      "success": { "$value": "#1B6B3A" }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "100": { "$value": { "value": 4, "unit": "pt" } },
+    "200": { "$value": { "value": 8, "unit": "pt" } },
+    "300": { "$value": { "value": 12, "unit": "pt" } },
+    "400": { "$value": { "value": 16, "unit": "pt" } },
+    "600": { "$value": { "value": 24, "unit": "pt" } }
+  },
+  "size": {
+    "$type": "dimension",
+    "control": {
+      "height": { "$value": { "value": 48, "unit": "pt" } },
+      "width": { "$value": { "value": 48, "unit": "pt" } }
+    },
+    "inset": {
+      "edge": { "$value": { "value": 16, "unit": "pt" } },
+      "safe-top": { "$value": { "value": 0, "unit": "pt" }, "$description": "Added to the system's own safe-area inset." }
+    },
+    "stroke": {
+      "hairline": { "$value": { "value": 1, "unit": "pt" } }
+    },
+    "icon": {
+      "medium": { "$value": { "value": 24, "unit": "pt" } }
+    },
+    "type": {
+      "body": { "$value": { "value": 17, "unit": "pt" } },
+      "title": { "$value": { "value": 30, "unit": "pt" } },
+      "metric": { "$value": { "value": 44, "unit": "pt" }, "$description": "The live elapsed-time readout." },
+      "tracking-none": { "$value": { "value": 0, "unit": "pt" } },
+      "tracking-tight": { "$value": { "value": -0.5, "unit": "pt" } }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "text": { "$value": "SF Pro Text" },
+      "metric": { "$value": "SF Mono" }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": { "$value": 400 },
+      "semibold": { "$value": 600 }
+    }
+  },
+  "ratio": {
+    "$type": "number",
+    "line-height-body": { "$value": 1.45 },
+    "line-height-title": { "$value": 1.2 },
+    "line-height-metric": { "$value": 1.05 }
+  },
+  "duration": {
+    "$type": "duration",
+    "fast": { "$value": { "value": 120, "unit": "ms" } },
+    "sheet": { "$value": { "value": 280, "unit": "ms" } }
+  }
+}

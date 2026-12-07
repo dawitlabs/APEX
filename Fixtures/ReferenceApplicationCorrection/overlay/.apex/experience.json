@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "contracts": [
+    {
+      "id": "session",
+      "description": "Saving a session owns one sync at a time. The newest intent wins, the sheet is released, and a superseded response is never applied.",
+      "scenarios": ["session.save"],
+      "requiredDeclaredProvenance": "recorded",
+      "requireInteractionTerminalEvent": true,
+      "requiredMetrics": ["interaction.commit.latency", "operation.stale-completion.count"],
+      "operations": [
+        {
+          "operations": "sync-*",
+          "ownership": "latest_intent",
+          "requireTerminalEvent": true
+        }
+      ],
+      "resources": [
+        {
+          "resources": "save-sheet",
+          "exclusive": true,
+          "ownerScope": "session",
+          "requireReleaseWithinScenario": true
+        }
+      ]
+    },
+    {
+      "id": "accounts",
+      "description": "A thumbnail belongs to the account that fetched it. Switching account releases the cache before the next account acquires it.",
+      "scenarios": ["feed.*"],
+      "requiredDeclaredProvenance": "recorded",
+      "requireInteractionTerminalEvent": true,
+      "resources": [
+        {
+          "resources": "thumbnail-cache",
+          "ownerScope": "account"
+        }
+      ],
+      "images": {
+        "forbidDecodeAboveRequestedSize": true,
+        "maximumDecodedPixels": 2073600,
+        "maximumAdmittedCacheCostBytes": 4194304
+      }
+    },
+    {
+      "id": "interaction",
+      "description": "A tap finishes, gives feedback once, and its animation ends.",
+      "scenarios": ["session.pause"],
+      "requiredDeclaredProvenance": "recorded",
+      "requireInteractionTerminalEvent": true,
+      "haptics": {
+        "forbidDuplicatePerInteraction": true,
+        "forbidAfterCancellation": true,
+        "forbidAgainstUserPreference": true
+      },
+      "motion": {
+        "requireTerminalEvent": true
+      }
+    }
+  ],
+  "traces": ["traces/session-and-feed.json"],
+  "accessibility": {
+    "textContrast": [
+      {
+        "id": "metric-on-base",
+        "description": "The live elapsed readout on the default surface",
+        "foreground": "#121417",
+        "background": "#FFFFFF",
+        "fontSize": 44,
+        "fontSizeUnit": "ios_points",
+        "standard": "wcag22_aa"
+      },
+      {
+        "id": "pace-chip-label",
+        "description": "The pace chip's ink label on the light accent. The same correction the design system makes, declared here as the interaction evidence sees it.",
+        "foreground": "#121417",
+        "background": "#4C8DF5",
+        "fontSize": 13,
+        "fontSizeUnit": "ios_points",
+        "standard": "wcag22_aa"
+      }
+    ],
+    "nonTextContrast": [
+      {
+        "id": "card-border",
+        "description": "The activity card's border against the surface",
+        "foreground": "#767C85",
+        "background": "#FFFFFF"
+      }
+    ],
+    "touchTargets": [
+      {
+        "id": "save-button",
+        "description": "The Save button",
+        "width": 320,
+        "height": 48,
+        "unit": "ios_points",
+        "standard": "apple_hig"
+      },
+      {
+        "id": "pause-button",
+        "description": "The pause control on the live session screen",
+        "width": 48,
+        "height": 48,
+        "unit": "ios_points",
+        "standard": "apple_hig"
+      }
+    ],
+    "nativeVerification": [
+      {
+        "id": "voiceover-live-session",
+        "platform": "apple",
+        "capability": "screen_reader_interaction",
+        "workflow": "With VoiceOver on, start a session and confirm the elapsed readout is announced on change and the pause control is reachable and named."
+      },
+      {
+        "id": "dynamic-text-live-session",
+        "platform": "apple",
+        "capability": "dynamic_text_sizing",
+        "workflow": "At the largest accessibility text size, confirm the elapsed readout and the pause control are both fully visible."
+      }
+    ]
+  }
+}

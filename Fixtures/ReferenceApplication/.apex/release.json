@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "stages": {
+    "development": {
+      "requirements": [
+        {
+          "requirement": "native_tests_executed",
+          "mandatory": true,
+          "rationale": "A build nobody tested is not a build anyone can reason about, even on a developer's own machine."
+        },
+        {
+          "requirement": "no_failed_tests",
+          "mandatory": true,
+          "rationale": "A failing test is a known defect; shipping past one makes every later verdict worthless."
+        }
+      ]
+    },
+    "internal_testing": {
+      "requirements": [
+        {
+          "requirement": "native_compilation",
+          "mandatory": true,
+          "rationale": "A candidate the release toolchain did not compile is not a candidate."
+        },
+        {
+          "requirement": "native_tests_executed",
+          "mandatory": true,
+          "maximumEvidenceAgeHours": 168,
+          "rationale": "Testers reporting a crash is not a substitute for a suite having run."
+        },
+        {
+          "requirement": "no_failed_tests",
+          "mandatory": true,
+          "rationale": "A failing test is a known defect."
+        },
+        {
+          "requirement": "source_correspondence",
+          "mandatory": true,
+          "rationale": "Evidence from a different revision describes a different product."
+        },
+        {
+          "requirement": "security_rules",
+          "mandatory": true,
+          "rationale": "The four rules this project declares mandatory are the ones a build handed to a tester must not carry a finding from.",
+          "values": [
+            "arch.forbidden-import",
+            "arch.layer-cycle",
+            "design.contrast-violation",
+            "design.unresolved-token"
+          ]
+        },
+        {
+          "requirement": "design_checks",
+          "mandatory": true,
+          "rationale": "The two design checks this product will not ship a defect from: a token that does not resolve has no value at all, and a label below its own declared contrast standard is unreadable on the device it ships to.",
+          "values": [
+            "design.tokens.resolution",
+            "design.color.contrast"
+          ]
+        },
+        {
+          "requirement": "artifact_digest_verified",
+          "mandatory": true,
+          "rationale": "Testers must receive the bytes that were verified, not bytes with the same name.",
+          "expectedValue": "a394a6c4bfe4258fa2f9e9d13da962dcc5e46724730104f5d651ba8f8fb83e25"
+        },
+        {
+          "requirement": "application_identifier",
+          "mandatory": true,
+          "rationale": "An internal build carrying the production identifier overwrites the production app on a tester's device.",
+          "expectedValue": "invalid.example.trailmark"
+        },
+        {
+          "requirement": "waivers_reviewed",
+          "mandatory": true,
+          "rationale": "An expired exception nobody noticed is the failure mode waivers create."
+        }
+      ]
+    },
+    "production": {
+      "requirements": [
+        {
+          "requirement": "native_compilation",
+          "mandatory": true,
+          "rationale": "Restated for this stage rather than inherited: nothing inherits between stages."
+        },
+        {
+          "requirement": "native_tests_executed",
+          "mandatory": true,
+          "maximumEvidenceAgeHours": 48,
+          "requireLocalExecution": true,
+          "rationale": "The suite must have run against this revision, on the machine cutting the candidate."
+        },
+        {
+          "requirement": "no_failed_tests",
+          "mandatory": true,
+          "rationale": "A failing test is a known defect."
+        },
+        {
+          "requirement": "physical_device_testing",
+          "mandatory": true,
+          "rationale": "A session is recorded by sensors over an hour. A simulator establishes nothing about that."
+        },
+        {
+          "requirement": "signature_verified",
+          "mandatory": true,
+          "rationale": "An unsigned build cannot reach a device through any channel the store provides."
+        },
+        {
+          "requirement": "native_integration_evidence",
+          "mandatory": true,
+          "rationale": "HealthKit is the product's reason to exist; shipping without evidence it is configured ships a broken product.",
+          "values": [
+            "apple.healthkit",
+            "apple.background-tasks"
+          ]
+        },
+        {
+          "requirement": "accessibility_evidence",
+          "mandatory": true,
+          "rationale": "The declared contrast and touch-target requirements are the ones this product put in writing."
+        },
+        {
+          "requirement": "performance_budgets",
+          "mandatory": true,
+          "rationale": "The two budgets this project declares are the ones a release must not regress past."
+        },
+        {
+          "requirement": "security_rules",
+          "mandatory": true,
+          "rationale": "Every mandatory rule, at the stage where there is no one left to catch it.",
+          "values": [
+            "arch.forbidden-import",
+            "arch.layer-cycle",
+            "design.contrast-violation",
+            "design.unresolved-token",
+            "ecosystem.required-capability-missing",
+            "experience.lifecycle-violation"
+          ]
+        },
+        {
+          "requirement": "waivers_reviewed",
+          "mandatory": true,
+          "rationale": "An expired exception nobody noticed is the failure mode waivers create."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "semantic": {
+    "color": {
+      "$type": "color",
+      "text": {
+        "primary": { "$value": "{color.ink.900}" },
+        "secondary": { "$value": "{color.ink.600}" },
+        "on-accent": { "$value": "{color.paper.000}" }
+      },
+      "surface": {
+        "base": { "$value": "{color.paper.000}" },
+        "sunken": { "$value": "{color.paper.100}" }
+      },
+      "accent": {
+        "default": { "$value": "{color.trail.600}" },
+        "muted": { "$value": "{color.trail.400}", "$description": "Behind the pace chip." }
+      },
+      "border": {
+        "subtle": { "$value": "{color.ink.450}" },
+        "focus": { "$value": "{color.trail.700}", "$description": "DEFECT 4, deliberate: color.trail.700 does not exist. design.unresolved-token finds it." }
+      }
+    },
+    "type": {
+      "$type": "typography",
+      "title": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontSize": "{size.type.title}",
+          "fontWeight": "{font.weight.semibold}",
+          "letterSpacing": "{size.type.tracking-tight}",
+          "lineHeight": "{ratio.line-height-title}"
+        }
+      },
+      "body": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontSize": "{size.type.body}",
+          "fontWeight": "{font.weight.regular}",
+          "letterSpacing": "{size.type.tracking-none}",
+          "lineHeight": "{ratio.line-height-body}"
+        }
+      },
+      "metric": {
+        "$value": {
+          "fontFamily": "{font.family.metric}",
+          "fontSize": "{size.type.metric}",
+          "fontWeight": "{font.weight.semibold}",
+          "letterSpacing": "{size.type.tracking-tight}",
+          "lineHeight": "{ratio.line-height-metric}"
+        },
+        "$description": "The live elapsed-time readout."
+      }
+    },
+    "motion": {
+      "$type": "duration",
+      "chip": { "$value": "{duration.fast}" },
+      "sheet": { "$value": "{duration.sheet}" }
+    }
+  }
+}
