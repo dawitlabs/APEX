@@ -1968,16 +1968,16 @@ Project inventory
     gradle:Fixtures/KotlinOnlyProject  kotlin_jvm_module (kotlin, 2 sources)
     gradle:Fixtures/MixedRepository/android gradle_build (kotlin, 0 sources)
     gradle:Fixtures/MixedRepository/android/app android_application (kotlin, 2 sources)
-    swiftpm:.                          swift_package (swift, 236 sources)
+    swiftpm:.                          swift_package (swift, 238 sources)
     swiftpm:Fixtures/FailingTestsPackage swift_package (swift, 3 sources)
     swiftpm:Fixtures/MixedRepository   swift_package (swift, 2 sources)
-    swiftpm:Fixtures/ReferenceApplication swift_package (swift, 9 sources)
-    swiftpm:Fixtures/ReferenceApplicationCorrection/overlay swift_package (swift, 4 sources)
+    swiftpm:Fixtures/ReferenceApplication swift_package (swift, 10 sources)
+    swiftpm:Fixtures/ReferenceApplicationCorrection/overlay swift_package (swift, 5 sources)
     swiftpm:Fixtures/ReleaseCandidateProject swift_package (swift, 2 sources)
     swiftpm:Fixtures/SamplePackage     swift_package (swift, 3 sources)
     swiftpm:Fixtures/ZeroTestsPackage  swift_package (swift, 2 sources)
-  production sources: 194
-  test sources:       74  (files, not tests)
+  production sources: 196
+  test sources:       76  (files, not tests)
   unclassified:       6
   manifests:          26
 
@@ -2006,16 +2006,16 @@ Environment capabilities
 
 Checks
   PASS  swift.syntax [swiftpm:.] — Swift syntax parse
-      All 230 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
-      files: 230 discovered, 230 attempted, 230 passed, 0 failed, 0 skipped
+      All 232 discovered Swift files parsed with Swift version 6.1.3 (swift-6.1.3-RELEASE).
+      files: 232 discovered, 232 attempted, 232 passed, 0 failed, 0 skipped
 
   PASS  swift.typecheck [swiftpm:.] — Swift type check
-      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 17 of 230 discovered Swift files were type-checked; 213 were skipped with a reason recorded.
-      files: 230 discovered, 17 attempted, 17 passed, 0 failed, 213 skipped
+      1 group type-checked with Swift version 6.1.3 (swift-6.1.3-RELEASE). 17 of 232 discovered Swift files were type-checked; 215 were skipped with a reason recorded.
+      files: 232 discovered, 17 attempted, 17 passed, 0 failed, 215 skipped
 
   PASS  swift.concurrency [swiftpm:.] — Swift concurrency check
-      1 group raised no diagnostic under Swift 6 language mode with -strict-concurrency=complete. 17 of 230 discovered Swift files were checked under Swift 6 language mode with -strict-concurrency=complete; 213 were skipped with a reason recorded.
-      files: 230 discovered, 17 attempted, 17 passed, 0 failed, 213 skipped
+      1 group raised no diagnostic under Swift 6 language mode with -strict-concurrency=complete. 17 of 232 discovered Swift files were checked under Swift 6 language mode with -strict-concurrency=complete; 215 were skipped with a reason recorded.
+      files: 232 discovered, 17 attempted, 17 passed, 0 failed, 215 skipped
 
   PASS  swiftpm.manifest [swiftpm:.] — Swift package manifest evaluation
       Manifest declares 15 targets (ApexAgent, ApexBenchmark, ApexCLI, ApexCertification, ApexCore, ApexDesign, ApexDiscovery, ApexEcosystem, ApexExperience, ApexKotlin, ApexPerformance, ApexReporting, ApexSentinel, ApexSwift, ApexVerification) and 1 test target (ApexTests).
@@ -2026,7 +2026,7 @@ Checks
   NOT RUN  swiftpm.test [swiftpm:.] — Swift package tests
       Running tests executes project-controlled code and was not authorized.
       tests: unknown executed, unknown failed
-             60 test source files discovered (files, not tests)
+             62 test source files discovered (files, not tests)
 
   UNSUPPORTED  apple.sdk [swiftpm:.] — Apple SDK verification availability
       Apple SDK verification is not available on Linux; it requires macOS with Xcode.
