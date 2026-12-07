@@ -36,7 +36,10 @@ extension Commands {
                 terminal.writeData(try ApexJSON.string(ExperienceMetricCatalogue.all))
                 return .success
             }
-            terminal.write("Interaction metric catalogue (\(ExperienceMetricCatalogue.all.count))")
+            terminal.write("Experience metric catalogue (\(ExperienceMetricCatalogue.all.count))")
+            terminal.write("  \(ExperienceMetricCatalogue.interaction.count) interaction and media, "
+                + "\(ExperienceMetricCatalogue.reliability.count) reliability, "
+                + "\(ExperienceMetricCatalogue.network.count) networking")
             terminal.write("")
             for descriptor in ExperienceMetricCatalogue.all {
                 terminal.write("  \(descriptor.id)")
@@ -47,7 +50,7 @@ extension Commands {
                 }
             }
             terminal.write("")
-            terminal.note("Every one of these is derived from two events in a trace APEX did not record. None is a host-process, device or frame measurement.")
+            terminal.note("None of these is a host-process, device or frame measurement. Every one whose method is trace_derived is an interval between two events, or a ratio of two such intervals, in a trace APEX did not record; one, network.bandwidth.estimate, is external_tool — the producer's own figure, which APEX derived from nothing.")
             return .success
         }
 

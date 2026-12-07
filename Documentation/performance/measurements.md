@@ -224,7 +224,7 @@ raises the limit.
 **Derivation is cheap next to reading.** `measure` does everything `validate`
 does and then builds a performance run from it, for 23 ms more on the mixed
 trace — about 14%. The cost of this feature is in `JSONDecoder`, not in the
-eighteen metrics.
+metric derivations.
 
 **The small benchmark's 33.8% CV is process startup, not the work.** At 33 ms
 the figure is dominated by exec, dynamic linking and the container, which is

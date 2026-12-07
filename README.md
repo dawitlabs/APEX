@@ -420,10 +420,12 @@ apex experience measure . --file traces/checkout.json   # an ordinary benchmark 
 apex experience synthesize --output /tmp/t.json         # a reproducible trace to try it with
 ```
 
-Twenty-four invariants over the lifecycle — a gesture that commits after being
+Twenty-seven invariants over the lifecycle — a gesture that commits after being
 cancelled, an operation completing at a superseded generation, two holders of an
 exclusive resource, a playback session started by a stale readiness callback —
-plus eighteen derived metrics and WCAG 2.2 contrast arithmetic.
+plus eighteen derived interaction and media metrics and WCAG 2.2 contrast
+arithmetic. Reliability adds thirteen invariants and seven metrics, networking
+twenty-six and ten: sixty-six invariants and thirty-five metrics in all.
 
 Four properties matter more than the invariants:
 

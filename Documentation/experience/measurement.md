@@ -1,7 +1,14 @@
 # Derived measurements
 
-Eighteen metrics, every one computed by subtracting two events in a trace APEX
-did not record.
+Eighteen interaction and media metrics, every one computed by subtracting two
+events in a trace APEX did not record, or dividing two such intervals.
+
+They are eighteen of the thirty-five in `ExperienceMetricCatalogue`. The other
+seventeen are documented where they are declared:
+[reliability/limitations.md](../reliability/limitations.md) for the seven
+reliability metrics and [network/limitations.md](../network/limitations.md) for
+the ten networking ones, one of which APEX derives from nothing at all because
+the producer supplied the figure.
 
 ## The catalogue
 

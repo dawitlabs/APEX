@@ -17,18 +17,7 @@ import Foundation
 extension Commands {
     private static let networkInvariantIDs = Set(InvariantCatalogue.network.map(\.id))
 
-    private static let networkMetricIDs: Set<String> = [
-        ExperienceMetricCatalogue.networkRequestCount.id,
-        ExperienceMetricCatalogue.networkRequestLatencyMedian.id,
-        ExperienceMetricCatalogue.networkRequestLatencyP95.id,
-        ExperienceMetricCatalogue.networkAmplificationRatio.id,
-        ExperienceMetricCatalogue.networkCacheHitRatio.id,
-        ExperienceMetricCatalogue.networkStaleServeCount.id,
-        ExperienceMetricCatalogue.networkReconnectCount.id,
-        ExperienceMetricCatalogue.networkQueueDropCount.id,
-        ExperienceMetricCatalogue.networkResponseBytes.id,
-        ExperienceMetricCatalogue.networkBandwidthEstimate.id,
-    ]
+    private static let networkMetricIDs = Set(ExperienceMetricCatalogue.network.map(\.id))
 
     func networkInspect(path: String, options: ExperienceOptions) throws -> ApexExitCode {
         if json {
@@ -50,10 +39,9 @@ extension Commands {
         }
 
         terminal.write("")
-        terminal.write("Metrics (\(Self.networkMetricIDs.count))")
+        terminal.write("Metrics (\(ExperienceMetricCatalogue.network.count))")
         terminal.write("")
-        for descriptor in ExperienceMetricCatalogue.all
-            where Self.networkMetricIDs.contains(descriptor.id) {
+        for descriptor in ExperienceMetricCatalogue.network {
             terminal.write("  \(descriptor.id)")
             terminal.write("    \(descriptor.title)")
             terminal.write("    unit \(descriptor.unit.rawValue) · method \(descriptor.method.rawValue) · \(descriptor.preference.rawValue)")

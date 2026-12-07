@@ -478,7 +478,10 @@ public enum ExperienceMetricCatalogue {
         ]
     )
 
-    public static let all: [MetricDescriptor] = [
+    /// Interaction, motion, haptics, images and media playback: the metrics
+    /// `Documentation/experience/measurement.md` tabulates, every one the
+    /// interval between two recorded events or a ratio of two of those.
+    public static let interaction: [MetricDescriptor] = [
         interactionResponseLatency,
         interactionCommitLatency,
         interactionInterruptionCount,
@@ -497,6 +500,10 @@ public enum ExperienceMetricCatalogue {
         mediaStallCount,
         mediaSessionDuration,
         mediaRebufferingRatio,
+    ]
+
+    /// Round 10's reliability metrics. `Documentation/reliability/limitations.md`.
+    public static let reliability: [MetricDescriptor] = [
         operationAttemptCount,
         operationRetryCount,
         operationTimeoutCount,
@@ -504,6 +511,13 @@ public enum ExperienceMetricCatalogue {
         operationCancellationRatio,
         persistenceDurabilityRatio,
         recoveryLatency,
+    ]
+
+    /// Round 11's networking metrics. `Documentation/network/limitations.md`.
+    /// One of them, `network.bandwidth.estimate`, is the producer's own figure
+    /// rather than anything APEX derived, which is why no sentence here says
+    /// every metric comes from two events.
+    public static let network: [MetricDescriptor] = [
         networkRequestCount,
         networkRequestLatencyMedian,
         networkRequestLatencyP95,
@@ -515,6 +529,12 @@ public enum ExperienceMetricCatalogue {
         networkResponseBytes,
         networkBandwidthEstimate,
     ]
+
+    /// Composed rather than re-listed. Before Round 12 this was the only
+    /// listing, and each subset was re-enumerated by hand in the CLI, which is
+    /// how three rounds of documentation came to state one subset's count as
+    /// the whole catalogue's.
+    public static let all: [MetricDescriptor] = interaction + reliability + network
 
     public static let identifiers: Set<String> = Set(all.map(\.id))
 

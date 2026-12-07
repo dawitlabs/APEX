@@ -7,9 +7,9 @@ everything on these pages follows from that one fact.
 | Page | What it covers |
 | --- | --- |
 | [interaction-evidence.md](interaction-evidence.md) | The trace format: event identity, clocks, provenance, limits, and what an import does to a document |
-| [lifecycle-contracts.md](lifecycle-contracts.md) | `.apex/experience.json`, and every one of the twenty-four invariants |
+| [lifecycle-contracts.md](lifecycle-contracts.md) | `.apex/experience.json`, and the twenty-seven interaction invariants |
 | [instrumentation.md](instrumentation.md) | Producing a trace, and what the overhead of doing so was measured to be |
-| [measurement.md](measurement.md) | The eighteen derived metrics, and how they reach a budget without a second engine |
+| [measurement.md](measurement.md) | The eighteen interaction and media metrics, and how they reach a budget without a second engine. The reliability and networking metrics are in their own limitations documents |
 | [haptics.md](haptics.md) | Feedback contracts, and why there is no strength score |
 | [motion.md](motion.md) | Animation contracts, reduced motion, and why there are no spring constants |
 | [gestures.md](gestures.md) | Gesture ownership, cancellation and the latest-intent question |

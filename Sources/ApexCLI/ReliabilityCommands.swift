@@ -14,15 +14,7 @@ import Foundation
 extension Commands {
     private static let reliabilityInvariantIDs = Set(InvariantCatalogue.reliability.map(\.id))
 
-    private static let reliabilityMetricIDs: Set<String> = [
-        ExperienceMetricCatalogue.operationAttemptCount.id,
-        ExperienceMetricCatalogue.operationRetryCount.id,
-        ExperienceMetricCatalogue.operationTimeoutCount.id,
-        ExperienceMetricCatalogue.operationSuccessRatio.id,
-        ExperienceMetricCatalogue.operationCancellationRatio.id,
-        ExperienceMetricCatalogue.persistenceDurabilityRatio.id,
-        ExperienceMetricCatalogue.recoveryLatency.id,
-    ]
+    private static let reliabilityMetricIDs = Set(ExperienceMetricCatalogue.reliability.map(\.id))
 
     func reliabilityInspect(path: String, options: ExperienceOptions) throws -> ApexExitCode {
         if json {
@@ -44,10 +36,9 @@ extension Commands {
         }
 
         terminal.write("")
-        terminal.write("Metrics (\(Self.reliabilityMetricIDs.count))")
+        terminal.write("Metrics (\(ExperienceMetricCatalogue.reliability.count))")
         terminal.write("")
-        for descriptor in ExperienceMetricCatalogue.all
-            where Self.reliabilityMetricIDs.contains(descriptor.id) {
+        for descriptor in ExperienceMetricCatalogue.reliability {
             terminal.write("  \(descriptor.id)")
             terminal.write("    \(descriptor.title)")
             terminal.write("    unit \(descriptor.unit.rawValue) · method \(descriptor.method.rawValue) · \(descriptor.preference.rawValue)")

@@ -840,9 +840,46 @@ struct ExperienceMetricCatalogueTests {
         .apexProcess, .targetProcess, .targetProcessTree, .targetProcessTreePeak,
     ]
 
+    /// The catalogue is partitioned, not counted with a floor. `count >= 15`
+    /// stood here while the catalogue grew to 35, so it could not fail and did
+    /// not: Round 10 recorded 25, five live documents went on saying eighteen,
+    /// and `apex experience inspect --metrics` titled all 35 "Interaction".
+    /// Exact figures with the partition asserted make the next addition choose
+    /// a subset and update the documents that state its size.
+    @Test("The catalogue is exactly its three subsets, with no metric in two of them and none in none")
+    func cataloguePartition() {
+        #expect(ExperienceMetricCatalogue.interaction.count == 18)
+        #expect(ExperienceMetricCatalogue.reliability.count == 7)
+        #expect(ExperienceMetricCatalogue.network.count == 10)
+        #expect(ExperienceMetricCatalogue.all.count == 35)
+
+        let interaction = Set(ExperienceMetricCatalogue.interaction.map(\.id))
+        let reliability = Set(ExperienceMetricCatalogue.reliability.map(\.id))
+        let network = Set(ExperienceMetricCatalogue.network.map(\.id))
+        #expect(interaction.isDisjoint(with: reliability))
+        #expect(interaction.isDisjoint(with: network))
+        #expect(reliability.isDisjoint(with: network))
+        #expect(interaction.union(reliability).union(network) == ExperienceMetricCatalogue.identifiers)
+    }
+
+    /// The same shape for the invariants, whose subset views predate the
+    /// metrics' and whose total is stated in Documentation/architecture.
+    @Test("The invariant catalogue's subsets account for every invariant exactly once")
+    func invariantPartition() {
+        #expect(InvariantCatalogue.reliability.count == 13)
+        #expect(InvariantCatalogue.network.count == 26)
+        #expect(InvariantCatalogue.all.count == 66)
+
+        let reliability = Set(InvariantCatalogue.reliability.map(\.id))
+        let network = Set(InvariantCatalogue.network.map(\.id))
+        #expect(reliability.isDisjoint(with: network))
+        #expect(reliability.isSubset(of: Set(InvariantCatalogue.all.map(\.id))))
+        #expect(network.isSubset(of: Set(InvariantCatalogue.all.map(\.id))))
+        #expect(InvariantCatalogue.all.count - reliability.count - network.count == 27)
+    }
+
     @Test("Every descriptor is trace-derived or imported, never a host measurement, and states a limitation")
     func descriptorDiscipline() {
-        #expect(ExperienceMetricCatalogue.all.count >= 15)
         for descriptor in ExperienceMetricCatalogue.all {
             #expect(
                 Self.permittedMethods.contains(descriptor.method),

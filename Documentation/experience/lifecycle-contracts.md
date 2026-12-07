@@ -58,10 +58,26 @@ seeing.
 All five exit non-zero. `verified` is the only passing outcome, and it means
 every declared invariant the events could decide held.
 
-## The twenty-four invariants
+## The twenty-seven invariants
 
 Each needs a declaration, and `apex experience contracts --invariants` prints
 what each one needs alongside its limitations.
+
+Twenty-four are tabulated below. The remaining three are the authorization
+clauses — `authorization.use-without-grant`,
+`authorization.use-after-revocation` and `authorization.grant-owner-mismatch` —
+which are declared in `.apex/experience.json` like the rest but documented
+beside the capabilities they judge, in
+[../ecosystem/README.md](../ecosystem/README.md) and the ecosystem playbooks,
+because what they establish is the application's own account of its
+authorization state and never the operating system's grant. They are the
+clauses that actually judge privacy, so they are listed here rather than left
+to be found.
+
+Twenty-seven is the interaction, media and accessibility set. Reliability adds
+thirteen and networking twenty-six, documented in
+[../reliability/limitations.md](../reliability/limitations.md) and
+[../network/limitations.md](../network/limitations.md): sixty-six in all.
 
 ### Lifecycle
 
