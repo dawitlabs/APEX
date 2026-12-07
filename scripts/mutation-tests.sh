@@ -703,6 +703,55 @@ if selected certification-terminal-escaping-bypassed; then
         "A value interpolated into a terminal line is no longer sanitized, so an artifact entry name or a project name can drive the reader terminal: clear the screen, move the cursor over a real count, open a hyperlink or write the clipboard."
 fi
 
+# --- the evidence a gate reads ------------------------------------------------
+#
+# Four ways a requirement could report a pass, or stop being reachable at all,
+# because of how the report that feeds it is read. Each of these was a real
+# defect found in Round 09 by running the pipeline end to end: three of the four
+# report readers looked for a key no command writes, so `security_rules`,
+# `design_checks` and `accessibility_evidence` could never pass, and
+# `performance_budgets` had no flag to supply its evidence with.
+
+if selected certification-audit-report-key-wrong; then
+    mutate Sources/ApexCLI/CertifyCommands.swift \
+        'if let rules = audit.object["evaluations"] as? [[String: Any]] {' \
+        'if let rules = audit.object["ruleOutcomes"] as? [[String: Any]] {'
+    check certification-audit-report-key-wrong "ReferenceApplicationTests|CertifyCLITests" \
+        "The audit report is read under a key 'apex audit --json' does not write, so every rule that ran clean is invisible and a mandatory security_rules requirement can never pass."
+fi
+
+if selected certification-design-report-key-wrong; then
+    mutate Sources/ApexCLI/CertifyCommands.swift \
+        'if let checks = design.object["evaluations"] as? [[String: Any]] {' \
+        'if let checks = design.object["checks"] as? [[String: Any]] {'
+    check certification-design-report-key-wrong "CertifyCLITests|ReferenceApplicationTests" \
+        "The design report is read under a key 'apex design audit --json' does not write, so a design_checks requirement reports that every named check established nothing."
+fi
+
+if selected certification-accessibility-needs-no-device; then
+    mutate Sources/ApexCertification/CertificationGate.swift \
+        '                let needsDevice = outcome.hasPrefix("requires_native_verification")' \
+        '                let needsDevice = false'
+    check certification-accessibility-needs-no-device "ReferenceApplicationTests" \
+        "An accessibility requirement a device is needed for is reported as a product defect rather than as evidence this host cannot produce, which is the distinction the unsupported outcome exists for."
+fi
+
+if selected performance-trace-budget-unreachable; then
+    mutate Sources/ApexPerformance/BenchmarkDefinition.swift \
+        'guard seen.contains(budget.benchmark) || budget.traceDerivedBenchmark else {' \
+        'guard seen.contains(budget.benchmark) else {'
+    check performance-trace-budget-unreachable "BenchmarkDefinitionTests" \
+        "A budget on a scenario measured from an interaction trace is refused at load, because a trace-derived scenario has no executable to declare: the documented workflow becomes unusable and no interaction metric can be budgeted."
+fi
+
+if selected ecosystem-plist-array-member-ignored; then
+    mutate Sources/ApexEcosystem/PlatformCapability.swift \
+        '        return requiredArrayMembers.contains { members.contains(.string($0)) }' \
+        '        return true'
+    check ecosystem-plist-array-member-ignored "ReferenceApplicationTests|EcosystemCapabilityTests" \
+        "An array-valued Info.plist key matches a signal whatever is in the array, so UIBackgroundModes carrying only 'processing' reports push notifications: an over-report that would fail a prohibited-capability gate for something the document does not declare."
+fi
+
 # --- the agent layer ----------------------------------------------------------
 #
 # Seven bypasses, each one a way to make APEX tell a coding agent something
