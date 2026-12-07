@@ -296,6 +296,11 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
     public var images: ImagePolicy
     public var playback: PlaybackPolicy
     public var authorization: AuthorizationPolicy
+    /// What this scenario's requests, caches, streams and queues must do.
+    /// Scenario-scoped like `images` and `playback`; a request's retry,
+    /// backoff and deadline live on its operation contract, because in this
+    /// format a request is an operation.
+    public var network: NetworkPolicy
     /// The weakest provenance the producer may claim. A synthetic trace against
     /// a contract requiring `recorded` is reported as insufficient evidence,
     /// not as a pass.
@@ -317,6 +322,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         images: ImagePolicy = ImagePolicy(),
         playback: PlaybackPolicy = PlaybackPolicy(),
         authorization: AuthorizationPolicy = AuthorizationPolicy(),
+        network: NetworkPolicy = NetworkPolicy(),
         requiredDeclaredProvenance: TraceProvenance? = nil,
         requiredMetrics: [String] = []
     ) {
@@ -332,6 +338,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         self.images = images
         self.playback = playback
         self.authorization = authorization
+        self.network = network
         self.requiredDeclaredProvenance = requiredDeclaredProvenance
         self.requiredMetrics = requiredMetrics
     }
@@ -354,6 +361,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
         authorization = try container.decodeIfPresent(
             AuthorizationPolicy.self, forKey: .authorization
         ) ?? AuthorizationPolicy()
+        network = try container.decodeIfPresent(NetworkPolicy.self, forKey: .network) ?? NetworkPolicy()
         requiredDeclaredProvenance = try container.decodeIfPresent(
             TraceProvenance.self, forKey: .requiredDeclaredProvenance
         )
@@ -379,6 +387,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
             && !images.isConfigured
             && !playback.isConfigured
             && !authorization.isConfigured
+            && !network.isConfigured
             && requiredDeclaredProvenance == nil
             && requiredMetrics.isEmpty
     }
@@ -413,6 +422,7 @@ public struct ScenarioContract: Codable, Sendable, Equatable {
             copy.resources = try contract.resources.validated()
             return copy
         }
+        validated.network = try network.validated(contractID: id)
         for metric in requiredMetrics where ExperienceMetricCatalogue.descriptor(metric) == nil {
             throw ApexError.configurationInvalid(
                 reason: "scenario contract '\(id)': '\(metric)' is not an interaction metric. Run 'apex experience contracts --metrics' for the catalogue"

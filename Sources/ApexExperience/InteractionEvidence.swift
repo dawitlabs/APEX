@@ -89,6 +89,11 @@ public enum EventCategory: String, Codable, Sendable, CaseIterable {
     /// recovery and storage vocabularies would be three things to keep in step
     /// for no gain.
     case reliability
+    /// Requests, responses, redirects, connections, caches, streams and
+    /// queues. Added in round 11; a reader of an older trace sees none of
+    /// them, which is an absence of evidence rather than an absence of
+    /// network activity.
+    case network
 }
 
 /// The event vocabulary. Closed, versioned and exhaustive: an unknown value
@@ -170,6 +175,76 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
     /// A checkpoint was read back and work resumed from it.
     case checkpointRestored = "checkpoint.restored"
 
+    /// One request actually left the client. Distinct from
+    /// `operation.started`, which is the logical operation: an operation with
+    /// a retry policy emits one `operation.started` and several
+    /// `request.sent`, and the distance between those two counts is the
+    /// amplification nobody notices until a dependency is slow.
+    case requestSent = "request.sent"
+    /// A response was received for the attempt. Carries the status; an
+    /// attempt that never reached a response emits no event of this kind
+    /// rather than one with status zero.
+    case responseReceived = "response.received"
+    /// The client followed a redirect. The one event that can show a
+    /// credential being handed to another origin.
+    case redirectFollowed = "redirect.followed"
+    /// A new connection was established, which is where the producer records
+    /// what it believes protected it.
+    case connectionEstablished = "connection.established"
+    /// An existing connection was reused rather than established.
+    case connectionReused = "connection.reused"
+    /// A connection was closed, by either end.
+    case connectionClosed = "connection.closed"
+
+    /// The cache answered, inside its freshness lifetime.
+    case cacheHit = "cache.hit"
+    /// The cache had nothing for the key.
+    case cacheMiss = "cache.miss"
+    /// A conditional request was answered "unchanged", so the cached entry was
+    /// reused without transferring the body again.
+    case cacheRevalidated = "cache.revalidated"
+    /// The cache answered past the entry's freshness lifetime. Legitimate when
+    /// it is a deliberate offline or stale-while-revalidate policy, and a
+    /// stale read when it is not, which is why a contract decides.
+    case cacheStaleServed = "cache.stale.served"
+    /// An entry was written into the cache.
+    case cacheStored = "cache.stored"
+
+    /// A long-lived stream — WebSocket, server-sent events, a gRPC stream —
+    /// was opened. Carries `resourceID`, so the resource contracts already in
+    /// the format govern its exclusivity and its ownership.
+    case streamOpened = "stream.opened"
+    /// A keep-alive was observed in either direction. The event a silent
+    /// half-open connection does not produce.
+    case streamHeartbeat = "stream.heartbeat"
+    /// A message was delivered on the stream. Carries `streamOffset` where
+    /// the producer has one, which is what makes ordering decidable.
+    case streamMessage = "stream.message"
+    /// The stream dropped without being closed by the application.
+    case streamInterrupted = "stream.interrupted"
+    /// A new connection for the same logical stream was established.
+    case streamReconnected = "stream.reconnected"
+    /// Delivery resumed from a position rather than from the beginning.
+    case streamResumed = "stream.resumed"
+    /// The application closed the stream.
+    case streamClosed = "stream.closed"
+
+    /// Work was queued because it could not be sent now.
+    case queueEnqueued = "queue.enqueued"
+    /// A queued entry left the queue without being sent. Work that
+    /// disappeared, which is why the reason is read rather than assumed.
+    case queueDropped = "queue.dropped"
+    /// A queued entry was sent.
+    case queueFlushed = "queue.flushed"
+
+    /// The client stopped sending to a destination it judged to be failing.
+    case circuitOpened = "circuit.opened"
+    /// The client resumed sending to it.
+    case circuitClosed = "circuit.closed"
+    /// The client refused its own work rather than send it. Load shedding, as
+    /// the client records it.
+    case requestShed = "request.shed"
+
     public var category: EventCategory {
         switch self {
         case .interactionStarted, .interactionUpdated, .interactionCommitted, .interactionCancelled:
@@ -198,7 +273,35 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
         case .operationTimedOut, .operationRetried, .persistenceBegan, .persistenceCommitted,
              .persistenceInterrupted, .checkpointRecorded, .checkpointRestored:
             return .reliability
+        case .requestSent, .responseReceived, .redirectFollowed, .connectionEstablished,
+             .connectionReused, .connectionClosed, .cacheHit, .cacheMiss, .cacheRevalidated,
+             .cacheStaleServed, .cacheStored, .streamOpened, .streamHeartbeat, .streamMessage,
+             .streamInterrupted, .streamReconnected, .streamResumed, .streamClosed,
+             .queueEnqueued, .queueDropped, .queueFlushed, .circuitOpened, .circuitClosed,
+             .requestShed:
+            return .network
         }
+    }
+
+    /// Events that require a `NetworkAttributes` to mean anything.
+    ///
+    /// A `request.sent` with no method and no endpoint names no request, and a
+    /// `response.received` with no status reports no response: the structural
+    /// validator rejects both rather than letting an invariant decide over a
+    /// blank. Which field each kind needs is decided by the validator, which
+    /// names the omission in the producer's own vocabulary.
+    public var requiresNetworkAttributes: Bool {
+        switch category {
+        case .network: return true
+        case .interaction, .operation, .resource, .haptic, .motion, .image, .playback,
+             .visibility, .accessibility, .authorization, .reliability:
+            return false
+        }
+    }
+
+    /// Terminal for the stream it names.
+    public var isStreamTerminal: Bool {
+        self == .streamClosed || self == .streamInterrupted
     }
 
     /// Events that require an `interactionID` to mean anything.
@@ -234,9 +337,15 @@ public enum InteractionEventKind: String, Codable, Sendable, CaseIterable {
     }
 
     /// Events that require a `resourceID`.
+    ///
+    /// The stream kinds are here rather than under a network-specific code
+    /// because the defect is identical: the event names no subject, so nothing
+    /// establishes which stream or resource it belongs to.
     public var requiresResourceID: Bool {
         switch self {
-        case .resourceAcquired, .resourceReleased, .resourceTransferred:
+        case .resourceAcquired, .resourceReleased, .resourceTransferred,
+             .streamOpened, .streamHeartbeat, .streamMessage, .streamInterrupted,
+             .streamReconnected, .streamResumed, .streamClosed:
             return true
         default:
             return false
@@ -412,6 +521,10 @@ public struct EventAttributes: Codable, Sendable, Equatable {
     /// Generation of the state this event would write, where it differs from
     /// the operation's own generation.
     public var targetGeneration: Int?
+    /// The request, response, cache, stream and queue fields of a network
+    /// event. Nested rather than flattened: fifteen more properties here
+    /// would make every image event carry network fields it never sets.
+    public var network: NetworkAttributes?
 
     public init(
         requestedWidth: Int? = nil,
@@ -431,7 +544,8 @@ public struct EventAttributes: Codable, Sendable, Equatable {
         reducedMotionEnabled: Bool? = nil,
         expectedFrameIntervalNanoseconds: Int64? = nil,
         frameDurationNanoseconds: Int64? = nil,
-        targetGeneration: Int? = nil
+        targetGeneration: Int? = nil,
+        network: NetworkAttributes? = nil
     ) {
         self.requestedWidth = requestedWidth
         self.requestedHeight = requestedHeight
@@ -451,6 +565,7 @@ public struct EventAttributes: Codable, Sendable, Equatable {
         self.expectedFrameIntervalNanoseconds = expectedFrameIntervalNanoseconds
         self.frameDurationNanoseconds = frameDurationNanoseconds
         self.targetGeneration = targetGeneration
+        self.network = network
     }
 
     /// Decoded pixels, where both dimensions are present.

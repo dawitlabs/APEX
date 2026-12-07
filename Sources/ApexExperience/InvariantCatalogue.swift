@@ -492,6 +492,332 @@ public enum InvariantCatalogue {
         ]
     )
 
+
+    // MARK: network
+
+    private static let networkLimitation =
+        "Established from events the application emitted about its own requests. APEX opened no socket, sent no request and observed no server, so this is the client's account of what it did."
+    private static let notTheServer =
+        "Nothing here establishes what the server received, what it stored or what it returned to anybody else."
+
+    public static let unsafeMethodRetriedUnkeyed = InvariantDescriptor(
+        id: "http.unsafe-method-retried-unkeyed",
+        title: "A method whose effect may repeat was retried with no idempotency key",
+        description: "An attempt carrying POST or PATCH was retried, and no attempt of that operation carries an idempotencyKey. Repeating one of those is specified to be able to apply the effect again, so without a key nothing lets the server recognise the second one.",
+        requires: "network.http.requireIdempotencyKeyForUnsafeMethods",
+        defaultSeverity: .critical,
+        limitations: [
+            networkLimitation,
+            "A key present is not a key honoured. Whether the server deduplicated on it is the server's behaviour, which APEX does not read.",
+            notTheServer,
+        ]
+    )
+
+    public static let retryAfterNonRetryableStatus = InvariantDescriptor(
+        id: "http.retry-after-non-retryable-status",
+        title: "An attempt was retried after a status the contract does not retry",
+        description: "A request.sent followed a response.received whose status class is not in the contract's retryableStatuses. Repeating a request the server answered 400 sends the same wrong request again.",
+        requires: "network.http.retryableStatuses",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "HTTPStatusClass.mayAnswerDifferentlyUnretried is advisory and does not decide this. The contract's list does, because a 409 is retryable on a collaborative document and not on a payment.",
+        ]
+    )
+
+    public static let correlationIdentifierMissing = InvariantDescriptor(
+        id: "http.correlation-missing",
+        title: "A request carries no correlation identifier",
+        description: "A request.sent with no correlationID. Without one, a user's report of a failure cannot be joined to the server's own record of it.",
+        requires: "network.http.requireCorrelationID",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "An identifier present in the trace is not an identifier the server logged, and APEX never prints its value.",
+        ]
+    )
+
+    public static let methodNotAllowed = InvariantDescriptor(
+        id: "http.method-not-allowed",
+        title: "A method the contract does not allow was sent",
+        description: "A request.sent whose method is absent from the contract's allowedMethods. A screen that suddenly sends DELETE is worth a verdict even when the server refuses it.",
+        requires: "network.http.allowedMethods",
+        defaultSeverity: .high,
+        limitations: [networkLimitation, notTheServer]
+    )
+
+    public static let timeoutBudgetExceeded = InvariantDescriptor(
+        id: "timeout.budget-exceeded",
+        title: "One operation spent more than its total budget across every attempt",
+        description: "From the first request.sent to the operation's terminal event, across attempts and the backoff between them, exceeded totalBudgetNanoseconds. An operation can honour a per-attempt deadline five times over and still keep the user waiting.",
+        requires: "network.timeouts.totalBudgetNanoseconds",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "Measured between two events on one clock domain. An operation whose attempts span two clocks is inconclusive rather than decided.",
+            "The budget is the owner's figure. APEX ships none.",
+        ]
+    )
+
+    public static let cancellationNotPropagated = InvariantDescriptor(
+        id: "timeout.cancellation-not-propagated",
+        title: "A request was sent after its operation was cancelled",
+        description: "A request.sent for an operation that had already recorded operation.cancelled. This is the cancellation-during-backoff defect: the sleep returns, the retry fires, and nothing consulted the cancelled state.",
+        requires: "network.timeouts.requireCancellationPropagation",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "Ordered inside one clock domain. A cancellation and a send on two clocks have no established ordering and are reported as inconclusive.",
+        ]
+    )
+
+    public static let responseAfterCancellation = InvariantDescriptor(
+        id: "timeout.response-after-cancellation",
+        title: "A response arrived after its operation was cancelled",
+        description: "A response.received for an operation that had recorded operation.cancelled. Weaker evidence than a sent request, because a response already in flight can legitimately arrive, which is why it is a separate opt-in.",
+        requires: "network.timeouts.forbidResponseAfterCancellation",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "A response arriving is not a response acted on. Whether the client applied it is not established by this event.",
+        ]
+    )
+
+    public static let requestsAbovePolicy = InvariantDescriptor(
+        id: "amplification.requests-above-policy",
+        title: "One operation sent more requests than the contract allows",
+        description: "The count of request.sent for one operationID exceeded maximumRequestsPerOperation. A retry ceiling of three and a redirect chain of five is nine requests, and that is the figure the dependency feels.",
+        requires: "network.amplification.maximumRequestsPerOperation",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "Counted from request.sent events. A trace a byte budget truncated holds fewer of them than the producer emitted, so this under-reports rather than over-reports.",
+        ]
+    )
+
+    public static let circuitNotOpened = InvariantDescriptor(
+        id: "amplification.circuit-not-opened",
+        title: "Consecutive failures reached the threshold and the client kept sending",
+        description: "The contract's circuitBreakerAfterConsecutiveFailures consecutive failures were recorded with no intervening success and no circuit.opened. Every client's retry policy being individually reasonable is how a failing dependency receives several times the traffic it was already failing to serve.",
+        requires: "network.amplification.circuitBreakerAfterConsecutiveFailures",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "This checks that the client stopped, not that a circuit breaker exists in the code. APEX reads no source here.",
+            "Consecutive is counted over the scenario's recorded failures in one clock domain, which is not necessarily every failure the client saw.",
+        ]
+    )
+
+    public static let requestWhileCircuitOpen = InvariantDescriptor(
+        id: "amplification.request-while-circuit-open",
+        title: "A request was sent while the circuit was open",
+        description: "A request.sent between circuit.opened and the circuit.closed after it. A breaker that opens and keeps sending is a log line.",
+        requires: "network.amplification.forbidRequestsWhileCircuitOpen",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "A deliberate probe is the normal way a breaker decides to close again. A product that probes declares this invariant off, or records the probe as a half-open transition.",
+        ]
+    )
+
+    public static let cacheStaleBeyondLifetime = InvariantDescriptor(
+        id: "cache.stale-beyond-lifetime",
+        title: "A cache entry was served past the freshness lifetime it declared",
+        description: "A cache.stale.served or cache.hit whose ageNanoseconds exceeds its own freshnessLifetimeNanoseconds. Serving stale on purpose is a feature, which is why this is opt-in.",
+        requires: "network.cache.forbidStaleBeyondFreshnessLifetime",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "Both figures come from the event. APEX ships no freshness lifetime and computes no expiry of its own.",
+            "An entry served stale is not an entry the user saw as wrong. Whether staleness was visible is a product question.",
+        ]
+    )
+
+    public static let cacheRevalidationMissing = InvariantDescriptor(
+        id: "cache.revalidation-missing",
+        title: "A stale entry was served and never revalidated",
+        description: "A cache.stale.served with no later cache.revalidated and no conditional request.sent for the same cacheKeyDigest. Stale-while-revalidate without the revalidate is a cache that never updates.",
+        requires: "network.cache.requireRevalidationAfterStaleServe",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "Bounded by the scenario. A revalidation the producer performed after the recording stopped is invisible here, which is why the producer's knownGaps are reported beside this.",
+        ]
+    )
+
+    public static let cacheOwnerMismatch = InvariantDescriptor(
+        id: "cache.owner-mismatch",
+        title: "One cache entry was used under two owners",
+        description: "One cacheKeyDigest read under one account or session and read again under another, with no transfer between them. A cache keyed without the account is how one user is served another user's data, and it is invisible in every test run by one user.",
+        requires: "a network cache policy with ownerScope account or session",
+        defaultSeverity: .critical,
+        limitations: [
+            networkLimitation,
+            "Owner identifiers are compared in memory and printed only as a stable token, so a report naming this violation does not name the accounts.",
+            "A shared key for genuinely public data is reported too. That is why the scope is declared per contract rather than assumed.",
+        ]
+    )
+
+    public static let cacheCoalescingMissing = InvariantDescriptor(
+        id: "cache.coalescing-missing",
+        title: "Two concurrent attempts for one key each sent their own request",
+        description: "Two request.sent events for one cacheKeyDigest overlapping between a first send and its response, with neither marked coalesced. The duplicate work a cache is supposed to prevent.",
+        requires: "network.cache.requireCoalescing",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "Overlap is read from timestamps in one clock domain. Two sends the producer recorded on different clocks are reported as inconclusive rather than paired.",
+        ]
+    )
+
+    public static let streamHeartbeatOverdue = InvariantDescriptor(
+        id: "stream.heartbeat-overdue",
+        title: "An open stream recorded nothing for longer than its heartbeat interval",
+        description: "The gap between consecutive recorded events on one open stream exceeded maximumHeartbeatIntervalNanoseconds. The silence a half-open connection produces, which looks exactly like a quiet one.",
+        requires: "network.streams.maximumHeartbeatIntervalNanoseconds",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "The interval is the owner's figure, not the protocol's. APEX ships none.",
+            "A gap in the recording and a gap in the traffic are indistinguishable here. The producer's knownGaps are reported beside this.",
+        ]
+    )
+
+    public static let reconnectBackoffDecreasing = InvariantDescriptor(
+        id: "stream.reconnect-backoff-decreasing",
+        title: "Successive reconnections waited less than the ones before them",
+        description: "The gap from an interruption to the reconnection after it shrank, beyond the declared jitter tolerance. A reconnection loop hammering a server that has just failed.",
+        requires: "network.streams.requireNonDecreasingReconnectBackoff",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "The weakest honest form of 'it backs off': it holds for exponential, linear and jittered schedules alike, and APEX prescribes none of them.",
+            "Paired inside one clock domain; a reconnection and the interruption before it on two clocks are inconclusive.",
+        ]
+    )
+
+    public static let streamResumptionMissing = InvariantDescriptor(
+        id: "stream.resumption-missing",
+        title: "A stream reconnected without resuming",
+        description: "A stream.reconnected with no stream.resumed after it. A stream that reconnects and starts from the beginning replays everything; one that starts from now loses whatever arrived in between.",
+        requires: "network.streams.requireResumptionAfterReconnect",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "A stream.resumed is the client's claim that it asked to resume from a position. Whether the server honoured the position is the server's behaviour.",
+        ]
+    )
+
+    public static let streamOffsetRegression = InvariantDescriptor(
+        id: "stream.offset-regression",
+        title: "A stream delivered a position it had already passed",
+        description: "A stream.message or stream.resumed whose streamOffset is at or below one already delivered on the same stream. Duplicate or out-of-order delivery, which after a resumption is the commonest form of it.",
+        requires: "network.streams.requireMonotonicOffsets",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "A duplicate delivery is not a duplicate effect. Whether the client applied the message twice depends on its own deduplication, which this does not read.",
+        ]
+    )
+
+    public static let streamTerminalMissing = InvariantDescriptor(
+        id: "stream.terminal-missing",
+        title: "A stream opened and neither closed nor dropped",
+        description: "A stream.opened with no stream.closed and no stream.interrupted inside the scenario, so a silence is never read as a healthy connection.",
+        requires: "network.streams.requireTerminalEvent",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "A scenario that was cut short while the stream was legitimately open produces this too, which is why the producer's knownGaps are reported beside it.",
+        ]
+    )
+
+    public static let queueOverflowUnaccounted = InvariantDescriptor(
+        id: "queue.overflow-unaccounted",
+        title: "A queue was filled to its capacity and nothing was recorded leaving it",
+        description: "A queue.enqueued whose queueDepth reached the queueCapacity the events declare, with no queue.dropped and no queue.flushed after it. An unbounded queue on a device is a memory leak with a sync feature attached.",
+        requires: "network.queue.requireBoundedQueue",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "The capacity comes from the events. APEX supplies none, and an enqueue carrying no queueCapacity is inconclusive rather than unbounded.",
+        ]
+    )
+
+    public static let queueDropReasonMissing = InvariantDescriptor(
+        id: "queue.drop-reason-missing",
+        title: "Work left the queue for no recorded reason",
+        description: "A queue.dropped with no queueDropReason, or one recording 'unknown'. Work that disappeared cannot be explained to the user whose work it was.",
+        requires: "network.queue.requireDropReason",
+        defaultSeverity: .high,
+        limitations: [
+            networkLimitation,
+            "A reason recorded is the producer's classification of its own drop, not an independent account of where the work went.",
+        ]
+    )
+
+    public static let queueDropForbidden = InvariantDescriptor(
+        id: "queue.drop-forbidden",
+        title: "Work was dropped from a queue the contract allows no drops from",
+        description: "Any queue.dropped at all, for a queue whose contents are the user's own unsynchronised work.",
+        requires: "network.queue.forbidDrop",
+        defaultSeverity: .critical,
+        limitations: [
+            networkLimitation,
+            "A drop the producer did not record is invisible. Absence of this violation is not evidence that nothing was lost.",
+        ]
+    )
+
+    public static let cleartextRequest = InvariantDescriptor(
+        id: "transport.cleartext-request",
+        title: "A request was recorded on a plaintext transport",
+        description: "A request.sent, connection.established or stream.opened whose transportSecurity is cleartext, or whose scheme cannot be encrypted. The event-level counterpart to the platform configuration the static rules read.",
+        requires: "network.security.forbidCleartext",
+        defaultSeverity: .critical,
+        limitations: [
+            networkLimitation,
+            "An event recording neither transportSecurity nor a scheme is inconclusive, never compliant: a producer that omits both has established nothing about the connection.",
+            "A transportSecurity of tls is the producer's claim. APEX verified no certificate, no chain and no pinned key.",
+        ]
+    )
+
+    public static let credentialForwardedAcrossOrigin = InvariantDescriptor(
+        id: "transport.credential-forwarded-across-origin",
+        title: "A redirect carried the client's credential to another origin",
+        description: "A redirect.followed with credentialForwarded and redirectCrossOrigin both true. A credential handed to a host the user never authenticated to is a credential disclosed, and the redirect was chosen by whoever controls the first host.",
+        requires: "network.security.forbidCredentialForwardingAcrossOrigin",
+        defaultSeverity: .critical,
+        limitations: [
+            networkLimitation,
+            "Both fields are the producer's judgement: APEX holds no host and cannot compare two origins it never saw. A client that does not record the fields reports nothing here, which is not a pass.",
+            "The credential's value never enters a trace and is never printed.",
+        ]
+    )
+
+    public static let redirectDowngrade = InvariantDescriptor(
+        id: "transport.redirect-downgrade",
+        title: "A redirect moved from an encrypted scheme to a plaintext one",
+        description: "A redirect.followed whose redirectFromScheme is https or wss and whose redirectToScheme is http or ws.",
+        requires: "network.security.forbidSchemeDowngradeOnRedirect",
+        defaultSeverity: .critical,
+        limitations: [
+            networkLimitation,
+            "A redirect with no redirectFromScheme recorded is inconclusive: a downgrade needs both ends to be decided.",
+        ]
+    )
+
+    public static let redirectChainAbovePolicy = InvariantDescriptor(
+        id: "transport.redirect-chain-above-policy",
+        title: "An attempt followed more redirects than the contract allows",
+        description: "A redirect.followed whose redirectDepth exceeds maximumRedirects. A chain nobody bounded is a request amplifier and, with a cooperating server, a loop.",
+        requires: "network.security.maximumRedirects",
+        defaultSeverity: .medium,
+        limitations: [
+            networkLimitation,
+            "The depth is read from the event, never counted from repetitions, for the same reason an attempt number is: a truncated trace holds fewer events than the producer emitted.",
+        ]
+    )
+
     public static let all: [InvariantDescriptor] = [
         interactionTerminalMissing,
         duplicateCommit,
@@ -533,6 +859,51 @@ public enum InvariantCatalogue {
         persistenceOwnerMismatch,
         provenanceInsufficient,
         requiredMetricMissing,
+        unsafeMethodRetriedUnkeyed,
+        retryAfterNonRetryableStatus,
+        correlationIdentifierMissing,
+        methodNotAllowed,
+        timeoutBudgetExceeded,
+        cancellationNotPropagated,
+        responseAfterCancellation,
+        requestsAbovePolicy,
+        circuitNotOpened,
+        requestWhileCircuitOpen,
+        cacheStaleBeyondLifetime,
+        cacheRevalidationMissing,
+        cacheOwnerMismatch,
+        cacheCoalescingMissing,
+        streamHeartbeatOverdue,
+        reconnectBackoffDecreasing,
+        streamResumptionMissing,
+        streamOffsetRegression,
+        streamTerminalMissing,
+        queueOverflowUnaccounted,
+        queueDropReasonMissing,
+        queueDropForbidden,
+        cleartextRequest,
+        credentialForwardedAcrossOrigin,
+        redirectDowngrade,
+        redirectChainAbovePolicy,
+    ]
+
+    /// The network invariants, for `apex network` to report on their own.
+    ///
+    /// A view over ``all``, not a second registry: an invariant in this list
+    /// and not in that one would never be evaluated, and the test that asserts
+    /// the two agree is what holds that closed.
+    public static let network: [InvariantDescriptor] = [
+        unsafeMethodRetriedUnkeyed, retryAfterNonRetryableStatus, correlationIdentifierMissing,
+        methodNotAllowed,
+        timeoutBudgetExceeded, cancellationNotPropagated, responseAfterCancellation,
+        requestsAbovePolicy, circuitNotOpened, requestWhileCircuitOpen,
+        cacheStaleBeyondLifetime, cacheRevalidationMissing, cacheOwnerMismatch,
+        cacheCoalescingMissing,
+        streamHeartbeatOverdue, reconnectBackoffDecreasing, streamResumptionMissing,
+        streamOffsetRegression, streamTerminalMissing,
+        queueOverflowUnaccounted, queueDropReasonMissing, queueDropForbidden,
+        cleartextRequest, credentialForwardedAcrossOrigin, redirectDowngrade,
+        redirectChainAbovePolicy,
     ]
 
     public static let reliability: [InvariantDescriptor] = [

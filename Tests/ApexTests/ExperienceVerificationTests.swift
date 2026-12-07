@@ -820,14 +820,59 @@ struct EvidenceSufficiencyTests {
 
 @Suite("Interaction metric catalogue")
 struct ExperienceMetricCatalogueTests {
-    @Test("Every descriptor is trace-derived, scoped to a trace, and states a limitation")
+    /// The two labels a metric in this catalogue may carry.
+    ///
+    /// `trace_derived` / `interaction_trace` is a number APEX computed from
+    /// two events. `external_tool` / `mobile_application` is a figure the
+    /// producer computed and APEX only carried, which is how the intelligence
+    /// catalogue labels all of its metrics and the only honest label for a
+    /// producer's own bandwidth estimate: APEX did not derive it from any two
+    /// events, so calling it trace-derived would be a lie about its origin.
+    ///
+    /// The guarantee this test exists for is in the name of
+    /// ``observationsCannotBeMistaken``: that nothing here reads as a host
+    /// measurement. That is asserted directly below rather than through the
+    /// narrower proxy it used to be, because the proxy would have forced the
+    /// bandwidth estimate to be mislabelled to pass.
+    static let permittedMethods: Set<MeasurementMethod> = [.traceDerived, .externalTool]
+    static let permittedScopes: Set<MeasurementScope> = [.interactionTrace, .mobileApplication]
+    static let hostProcessScopes: Set<MeasurementScope> = [
+        .apexProcess, .targetProcess, .targetProcessTree, .targetProcessTreePeak,
+    ]
+
+    @Test("Every descriptor is trace-derived or imported, never a host measurement, and states a limitation")
     func descriptorDiscipline() {
         #expect(ExperienceMetricCatalogue.all.count >= 15)
         for descriptor in ExperienceMetricCatalogue.all {
-            #expect(descriptor.method == .traceDerived, "\(descriptor.id) claims method \(descriptor.method)")
-            #expect(descriptor.scope == .interactionTrace, "\(descriptor.id) claims scope \(descriptor.scope)")
+            #expect(
+                Self.permittedMethods.contains(descriptor.method),
+                "\(descriptor.id) claims method \(descriptor.method)"
+            )
+            #expect(
+                Self.permittedScopes.contains(descriptor.scope),
+                "\(descriptor.id) claims scope \(descriptor.scope)"
+            )
+            #expect(
+                !Self.hostProcessScopes.contains(descriptor.scope),
+                "\(descriptor.id) is scoped to a host process and would read as a measurement APEX took"
+            )
             #expect(!descriptor.limitations.isEmpty, "\(descriptor.id) states no limitation")
             #expect(!descriptor.title.isEmpty)
+        }
+    }
+
+    @Test("Only a figure the producer computed may be labelled imported, and it must say so")
+    func importedMetricsNameTheirOrigin() {
+        let imported = ExperienceMetricCatalogue.all.filter { $0.method == .externalTool }
+        // One today: the producer's bandwidth estimate. Each one has to say in
+        // its own limitations that APEX did not measure it, because that is
+        // the sentence a reader would otherwise get wrong.
+        for descriptor in imported {
+            #expect(descriptor.scope == .mobileApplication, "\(descriptor.id) is imported and not app-scoped")
+            #expect(
+                descriptor.limitations.contains { $0.lowercased().contains("not a measurement apex took") },
+                "\(descriptor.id) does not say APEX did not measure it"
+            )
         }
     }
 
@@ -956,14 +1001,20 @@ struct ExperienceMeasurementExportTests {
         #expect(exported.results[0].iterations.allSatisfy { $0.role == .measured })
     }
 
-    @Test("Every observation is trace-derived and scoped to a trace, so none reads as a host measurement")
+    @Test("No observation reads as a host measurement, whether APEX derived it or carried it")
     func observationsCannotBeMistaken() {
         let exported = run()
         for result in exported.results {
             for iteration in result.iterations {
                 for observation in iteration.observations {
-                    #expect(observation.method == .traceDerived)
-                    #expect(observation.scope == .interactionTrace)
+                    #expect(
+                        ExperienceMetricCatalogueTests.permittedMethods.contains(observation.method),
+                        "\(observation.metricID) claims method \(observation.method)"
+                    )
+                    #expect(
+                        !ExperienceMetricCatalogueTests.hostProcessScopes.contains(observation.scope),
+                        "\(observation.metricID) is scoped to a host process"
+                    )
                 }
             }
         }

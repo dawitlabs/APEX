@@ -80,6 +80,11 @@ struct ScenarioIndex: Sendable {
     let records: [EventGroup]
     /// Grants, revocations and uses, grouped by the scope they name.
     let authorizations: [EventGroup]
+    /// Cache events, grouped by the digest of the key they name. Grouped here
+    /// rather than in the network verifier so that the verifier and the metric
+    /// derivation read one grouping, for the same reason every other subject
+    /// is grouped once.
+    let cacheKeys: [EventGroup]
     /// Events with no subject identity at all, such as visibility changes.
     let unattributed: [InteractionEvent]
     let clockKinds: [String: ClockKind]
@@ -104,6 +109,7 @@ struct ScenarioIndex: Sendable {
         resources = ScenarioIndex.group(ordered) { $0.resourceID }
         records = ScenarioIndex.group(ordered) { $0.recordID }
         authorizations = ScenarioIndex.group(ordered) { $0.authorizationScope }
+        cacheKeys = ScenarioIndex.group(ordered) { $0.attributes?.network?.cacheKeyDigest }
         unattributed = ordered.filter {
             $0.interactionID == nil && $0.operationID == nil && $0.resourceID == nil
         }
@@ -209,7 +215,239 @@ public enum ScenarioMeasurement {
         observations.append(imageCacheAdmittedCost(index))
         observations += playback(index)
         observations += reliability(index)
+        observations += network(index)
         return observations
+    }
+
+    // MARK: network
+
+    /// Request counts, the latency distribution, the amplification and cache
+    /// ratios, and the counters a network reading reports.
+    ///
+    /// Two rules run through all of it. **A ratio's denominator is validated**,
+    /// so a ratio over no observations is `unavailable` with the reason named
+    /// rather than 1.0 or 0.0. And **a latency pair is only ever formed inside
+    /// one clock domain**: a request on one clock and a response on another
+    /// have no established interval between them, and pairing them would
+    /// produce a duration nobody measured.
+    private static func network(_ index: ScenarioIndex) -> [MetricObservation] {
+        var observations: [MetricObservation] = []
+        let events = index.orderedEvents
+
+        let sends = events.filter { $0.kind == .requestSent }
+        let responses = events.filter { $0.kind == .responseReceived }
+        observations.append(counter(descriptor: ExperienceMetricCatalogue.networkRequestCount, total: sends.count))
+
+        observations += requestLatency(index)
+
+        let sendingOperations = index.operations.filter { $0.count(.requestSent) > 0 }
+        observations.append(amplification(sends: sends.count, operations: sendingOperations.count))
+
+        let hits = events.reduce(0) { $0 + ($1.kind == .cacheHit ? 1 : 0) }
+        let revalidated = events.reduce(0) { $0 + ($1.kind == .cacheRevalidated ? 1 : 0) }
+        let stale = events.reduce(0) { $0 + ($1.kind == .cacheStaleServed ? 1 : 0) }
+        let misses = events.reduce(0) { $0 + ($1.kind == .cacheMiss ? 1 : 0) }
+        observations.append(cacheHitRatio(hits: hits, revalidated: revalidated, stale: stale, misses: misses))
+        observations.append(counter(descriptor: ExperienceMetricCatalogue.networkStaleServeCount, total: stale))
+
+        observations.append(counter(
+            descriptor: ExperienceMetricCatalogue.networkReconnectCount,
+            total: events.reduce(0) { $0 + ($1.kind == .streamReconnected ? 1 : 0) }
+        ))
+        observations.append(counter(
+            descriptor: ExperienceMetricCatalogue.networkQueueDropCount,
+            total: events.reduce(0) { $0 + ($1.kind == .queueDropped ? 1 : 0) }
+        ))
+
+        observations.append(responseBytes(responses))
+        observations.append(bandwidthEstimate(events))
+        return observations
+    }
+
+    /// The median and 95th percentile of every request paired with the
+    /// response that answered it.
+    ///
+    /// A request is paired with the first response for the same operation,
+    /// later on the same clock, and before the next request of that operation:
+    /// without that last condition a retried operation's first request would
+    /// be paired with the response to its third attempt, which is a latency
+    /// nobody waited.
+    private static func requestLatency(_ index: ScenarioIndex) -> [MetricObservation] {
+        let median = ExperienceMetricCatalogue.networkRequestLatencyMedian
+        let p95 = ExperienceMetricCatalogue.networkRequestLatencyP95
+        var intervals: [Int64] = []
+        var crossedClocks = 0
+
+        for group in index.operations {
+            let sends = group.all([.requestSent]).sorted(by: LifecycleVerifier.earlier)
+            guard !sends.isEmpty else { continue }
+            let responses = group.all([.responseReceived])
+            for position in sends.indices {
+                let send = sends[position]
+                let nextSend = position + 1 < sends.count ? sends[position + 1] : nil
+                let answer = responses.first { candidate in
+                    guard candidate.clockID == send.clockID else { return false }
+                    guard candidate.sequence > send.sequence else { return false }
+                    guard let nextSend, nextSend.clockID == send.clockID else { return true }
+                    return candidate.sequence < nextSend.sequence
+                }
+                guard let answer else {
+                    if responses.contains(where: { $0.clockID != send.clockID && $0.sequence > send.sequence }) {
+                        crossedClocks += 1
+                    }
+                    continue
+                }
+                let interval = answer.timestampNanoseconds - send.timestampNanoseconds
+                guard interval >= 0 else { continue }
+                intervals.append(interval)
+            }
+        }
+
+        guard !intervals.isEmpty else {
+            let reason = crossedClocks > 0
+                ? "no request is paired with a response on its own clock domain; \(crossedClocks) response(s) sit on another, so the interval between them is not a duration APEX can compare"
+                : "the scenario records no request.sent answered by a response.received, so there is no interval to summarise"
+            return [
+                MetricObservation.absent(descriptor: median, provenance: .unavailable, detail: reason),
+                MetricObservation.absent(descriptor: p95, provenance: .unavailable, detail: reason),
+            ]
+        }
+
+        let sorted = intervals.sorted()
+        var detail = "over \(sorted.count) request/response pair(s), nearest-rank with no interpolation"
+        if crossedClocks > 0 {
+            detail += "; \(crossedClocks) further response(s) were left out because they sit on another clock domain"
+        }
+        return [
+            percentile(descriptor: median, sorted: sorted, fraction: 0.5, detail: detail),
+            percentile(descriptor: p95, sorted: sorted, fraction: 0.95, detail: detail),
+        ]
+    }
+
+    /// Nearest-rank percentile, which needs no interpolation and therefore
+    /// invents no value that was not observed.
+    private static func percentile(
+        descriptor: MetricDescriptor,
+        sorted: [Int64],
+        fraction: Double,
+        detail: String
+    ) -> MetricObservation {
+        let rank = Int((fraction * Double(sorted.count)).rounded(.up))
+        let index = min(max(rank - 1, 0), sorted.count - 1)
+        let seconds = Double(sorted[index]) / 1_000_000_000
+        return MetricObservation(
+            metricID: descriptor.id,
+            unit: descriptor.unit,
+            method: descriptor.method,
+            scope: descriptor.scope,
+            provenance: .derived,
+            value: seconds,
+            detail: detail
+        )
+    }
+
+    private static func amplification(sends: Int, operations: Int) -> MetricObservation {
+        let descriptor = ExperienceMetricCatalogue.networkAmplificationRatio
+        guard operations > 0 else {
+            return MetricObservation.absent(
+                descriptor: descriptor,
+                provenance: .unavailable,
+                detail: "no operation in the scenario recorded sending a request, so the denominator is empty and the ratio is not 1"
+            )
+        }
+        return MetricObservation(
+            metricID: descriptor.id,
+            unit: descriptor.unit,
+            method: descriptor.method,
+            scope: descriptor.scope,
+            provenance: .derived,
+            value: Double(sends) / Double(operations),
+            detail: "\(sends) request(s) across \(operations) operation(s) that sent at least one"
+        )
+    }
+
+    private static func cacheHitRatio(
+        hits: Int,
+        revalidated: Int,
+        stale: Int,
+        misses: Int
+    ) -> MetricObservation {
+        let descriptor = ExperienceMetricCatalogue.networkCacheHitRatio
+        let denominator = hits + revalidated + stale + misses
+        guard denominator > 0 else {
+            return MetricObservation.absent(
+                descriptor: descriptor,
+                provenance: .unavailable,
+                detail: "the scenario records no cache lookup at all, so the denominator is empty and the ratio is not 0"
+            )
+        }
+        return MetricObservation(
+            metricID: descriptor.id,
+            unit: descriptor.unit,
+            method: descriptor.method,
+            scope: descriptor.scope,
+            provenance: .derived,
+            value: Double(hits + revalidated) / Double(denominator),
+            detail: "\(hits) hit(s) and \(revalidated) revalidation(s) of \(denominator) lookup(s); \(stale) stale serve(s) count against it"
+        )
+    }
+
+    private static func responseBytes(_ responses: [InteractionEvent]) -> MetricObservation {
+        let descriptor = ExperienceMetricCatalogue.networkResponseBytes
+        let reported = responses.compactMap { $0.attributes?.network?.responseBytes }
+        guard !reported.isEmpty else {
+            return MetricObservation.absent(
+                descriptor: descriptor,
+                provenance: .unavailable,
+                detail: responses.isEmpty
+                    ? "the scenario records no response.received"
+                    : "none of the \(responses.count) response(s) carries responseBytes, and an unreported size is not zero bytes"
+            )
+        }
+        let total = reported.reduce(0, +)
+        var detail = "summed over \(reported.count) response(s)"
+        if reported.count < responses.count {
+            detail += "; \(responses.count - reported.count) further response(s) carry no responseBytes and are not counted as zero"
+        }
+        return MetricObservation(
+            metricID: descriptor.id,
+            unit: descriptor.unit,
+            method: descriptor.method,
+            scope: descriptor.scope,
+            provenance: .derived,
+            value: Double(total),
+            detail: detail
+        )
+    }
+
+    /// The producer's own bandwidth estimate, as a median over however many it
+    /// recorded.
+    ///
+    /// A median rather than the last or the best one: the last is whatever the
+    /// recording happened to stop after, and the best is the most flattering.
+    /// It stays `imported` and `external_tool` throughout, because APEX
+    /// measured no throughput and two producers' estimates are not comparable
+    /// with each other either.
+    private static func bandwidthEstimate(_ events: [InteractionEvent]) -> MetricObservation {
+        let descriptor = ExperienceMetricCatalogue.networkBandwidthEstimate
+        let estimates = events.compactMap { $0.attributes?.network?.bandwidthEstimateBitsPerSecond }.sorted()
+        guard !estimates.isEmpty else {
+            return MetricObservation.absent(
+                descriptor: descriptor,
+                provenance: .unavailable,
+                detail: "no event carries bandwidthEstimateBitsPerSecond; APEX estimates no bandwidth of its own"
+            )
+        }
+        let index = (estimates.count - 1) / 2
+        return MetricObservation(
+            metricID: descriptor.id,
+            unit: descriptor.unit,
+            method: descriptor.method,
+            scope: descriptor.scope,
+            provenance: .imported,
+            value: Double(estimates[index]),
+            detail: "the producer's own estimate in bits per second, median of \(estimates.count) recorded value(s)"
+        )
     }
 
     // MARK: reliability

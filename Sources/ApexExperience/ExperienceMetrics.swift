@@ -343,6 +343,141 @@ public enum ExperienceMetricCatalogue {
         ]
     )
 
+    // MARK: network
+
+    private static let notAServerMeasurement =
+        "Derived from events the client recorded about its own requests. APEX sent nothing and observed no server, so this is not a server-side latency, a throughput figure or a service level."
+
+    public static let networkRequestCount = MetricDescriptor(
+        id: "network.request.count",
+        title: "Requests the client recorded sending",
+        unit: .count,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .neither,
+        limitations: [
+            "Counts request.sent events, which is attempts that left the client rather than logical operations. A trace a byte budget truncated holds fewer of them than the producer emitted.",
+            notAServerMeasurement,
+        ]
+    )
+
+    public static let networkRequestLatencyMedian = MetricDescriptor(
+        id: "network.request.latency.median",
+        title: "Median request to response interval",
+        unit: .seconds,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            traceLimitation,
+            "The nearest-rank median over every request paired with the response after it on one clock. An attempt that never reached a response contributes nothing, so a scenario of timeouts has a flattering median.",
+            notAServerMeasurement,
+        ]
+    )
+
+    public static let networkRequestLatencyP95 = MetricDescriptor(
+        id: "network.request.latency.p95",
+        title: "95th percentile request to response interval",
+        unit: .seconds,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            traceLimitation,
+            "Nearest-rank, with no interpolation, so with fewer than twenty pairs it is the slowest one. Reported anyway, with the pair count in its detail, because hiding it would make a thin sample look like an absent one.",
+            notAServerMeasurement,
+        ]
+    )
+
+    public static let networkAmplificationRatio = MetricDescriptor(
+        id: "network.retry.amplification.ratio",
+        title: "Requests sent per logical operation",
+        unit: .fraction,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            "Requests divided by the operations that sent at least one. One is the floor; three means the dependency received three times the traffic the product thinks it asked for.",
+            "An operation that sent nothing is in neither term. An empty denominator is unavailable with the reason named, never 1.",
+            notAServerMeasurement,
+        ]
+    )
+
+    public static let networkCacheHitRatio = MetricDescriptor(
+        id: "network.cache.hit.ratio",
+        title: "Cache reads answered from cache",
+        unit: .fraction,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .higherIsBetter,
+        limitations: [
+            "Hits and revalidations over hits, revalidations, stale serves and misses. A high ratio is not a correct cache: a cache keyed without the account has an excellent hit ratio.",
+            "An empty denominator is unavailable with the reason named, never 0.",
+        ]
+    )
+
+    public static let networkStaleServeCount = MetricDescriptor(
+        id: "network.cache.stale-serve.count",
+        title: "Cache reads answered past the freshness lifetime",
+        unit: .count,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .neither,
+        limitations: [
+            "Serving stale is a feature in an offline-first product and a defect in a product that believes its cache is fresh, so this is a signal rather than a verdict.",
+        ]
+    )
+
+    public static let networkReconnectCount = MetricDescriptor(
+        id: "network.stream.reconnect.count",
+        title: "Stream reconnections the client recorded",
+        unit: .count,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            "Counts stream.reconnected events. It says nothing about why the stream dropped, which is usually the network rather than the application.",
+        ]
+    )
+
+    public static let networkQueueDropCount = MetricDescriptor(
+        id: "network.queue.drop.count",
+        title: "Queued entries the client recorded dropping",
+        unit: .count,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            "Counts queue.dropped events. A drop the producer did not record is invisible, so zero here is not evidence that nothing was lost.",
+        ]
+    )
+
+    public static let networkResponseBytes = MetricDescriptor(
+        id: "network.response.bytes",
+        title: "Response bytes the client recorded receiving",
+        unit: .bytes,
+        method: .traceDerived,
+        scope: .interactionTrace,
+        preference: .lowerIsBetter,
+        limitations: [
+            "Summed from responseBytes on response.received. It is the producer's own figure for the body it received, not bytes on the wire: it excludes headers, framing and whatever compression saved.",
+            notAServerMeasurement,
+        ]
+    )
+
+    public static let networkBandwidthEstimate = MetricDescriptor(
+        id: "network.bandwidth.estimate",
+        title: "The client's own bandwidth estimate",
+        unit: .count,
+        method: .externalTool,
+        scope: .mobileApplication,
+        preference: .higherIsBetter,
+        limitations: [
+            "Imported: the producer's estimate, in bits per second, recorded as a count because APEX has no rate unit and will not invent a conversion.",
+            "Not a measurement APEX took and never comparable with a host-process figure. How the producer estimated it is the producer's business, and two producers' estimates are not comparable with each other either.",
+        ]
+    )
+
     public static let all: [MetricDescriptor] = [
         interactionResponseLatency,
         interactionCommitLatency,
@@ -369,6 +504,16 @@ public enum ExperienceMetricCatalogue {
         operationCancellationRatio,
         persistenceDurabilityRatio,
         recoveryLatency,
+        networkRequestCount,
+        networkRequestLatencyMedian,
+        networkRequestLatencyP95,
+        networkAmplificationRatio,
+        networkCacheHitRatio,
+        networkStaleServeCount,
+        networkReconnectCount,
+        networkQueueDropCount,
+        networkResponseBytes,
+        networkBandwidthEstimate,
     ]
 
     public static let identifiers: Set<String> = Set(all.map(\.id))

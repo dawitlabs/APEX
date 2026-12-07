@@ -104,6 +104,7 @@ public struct TraceDefect: Codable, Sendable, Equatable {
         case missingRecordID = "missing_record_id"
         /// An attempt number below 1, or a deadline before the clock's origin.
         case invalidReliabilityField = "invalid_reliability_field"
+        case invalidNetworkField = "invalid_network_field"
         case duplicateClockDeclaration = "duplicate_clock_declaration"
     }
 
@@ -280,6 +281,7 @@ public enum TraceValidator {
                     detail: "operation.retried carries no attempt, so the number of attempts cannot be read and a maximum cannot be enforced"
                 ))
             }
+            defects += networkFields(of: event, scenarioID: id)
             defects += negativeAttributes(of: event, scenarioID: id)
 
             // Ordering is checked against the producer's own sequence numbers,
@@ -321,6 +323,117 @@ public enum TraceValidator {
         if let value = event.idempotencyKey { pairs.append(("idempotencyKey", value)) }
         pairs.append(("clockID", event.clockID))
         return pairs
+    }
+
+    /// What a network event has to carry before an invariant may read it.
+    ///
+    /// A `request.sent` with no method names no request and a
+    /// `response.received` with no status reports no response. Both are
+    /// rejected here rather than left for an invariant to decide over a
+    /// blank, because a missing field and a compliant request must not reach
+    /// the same verdict. The shape is the same as the reliability fields
+    /// above: the producer is told what it omitted, in its own vocabulary.
+    private static func networkFields(of event: InteractionEvent, scenarioID: String) -> [TraceDefect] {
+        let kind = event.kind
+        guard kind.requiresNetworkAttributes else { return [] }
+        var defects: [TraceDefect] = []
+
+        func defect(_ detail: String) -> TraceDefect {
+            TraceDefect(
+                code: .invalidNetworkField,
+                scenarioID: scenarioID,
+                eventID: event.id,
+                detail: detail
+            )
+        }
+
+        guard let network = event.attributes?.network else {
+            // Three kinds genuinely carry nothing but their identity: a
+            // circuit opening and closing is about a destination the producer
+            // has already named on the requests, and a queue flush is a
+            // transition. Everything else must say what it did.
+            switch kind {
+            case .circuitOpened, .circuitClosed, .queueFlushed:
+                return defects
+            default:
+                defects.append(defect(
+                    "\(kind.rawValue) carries no attributes.network, so the event names no request, cache entry, stream or queue"
+                ))
+                return defects
+            }
+        }
+
+        switch kind {
+        case .requestSent:
+            if network.method == nil {
+                defects.append(defect("request.sent carries no method, so its retry safety cannot be read"))
+            }
+        case .responseReceived:
+            guard let status = network.status else {
+                defects.append(defect(
+                    "response.received carries no status; an attempt that reached no response records no response.received at all rather than one with status zero"
+                ))
+                break
+            }
+            // Outside 100–599 is not an HTTP status. Recorded as a defect
+            // rather than classified as `unrecognised`, because the class
+            // enum exists to report an oddity a server sent, not to absorb a
+            // producer writing a byte count into the wrong field.
+            if status < 100 || status > 599 {
+                defects.append(defect(
+                    "response.received carries status \(status), which is outside the 100-599 range HTTP defines"
+                ))
+            }
+        case .redirectFollowed:
+            if network.redirectToScheme == nil {
+                defects.append(defect(
+                    "redirect.followed carries no redirectToScheme, so a downgrade to cleartext cannot be read"
+                ))
+            }
+            if let depth = network.redirectDepth, depth < 1 {
+                defects.append(defect(
+                    "redirectDepth is \(depth); the first redirect followed is depth 1, and a lower number would make a chain read as shorter than it was"
+                ))
+            }
+        case .cacheHit, .cacheMiss, .cacheRevalidated, .cacheStaleServed, .cacheStored:
+            if network.cacheKeyDigest == nil {
+                defects.append(defect(
+                    "\(kind.rawValue) carries no cacheKeyDigest, so nothing establishes which entry it was and two users' entries cannot be told apart"
+                ))
+            }
+        case .streamMessage, .streamResumed:
+            if let offset = network.streamOffset, offset < 0 {
+                defects.append(defect(
+                    "streamOffset is \(offset); a position in a stream is not negative"
+                ))
+            }
+        case .queueEnqueued, .queueDropped:
+            if let depth = network.queueDepth, depth < 0 {
+                defects.append(defect("queueDepth is \(depth), which is not a depth"))
+            }
+            if let capacity = network.queueCapacity, capacity < 1 {
+                defects.append(defect(
+                    "queueCapacity is \(capacity); a queue that can hold nothing would drop every entry, and a bound of zero is more likely an unset field"
+                ))
+            }
+        default:
+            break
+        }
+
+        for pair in [("requestBytes", network.requestBytes), ("responseBytes", network.responseBytes)] {
+            guard let value = pair.1, value < 0 else { continue }
+            defects.append(defect("\(pair.0) is \(value), which is not a byte count"))
+        }
+        let intervals: [(String, Int64?)] = [
+            ("freshnessLifetimeNanoseconds", network.freshnessLifetimeNanoseconds),
+            ("ageNanoseconds", network.ageNanoseconds),
+            ("bandwidthEstimateBitsPerSecond", network.bandwidthEstimateBitsPerSecond),
+        ]
+        for pair in intervals {
+            guard let value = pair.1, value < 0 else { continue }
+            defects.append(defect("\(pair.0) is \(value), which cannot be negative"))
+        }
+        return defects
     }
 
     /// Counts and sizes cannot be negative. A negative one is a defect in the
