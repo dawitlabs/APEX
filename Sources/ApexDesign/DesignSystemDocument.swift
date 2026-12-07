@@ -598,8 +598,14 @@ public struct DesignSystemDocument: Codable, Sendable, Equatable {
         }
         let url = try DesignPath.resolveInsideProject(relativePath, projectRoot: projectRoot)
         let data = try Data(contentsOf: url)
-        let document = try JSONDecoder().decode(DesignSystemDocument.self, from: data)
-        return try document.validated()
+        do {
+            let document = try JSONDecoder().decode(DesignSystemDocument.self, from: data)
+            return try document.validated()
+        } catch let error as DecodingError {
+            throw ApexError.configurationInvalid(
+                reason: "\(relativePath) is malformed: \(DecodingDiagnostic.describe(error))"
+            )
+        }
     }
 }
 

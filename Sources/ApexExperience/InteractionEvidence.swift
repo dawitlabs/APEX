@@ -635,36 +635,11 @@ public struct InteractionTrace: Codable, Sendable, Equatable {
         do {
             return try ApexJSON.decoder().decode(InteractionTrace.self, from: data)
         } catch let error as DecodingError {
-            throw ApexError.configurationInvalid(reason: "interaction trace is malformed: \(TraceDecodingDescription.describe(error))")
+            throw ApexError.configurationInvalid(reason: "interaction trace is malformed: \(DecodingDiagnostic.describe(error))")
         }
     }
 
     public func encoded() throws -> Data {
         try ApexJSON.encoder().encode(self)
-    }
-}
-
-/// Turns a `DecodingError` into one sentence naming the field and the problem,
-/// because "The data couldn't be read because it isn't in the correct format"
-/// tells a reader nothing about which event was wrong.
-enum TraceDecodingDescription {
-    static func describe(_ error: DecodingError) -> String {
-        switch error {
-        case .typeMismatch(let type, let context):
-            return "\(path(context)) is not a \(type)"
-        case .valueNotFound(let type, let context):
-            return "\(path(context)) is missing a required \(type)"
-        case .keyNotFound(let key, let context):
-            return "\(path(context)) is missing the required key '\(key.stringValue)'"
-        case .dataCorrupted(let context):
-            return "\(path(context)): \(context.debugDescription)"
-        @unknown default:
-            return "the document could not be decoded"
-        }
-    }
-
-    private static func path(_ context: DecodingError.Context) -> String {
-        let components = context.codingPath.map(\.stringValue)
-        return components.isEmpty ? "the document" : components.joined(separator: ".")
     }
 }

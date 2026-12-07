@@ -339,8 +339,10 @@ public struct ApexConfiguration: Codable, Equatable, Sendable {
             return try ApexJSON.decoder().decode(ApexConfiguration.self, from: data).validated()
         } catch let error as ApexError {
             throw error
-        } catch {
-            throw ApexError.configurationInvalid(reason: String(describing: error))
+        } catch let error as DecodingError {
+            throw ApexError.configurationInvalid(
+                reason: "\(Self.defaultRelativePath) is malformed: \(DecodingDiagnostic.describe(error))"
+            )
         }
     }
 

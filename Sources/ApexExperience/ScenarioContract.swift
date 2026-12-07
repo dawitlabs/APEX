@@ -556,7 +556,7 @@ public struct ExperienceSuite: Codable, Sendable, Equatable {
             suite = try ApexJSON.decoder().decode(ExperienceSuite.self, from: data)
         } catch let error as DecodingError {
             throw ApexError.configurationInvalid(
-                reason: "\(defaultRelativePath) is malformed: \(TraceDecodingDescription.describe(error))"
+                reason: "\(defaultRelativePath) is malformed: \(DecodingDiagnostic.describe(error))"
             )
         }
         return try suite.validated()

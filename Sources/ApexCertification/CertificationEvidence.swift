@@ -420,7 +420,7 @@ public struct ReleaseCandidate: Codable, Sendable, Equatable {
             return try ApexJSON.decoder().decode(ReleaseCandidate.self, from: data)
         } catch let error as DecodingError {
             throw ApexError.configurationInvalid(
-                reason: "the release candidate is malformed: \(String(describing: error))"
+                reason: "the release candidate is malformed: \(DecodingDiagnostic.describe(error))"
             )
         }
     }

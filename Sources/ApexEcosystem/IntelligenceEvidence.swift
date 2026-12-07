@@ -333,7 +333,7 @@ public struct IntelligenceSuite: Codable, Sendable, Equatable {
             suite = try ApexJSON.decoder().decode(IntelligenceSuite.self, from: data)
         } catch let error as DecodingError {
             throw ApexError.configurationInvalid(
-                reason: "\(defaultRelativePath) is malformed: \(String(describing: error))"
+                reason: "\(defaultRelativePath) is malformed: \(DecodingDiagnostic.describe(error))"
             )
         }
         return try suite.validated()

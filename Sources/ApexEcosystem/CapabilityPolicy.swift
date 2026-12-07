@@ -162,7 +162,7 @@ public struct CapabilityPolicy: Codable, Sendable, Equatable {
             policy = try ApexJSON.decoder().decode(CapabilityPolicy.self, from: data)
         } catch let error as DecodingError {
             throw ApexError.configurationInvalid(
-                reason: "\(defaultRelativePath) is malformed: \(String(describing: error))"
+                reason: "\(defaultRelativePath) is malformed: \(DecodingDiagnostic.describe(error))"
             )
         }
         return try policy.validated()

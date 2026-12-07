@@ -103,6 +103,45 @@ struct ConfigurationTests {
     }
 }
 
+@Suite("Decoding diagnostics")
+struct DecodingDiagnosticTests {
+    private struct Row: Decodable {
+        let name: String
+    }
+
+    private struct Document: Decodable {
+        let rows: [Row]
+    }
+
+    @Test("An array index reads as a subscript, not as the prose 'Index 1'")
+    func arrayIndexPath() {
+        // Swift renders an array index as a key whose stringValue is
+        // "Index 1", which a reader cannot search their own document for.
+        let data = Data(#"{"rows":[{"name":"a"},{"name":5}]}"#.utf8)
+        do {
+            _ = try JSONDecoder().decode(Document.self, from: data)
+            Issue.record("the document should not have decoded")
+        } catch let error as DecodingError {
+            #expect(DecodingDiagnostic.describe(error) == "rows[1].name is not a String")
+        } catch {
+            Issue.record("expected a DecodingError, got \(error)")
+        }
+    }
+
+    @Test("A missing key names the key and the path to it")
+    func missingKeyPath() {
+        let data = Data(#"{"rows":[{}]}"#.utf8)
+        do {
+            _ = try JSONDecoder().decode(Document.self, from: data)
+            Issue.record("the document should not have decoded")
+        } catch let error as DecodingError {
+            #expect(DecodingDiagnostic.describe(error) == "rows[0] is missing the required key 'name'")
+        } catch {
+            Issue.record("expected a DecodingError, got \(error)")
+        }
+    }
+}
+
 @Suite("Redaction")
 struct RedactionTests {
     @Test("Project and home paths become placeholders")
