@@ -109,7 +109,7 @@ enum Repository {
             }
             try manager.copyItem(at: file, to: target)
         }
-        #expect(replaced == 11, "the overlay replaced \(replaced) file(s)")
+        #expect(replaced == 12, "the overlay replaced \(replaced) file(s)")
         #expect(added == 1, "the overlay added \(added) file(s)")
 
         // A release candidate is produced at the moment of the cut. Three of

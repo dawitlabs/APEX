@@ -49,7 +49,7 @@ struct ReferenceApplicationTests {
         #expect(text.contains("APEX rendered no screen"))
     }
 
-    @Test("one scenario of the four verifies, and the trace says which")
+    @Test("two scenario runs of the five verify, and the trace says which")
     func experienceValidateFindsThem() async throws {
         let result = try await CLI.run([
             "experience", "validate", defective,
@@ -57,8 +57,22 @@ struct ReferenceApplicationTests {
         ])
         #expect(result.exitCode == ApexExitCode.verificationFailed.rawValue, "\(result.standardOutput.text)")
         let text = result.standardOutput.text
-        #expect(text.contains("4 scenario run(s)"))
-        #expect(text.contains("2 verified, 2 violations"))
+        #expect(text.contains("5 scenario run(s)"))
+        #expect(text.contains("2 verified, 3 violations"))
+        // Defect 9, four invariants from one scenario. The cleartext one fires
+        // per event that records the plaintext transport, so the retry is
+        // visible as having repeated the mistake rather than inheriting it.
+        #expect(text.contains("http.unsafe-method-retried-unkeyed"))
+        #expect(text.contains("sent 2 POST attempt(s) and none carries an idempotency key"))
+        #expect(text.contains("reliability.idempotency-key-missing"))
+        #expect(text.contains("persistence.interruption-unrecovered"))
+        let cleartextViolations = text.components(separatedBy: "critical transport.cleartext-request").count - 1
+        #expect(cleartextViolations == 3,
+                "once for the connection and once for each of the two requests, not \(cleartextViolations)")
+        // APEX opened no socket: the cleartext claim is the producer's own, and
+        // the declared gap saying so is reported rather than swallowed.
+        #expect(text.contains("producer_declared_gap"))
+        #expect(text.contains("APEX performed no handshake"))
         // The effective provenance is imported whatever the producer declared.
         #expect(text.contains("Provenance: imported — the producer declared 'recorded'"))
     }
@@ -138,12 +152,39 @@ struct ReferenceApplicationTests {
             "--file", project.path + "/traces/session-and-feed.json",
         ])
         #expect(trace.exitCode == ApexExitCode.success.rawValue, "\(trace.standardOutput.text)")
-        #expect(trace.standardOutput.text.contains("5 scenario run(s)"))
-        #expect(trace.standardOutput.text.contains("5 verified"))
+        #expect(trace.standardOutput.text.contains("6 scenario run(s)"))
+        #expect(trace.standardOutput.text.contains("6 verified"))
+        // Defect 9 is corrected by behaviour, not by a looser contract: the
+        // invariants it broke were evaluated again and held.
+        #expect(!trace.standardOutput.text.contains("http.unsafe-method-retried-unkeyed [upload-91]"))
+        #expect(trace.standardOutput.text.contains("20 invariant(s) of contract 'sync' evaluated and held"))
 
         let ecosystem = try await CLI.run(["ecosystem", "validate", project.path])
         #expect(ecosystem.exitCode == ApexExitCode.success.rawValue, "\(ecosystem.standardOutput.text)")
         #expect(ecosystem.standardOutput.text.contains("2 satisfied"))
+    }
+
+    /// The README claims no contract was loosened to make the correction pass.
+    /// A claim about a fixture that nothing compares is a claim, so this
+    /// compares the one contract defect 9 is judged by, in both trees.
+    @Test("the sync contract is identical in the defective and corrected trees")
+    func theSyncContractIsNotLoosened() throws {
+        func syncContract(at path: String) throws -> NSDictionary {
+            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let contracts = try #require(root["contracts"] as? [[String: Any]])
+            let sync = try #require(contracts.first { $0["id"] as? String == "sync" })
+            return sync as NSDictionary
+        }
+
+        let defectiveContract = try syncContract(at: defective + "/.apex/experience.json")
+        let correctedContract = try syncContract(
+            at: Repository.fixtures
+                .appendingPathComponent("ReferenceApplicationCorrection/overlay/.apex/experience.json")
+                .path
+        )
+        #expect(defectiveContract == correctedContract,
+                "the correction changed the application, not the judgement")
     }
 
     @Test("the correction brings all three budgets inside their thresholds")

@@ -33,7 +33,7 @@ attempted with 6 skipped and a reason recorded for each, `swiftpm.manifest` 3
 targets plus 1 test target, `swiftpm.build` passed, `swiftpm.test` 4 executed
 and 0 failed, `apple.sdk` unsupported on Linux, the four Kotlin checks skipped.
 
-## The eight defects
+## The nine defects
 
 Every one is deliberate, documented in the file that carries it, and detected by
 a command rather than asserted here. None of them is a defect in APEX.
@@ -48,10 +48,11 @@ a command rather than asserted here. None of them is a defect in APEX.
 | 6 | `apple.healthkit` is required and nothing in scope declares it | `apex ecosystem validate` | `ecosystem.required-capability-missing`, high |
 | 7 | The feed's first thumbnail is ready after 420 ms | `apex benchmark gate` | `feed.first-page.readiness` violated, budget 250 ms |
 | 8 | The candidate's `tests` array is empty, and no report is handed in | `apex certify gate` | `native_tests_executed` and `no_failed_tests` incomplete, `security_rules` and `design_checks` not run |
+| 9 | The activity upload retries a POST with no idempotency key, over cleartext, and its interrupted row is never reconciled | `apex experience validate` | `http.unsafe-method-retried-unkeyed` and `transport.cleartext-request` critical, `reliability.idempotency-key-missing` and `persistence.interruption-unrecovered` high |
 
-Defects 1 to 3 are in the Swift sources as well as in the evidence: the code
-that produces each one is in the file the trace describes, with a comment naming
-the defect number. A trace that recorded a defect the code does not have would
+Defects 1 to 3 and defect 9 are in the Swift sources as well as in the evidence:
+the code that produces each one is in the file the trace describes, with a
+comment naming the defect number. A trace that recorded a defect the code does not have would
 be a fixture demonstrating nothing.
 
 Defect 7's scenario **verifies**. That is the point of it: a scenario can be
@@ -60,7 +61,7 @@ from a contract.
 
 ## The corrected candidate
 
-`Fixtures/ReferenceApplicationCorrection/overlay/` holds the twelve files the
+`Fixtures/ReferenceApplicationCorrection/overlay/` holds the thirteen files the
 correction changes, and nothing else, so the whole fix reads as a diff.
 
 ```sh
@@ -69,7 +70,8 @@ scripts/reference-candidate.sh /tmp/trailmark-rc2
 
 Each defect is corrected by changing the behaviour, never by relaxing the
 judgement. No rule was disabled, no requirement removed, no budget raised, no
-contrast standard lowered, no contract loosened, and the pace chip still has its
+contrast standard lowered, no contract loosened, the `sync` contract is identical
+in both trees, and the pace chip still has its
 light accent. The corrected tree carries one more test than the defective one
 and the same five capability declarations.
 

@@ -7,20 +7,20 @@ correction. Every figure here was captured by running the command named, on
 cannot drift from them without a test going red.
 
 The project is `Fixtures/ReferenceApplication` — Trailmark, an invented activity
-tracker with eight documented defects. The corrected candidate is materialised
+tracker with nine documented defects. The corrected candidate is materialised
 by `scripts/reference-candidate.sh`, which copies the fixture and overlays the
-twelve files the correction changes.
+thirteen files the correction changes.
 
 ## The pipeline
 
 | Step | Command | Defective | Corrected |
 | --- | --- | --- | --- |
-| Discovery | `apex inspect` | 1 component, 8 production and 1 test source | same |
+| Discovery | `apex inspect` | 1 component, 9 production and 1 test source | same |
 | Engineering context | `apex context` | see below | see below |
 | Compiler verification | `apex verify --checks all --allow-manifest --allow-build --allow-test` | exit 0; 4 tests executed | exit 0; 5 tests executed |
-| Policy audit | `apex audit` | exit 1; 4 findings, 1 critical and 3 high | exit 0; 18 rules clean, 3 incomplete |
+| Policy audit | `apex audit` | exit 1; 13 findings, 5 critical and 8 high | exit 0; 18 rules clean, 3 incomplete |
 | Design validation | `apex design audit` | exit 1; 3 defects, 1 observation | exit 0; 0 defects, 1 observation |
-| Interaction validation | `apex experience validate` | exit 1; 2 of 4 runs verified | exit 0; 5 of 5 verified |
+| Interaction validation | `apex experience validate` | exit 1; 2 of 5 runs verified | exit 0; 6 of 6 verified |
 | Accessibility | `apex experience accessibility` | exit 1 | exit 0; 7 requirements, 5 satisfied, 2 need a device |
 | Ecosystem validation | `apex ecosystem validate` | exit 1; 1 satisfied, 1 failing | exit 0; 2 satisfied |
 | Performance measurement | `apex experience measure` | exit 1 | exit 0 |
@@ -71,7 +71,7 @@ manifest, which is the case a lexical rule exists for.
 
 **Corrected** by passing the unit preference in as a value, and removing the
 dependency from the manifest. `arch.forbidden-import` reports
-`None of the 4 forbidden dependencies appear in 8 sources in 3 declared layers`.
+`None of the 4 forbidden dependencies appear in 9 sources in 3 declared layers`.
 The correction adds a test that renders a summary with no storage at all, which
 is the behavioural proof that the coupling is gone.
 
@@ -148,7 +148,7 @@ were corrected.
 
 ```
 NO EVIDENCE     apple.healthkit (required)
-    required, and nothing in the 9 source file(s) and 1 configuration
+    required, and nothing in the 10 source file(s) and 1 configuration
     document(s) in scope declares it
 ```
 
@@ -231,6 +231,44 @@ no command writes, so all three could only ever report that the named checks
 established nothing; and `performance_budgets` was declarable with no flag to
 supply its evidence. All four requirements are now reachable, and
 `scripts/mutation-tests.sh` breaks each one and watches a test go red.
+
+### 9. An upload that could be applied twice, in the clear, left pending
+
+`apex experience validate` on the `sync.upload` scenario, 6 violations across 20
+evaluated invariants:
+
+```
+critical http.unsafe-method-retried-unkeyed [upload-91]
+    operation 'upload-91' sent 2 POST attempt(s) and none carries an
+    idempotency key
+critical transport.cleartext-request [/v1/activities/91]
+    connection.established for '/v1/activities/91' records a plaintext
+    transport (cleartext)
+high persistence.interruption-unrecovered [activity-91]
+    record 'activity-91' was interrupted and the scenario records no
+    checkpoint.restored and no later commit of it
+high reliability.idempotency-key-missing [upload-91]
+    2 of 2 attempt(s) of operation 'upload-91' carry no idempotency key
+```
+
+`transport.cleartext-request` fires three times, once per event that records the
+plaintext transport: the connection and both requests. That is deliberate — the
+violation is a property of each event, and collapsing them would hide that the
+retry repeated the mistake rather than inheriting it.
+
+Three mistakes travel together here because they travel together in real
+applications: a retry with no key, a cleartext endpoint, and a local row nothing
+reconciles. `Sources/TrailmarkFeature/SyncController.swift` carries all three,
+and the overlay's version fixes the behaviour: one key derived from the activity
+rather than the attempt, `https`, and a `reconcilePending` the caller runs at
+launch. The `sync` contract is **unchanged** between the two trees.
+
+**What this establishes and what it does not.** APEX opened no socket, performed
+no handshake and read no packet. `transportSecurity: cleartext` is the client's
+own claim about its own stack, and the scenario says so in its known gaps, which
+`apex experience validate` reports as `producer_declared_gap` rather than
+swallowing. A corrected trace declaring `tls` is a claim too: what changed is
+the application's account of itself, and the only thing the contract can judge.
 
 ## What a pass here does not mean
 
