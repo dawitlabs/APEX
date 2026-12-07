@@ -642,9 +642,16 @@ public enum CertificationEvaluator {
                 return result(.notExecuted, "no accessibility report was read, so no accessibility evidence exists for this candidate. Pass --accessibility-report with 'apex experience accessibility --json' output")
             }
             guard outcome == "satisfied" else {
+                // A requirement the report says needs a device is not a defect
+                // in the product: it is evidence this host cannot produce, and
+                // unsupported is the outcome that says so. Either way a
+                // mandatory requirement does not pass.
+                let needsDevice = outcome.hasPrefix("requires_native_verification")
                 return result(
-                    .failed,
-                    "the accessibility report's outcome is \(outcome)",
+                    needsDevice ? .unsupported : .failed,
+                    needsDevice
+                        ? "the accessibility report reports \(outcome), and APEX drove no assistive technology"
+                        : "the accessibility report's outcome is \(outcome)",
                     provenance: .imported
                 )
             }

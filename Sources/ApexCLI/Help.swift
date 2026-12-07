@@ -768,11 +768,17 @@ enum Help {
       --approved-framework <list>  Embedded frameworks the policy allows
       --audit-report <path>        apex audit --json output, for the security
                                    and architecture requirements
+      --performance-report <path>  apex benchmark gate --format json output,
+                                   for the performance-budget requirement
       --design-report <path>       apex design audit --json output
       --accessibility-report <path> apex experience accessibility --json output
       --capability-report <path>   apex ecosystem validate --json output
       --format <fmt>               terminal | markdown | json
       --output <path>              Write the report to a file
+
+    Every report path is resolved against the working directory, the same as
+    --output writes it. A report nobody passes in is not a clean report: the
+    requirement that needs it reports not_executed and fails the gate.
 
     WHAT A PASS MEANS, AND WHAT IT DOES NOT
     APEX certification is APEX's own verdict against a policy the project

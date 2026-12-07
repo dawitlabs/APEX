@@ -59,6 +59,7 @@ struct ApexMain {
         "certify": [
             "format", "output", "stage", "candidate", "policy", "file",
             "expect-composition", "approved-framework", "audit-report",
+            "performance-report",
             "design-report", "accessibility-report", "capability-report",
         ],
         "context": ["format", "output", "focus", "component", "max-bytes", "stage"],
@@ -439,6 +440,7 @@ struct ApexMain {
                     approvedFrameworks: list(input.value("approved-framework")) ?? [],
                     save: input.boolean("save"),
                     auditPath: input.value("audit-report"),
+                    performancePath: input.value("performance-report"),
                     designPath: input.value("design-report"),
                     accessibilityPath: input.value("accessibility-report"),
                     capabilityPath: input.value("capability-report")

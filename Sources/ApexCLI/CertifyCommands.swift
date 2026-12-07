@@ -22,6 +22,7 @@ extension Commands {
         var approvedFrameworks: [String]
         var save: Bool
         var auditPath: String?
+        var performancePath: String?
         var designPath: String?
         var accessibilityPath: String?
         var capabilityPath: String?
@@ -354,7 +355,7 @@ extension Commands {
             candidate: candidate,
             policy: policy,
             host: Self.hostCapability(),
-            external: try externalEvidence(options: options, root: location.root),
+            external: try externalEvidence(options: options),
             projectName: configuration?.project.name ?? location.displayName
         )
     }
@@ -402,17 +403,18 @@ extension Commands {
     /// `ApexCertification` links none of those engines, so the gate is handed
     /// summaries rather than being able to run anything. A report nobody named
     /// stays `nil`, which fails a requirement that needs it.
-    private func externalEvidence(options: CertifyOptions, root: URL) throws -> ExternalEvidenceSummary {
+    private func externalEvidence(options: CertifyOptions) throws -> ExternalEvidenceSummary {
         var summary = ExternalEvidenceSummary()
         var newest: Date?
 
         func readJSON(_ relative: String?) throws -> (object: [String: Any], modified: Date?)? {
             guard let relative else { return nil }
-            let url = URL(fileURLWithPath: relative).isFileURL && relative.hasPrefix("/")
-                ? URL(fileURLWithPath: relative)
-                : root.appendingPathComponent(relative)
+            let url = URL(fileURLWithPath: relative).standardizedFileURL
             guard FileManager.default.fileExists(atPath: url.path) else {
-                throw ApexError.unreadable(path: relative, reason: "there is no file at this path")
+                throw ApexError.unreadable(
+                    path: url.path,
+                    reason: "there is no file at this path. A report path is resolved against the working directory, the same as --output writes it"
+                )
             }
             let data = try Data(contentsOf: url)
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -424,29 +426,62 @@ extension Commands {
 
         if let audit = try readJSON(options.auditPath) {
             var counts: [String: Int] = [:]
-            // Every rule the audit ran is a key, so a rule absent from the
-            // report is absent from the map and fails a requirement naming it.
-            if let rules = audit.object["ruleOutcomes"] as? [[String: Any]] {
+            // 'evaluations' is what `apex audit --format json` writes: one entry
+            // per rule that was evaluated, carrying its own finding count. Every
+            // rule the audit ran is a key, so a rule absent from the report is
+            // absent from the map and fails a requirement naming it rather than
+            // reading as zero.
+            if let rules = audit.object["evaluations"] as? [[String: Any]] {
                 for entry in rules {
                     guard let id = entry["ruleID"] as? String else { continue }
                     counts[id] = (entry["findingCount"] as? Int) ?? 0
                 }
             }
+            // A report from a build that recorded no per-rule evaluations is
+            // still counted from its findings, and a rule that is in both is
+            // taken from its evaluation rather than counted twice.
             if let findings = audit.object["findings"] as? [[String: Any]] {
+                var fromFindings: [String: Int] = [:]
                 for finding in findings {
                     guard let id = finding["ruleID"] as? String else { continue }
-                    counts[id] = (counts[id] ?? 0) + 1
+                    fromFindings[id] = (fromFindings[id] ?? 0) + 1
+                }
+                for (id, count) in fromFindings where counts[id] == nil {
+                    counts[id] = count
                 }
             }
             summary.sentinelFindingsByRule = counts
             summary.sentinelReportPath = options.auditPath
             newest = [newest, audit.modified].compactMap { $0 }.max()
         }
+        if let performance = try readJSON(options.performancePath) {
+            // A gate report with no evaluation in it establishes nothing: a
+            // suite that declared no budget has not passed one. So the summary
+            // stays nil in that case and the requirement reports not_executed
+            // rather than reading an empty list as success.
+            if let evaluations = performance.object["evaluations"] as? [[String: Any]] {
+                let gating = evaluations.filter { ($0["failureBehavior"] as? String) != "warn" }
+                // An advisory budget does not gate, so a report holding only
+                // advisory ones gated nothing and establishes nothing: the
+                // summary stays nil and the requirement reports not_executed.
+                // Reading an empty list as 'everything passed' is how a
+                // mandatory requirement passes on a suite with no budget in it.
+                if !gating.isEmpty {
+                    summary.performanceBudgetsPassed = gating.allSatisfy { ($0["outcome"] as? String) == "satisfied" }
+                    summary.performanceReportPath = options.performancePath
+                }
+                newest = [newest, performance.modified].compactMap { $0 }.max()
+            }
+        }
         if let design = try readJSON(options.designPath) {
+            // 'apex design audit --json' writes 'evaluations', each naming its
+            // check in 'check'. A check absent from the map is absent from the
+            // report, and the gate reports it as establishing nothing rather
+            // than as a pass.
             var outcomes: [String: String] = [:]
-            if let checks = design.object["checks"] as? [[String: Any]] {
+            if let checks = design.object["evaluations"] as? [[String: Any]] {
                 for check in checks {
-                    guard let id = check["checkID"] as? String, let outcome = check["outcome"] as? String else { continue }
+                    guard let id = check["check"] as? String, let outcome = check["outcome"] as? String else { continue }
                     outcomes[id] = outcome
                 }
             }
@@ -455,8 +490,22 @@ extension Commands {
             newest = [newest, design.modified].compactMap { $0 }.max()
         }
         if let accessibility = try readJSON(options.accessibilityPath) {
-            summary.accessibilityOutcome = accessibility.object["outcome"] as? String
-            summary.accessibilityReportPath = options.accessibilityPath
+            // 'apex experience accessibility --json' writes one evaluation per
+            // declared requirement and no overall verdict, so the overall one is
+            // derived here: satisfied only when every evaluation is, and
+            // otherwise the outcome that is holding it up. A report with no
+            // evaluation in it establishes nothing and stays nil.
+            if let evaluations = accessibility.object["evaluations"] as? [[String: Any]], !evaluations.isEmpty {
+                let outcomes = evaluations.compactMap { $0["outcome"] as? String }
+                let unsatisfied = outcomes.filter { $0 != "satisfied" }
+                if unsatisfied.isEmpty {
+                    summary.accessibilityOutcome = "satisfied"
+                } else {
+                    let worst = unsatisfied.contains("violated") ? "violated" : unsatisfied[0]
+                    summary.accessibilityOutcome = "\(worst) for \(unsatisfied.count) of \(outcomes.count) declared requirement(s)"
+                }
+                summary.accessibilityReportPath = options.accessibilityPath
+            }
             newest = [newest, accessibility.modified].compactMap { $0 }.max()
         }
         if let capabilities = try readJSON(options.capabilityPath) {
