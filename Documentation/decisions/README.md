@@ -32,6 +32,7 @@ accepted: a reversal is a new ADR that supersedes the old one, not an edit.
 | [0025](0025-engineering-checkpoints.md) | Checkpoints: a handoff, not a second source of truth | Accepted |
 | [0026](0026-agent-installation.md) | Installing into somebody else's configuration | Accepted |
 | [0027](0027-evidence-trust-model.md) | An evidence envelope, and seven levels of trust | Accepted |
+| [0028](0028-network-evidence-boundary.md) | Networking is interaction evidence, not a module | Accepted |
 
 ADR 0004 said "no dynamic plugin system in 0.1". ADR 0008 is the decision taken
 when a second ecosystem actually arrived: it extends 0004 rather than reversing

@@ -975,6 +975,136 @@ fi
 # rebuilds from the restored sources and prints the binary's digest, so the
 # thing left on disk after a mutation run is one that was built from pristine
 # source and can be named.
+# ---------------------------------------------------------------- network
+
+if selected network-invariant-never-evaluated; then
+    # Every network invariant stops being evaluated. A contract declaring a
+    # retry ceiling, a cache partition and a cleartext prohibition gets
+    # silence back, and silence reads as a pass.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '        let policy = contract.network
+        guard policy.isConfigured else { return }' \
+        '        let policy = contract.network
+        guard policy.isConfigured, false else { return }'
+    check network-invariant-never-evaluated "NetworkVerificationTests" \
+        "No network invariant is evaluated, so a declared contract establishes nothing and reports nothing."
+fi
+
+if selected network-silent-transport-reads-as-secure; then
+    # A request that records neither a scheme nor a transport falls through to
+    # a pass instead of being reported as undecidable. Omitting the field
+    # would make a cleartext request read as clean.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '                    guard network.recordsTransport else {
+                        silent.append(event)
+                        continue
+                    }' \
+        '                    guard network.recordsTransport else {
+                        continue
+                    }'
+    check network-silent-transport-reads-as-secure "NetworkVerificationTests" \
+        "A request recording no transport at all passes the cleartext invariant instead of reporting it could not be decided."
+fi
+
+if selected network-cache-owner-mismatch-ignored; then
+    # One cache key read under two accounts stops being a violation, which is
+    # the cross-user contamination defect the invariant exists for.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '        guard identifiers.count > 1 else { return }' \
+        '        guard identifiers.count > 2_000_000 else { return }'
+    check network-cache-owner-mismatch-ignored "NetworkVerificationTests" \
+        "A cache entry read under two different account owners is no longer reported."
+fi
+
+if selected network-unknown-freshness-reads-as-fresh; then
+    # A cache read with no age or no lifetime passes instead of reporting that
+    # freshness is undecidable, so a project that records neither gets a clean
+    # cache verdict for free.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '                    if !undecidedReported {
+                        state.undecided(
+                            descriptor,
+                            subject: subject,
+                            reason: "a cache read of this entry records no ageNanoseconds, no freshnessLifetimeNanoseconds, or neither, and APEX supplies no freshness lifetime of its own"
+                        )' \
+        '                    if false {
+                        state.undecided(
+                            descriptor,
+                            subject: subject,
+                            reason: "a cache read of this entry records no ageNanoseconds, no freshnessLifetimeNanoseconds, or neither, and APEX supplies no freshness lifetime of its own"
+                        )'
+    check network-unknown-freshness-reads-as-fresh "NetworkVerificationTests" \
+        "A cache read recording no age and no lifetime passes the freshness invariant silently."
+fi
+
+if selected network-unsafe-retry-key-ignored; then
+    # A POST retried with nothing to recognise the repeat by stops being a
+    # critical finding, which is the duplicate side effect the invariant is
+    # there to catch.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '            if unsafeSends.count > 1 {' \
+        '            if unsafeSends.count > 1, false {'
+    check network-unsafe-retry-key-ignored "NetworkVerificationTests" \
+        "An unkeyed POST retried twice no longer violates the idempotency invariant."
+fi
+
+if selected network-budget-measured-to-first-terminal; then
+    # The Round 11 defect, reintroduced: a total timeout budget measured to the
+    # operation's first terminal event ends at the failure that caused the
+    # retry, so no retried operation can ever exceed its budget.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '        guard let terminal = terminals.max(by: earlier) else {' \
+        '        guard let terminal = terminals.min(by: earlier) else {'
+    check network-budget-measured-to-first-terminal "NetworkVerificationTests" \
+        "A total timeout budget measured to the first terminal event, so a retried operation can never exceed it."
+fi
+
+if selected network-resumption-satisfied-by-any-later; then
+    # The Round 11 defect, reintroduced: one resumption late in a stream
+    # satisfies every reconnection before it, so a session that restarted
+    # delivery repeatedly reports one clean resumption.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '                    let deadline = nextBreak?.sequence ?? Int.max' \
+        '                    let deadline = Int.max'
+    check network-resumption-satisfied-by-any-later "NetworkVerificationTests" \
+        "A single late resumption satisfies every earlier reconnection, so restarted delivery goes unreported."
+fi
+
+if selected network-interruption-counts-as-an-ending; then
+    # The Round 11 defect, reintroduced: any stream.interrupted satisfies
+    # requireTerminalEvent, so a stream that dropped, reconnected and whose
+    # trace simply stops reads as one that said how it ended.
+    mutate Sources/ApexExperience/NetworkVerifier.swift \
+        '            let last = group.events.max(by: earlier)' \
+        '            let last = group.events.first { $0.kind.isStreamTerminal }'
+    check network-interruption-counts-as-an-ending "NetworkVerificationTests" \
+        "An interruption followed by a reconnection satisfies requireTerminalEvent, so an unfinished stream reads as finished."
+fi
+
+if selected network-simulated-fault-goes-inert; then
+    # A simulated fault emits well-behaved traffic instead of the defect it is
+    # named for. The simulator would then report a clean run for a scenario
+    # that establishes nothing, which is worse than no simulator at all.
+    mutate Sources/ApexExperience/NetworkSimulation.swift \
+        '        case .redirectCredentialLeak:
+            emitRedirectLeak(&recorder, &clock, &sequence)' \
+        '        case .redirectCredentialLeak:
+            emitHealthyRequest(&recorder, &clock, &sequence)'
+    check network-simulated-fault-goes-inert "NetworkSimulationTests" \
+        "A fault stops emitting its defect, so the simulation reports nothing and reads as healthy."
+fi
+
+if selected network-structural-defect-not-reported; then
+    # A response with no status, a request with no method or a cache event with
+    # no key digest stops being a producer defect, so an unusable trace reads
+    # as evidence.
+    mutate Sources/ApexExperience/TraceValidation.swift \
+        '            defects += networkFields(of: event, scenarioID: id)' \
+        '            defects += networkFields(of: event, scenarioID: id).prefix(0)'
+    check network-structural-defect-not-reported "NetworkVerificationTests" \
+        "A statusless response and a methodless request are no longer structural defects, so an unusable trace reads as evidence."
+fi
+
 printf '\n=== the ordinary binary ===\n'
 restore
 TREE_AFTER="$(git -C "$ROOT" status --porcelain -- Sources Tests)"

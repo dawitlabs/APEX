@@ -93,7 +93,7 @@ public struct InteractionLifecycleRule: SentinelRule {
 
     public static let descriptor = RuleDescriptor(
         id: "experience.lifecycle-violation",
-        version: 1,
+        version: 2,
         title: "An interaction trace breaks a declared lifecycle contract",
         description: """
         Reads the traces named in .apex/experience.json, evaluates each scenario \
@@ -101,8 +101,11 @@ public struct InteractionLifecycleRule: SentinelRule {
         events show broken: a commit after a cancellation, a superseded \
         generation completing, two holders of an exclusive resource, a resource \
         never released, feedback after a cancelled action, a decode above the \
-        declared ceiling, a stale readiness callback starting playback. Every \
-        invariant is opt-in, so a project that declares none gets no findings.
+        declared ceiling, a stale readiness callback starting playback, an \
+        unsafe method retried with nothing to recognise the repeat by, a cache \
+        key read under two accounts, a reconnection loop that gets faster after \
+        every drop, a credential carried across a redirect. Every invariant is \
+        opt-in, so a project that declares none gets no findings.
         """,
         category: .configuration,
         scope: .project,
