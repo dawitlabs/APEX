@@ -404,7 +404,63 @@ filter named a suite that does not exist. Both are caught now. A control that
 reports a pass without having run is indistinguishable from a healthy one in
 the exit code, so read the output.
 
-`scripts/mutation-tests.sh` breaks sixty-two guards in total.
+### Negative controls for evidence integrity and reliability
+
+Twelve more, added in Round 10:
+
+```sh
+./scripts/mutation-tests.sh foreign-report-certifies-release \
+    modified-report-accepted read-document-claims-local-execution \
+    legacy-report-reads-as-corresponding synthetic-evidence-promoted \
+    mandatory-requirement-has-no-trust-floor input-identity-silently-unavailable \
+    reliability-invariant-never-evaluated retry-attempts-counted-not-read \
+    empty-denominator-reads-as-perfect duplicate-side-effect-key-printed \
+    concurrency-mode-control-removed
+```
+
+Three of the twelve did not report `caught` on their first run, and each
+failure was a different kind of problem:
+
+- `read-document-claims-local-execution` raised `ceilingForReadDocument`, but
+  `effectiveTrust` computes `min(.integrityChecked, ceiling)`, so raising a
+  ceiling clamps nothing and there was no bypass to catch. The test behind it
+  compared against that same constant, which made it tautological. **A
+  mutation that cannot change behaviour is not a control**, and a test that
+  asserts against the value a mutation moves can never fail on it.
+- `empty-denominator-reads-as-perfect` reported `STALE ANCHOR`: its anchor line
+  appears twice in `ScenarioMeasurement.swift`, so `mutate` refused rather than
+  guessing. Nothing was tested, and the exit code alone would not have said so.
+- `input-identity-silently-unavailable` was a real test gap. With
+  `InputIdentity.isComparable` forced true, two identities that both failed to
+  compute compared `nil == nil` and read as **matched**, and 170 tests passed
+  with it in place. `EvidenceSubstitutionTests` now holds the identity
+  comparison matrix that covers it.
+
+### The accounting script's own control
+
+`scripts/test-accounting.sh` is a CI gate
+(`.github/workflows/ci.yml`), and for one round it reported green on a red
+suite: it captured the suite's exit code so a failing run could still be
+reconciled, printed it, and then exited 0. Both halves of the fix have a
+control:
+
+```sh
+# a failing run's XML must fail the script
+cp -r <a failing run's xunit dir> .build/test-accounting
+./scripts/test-accounting.sh --reuse; echo $?   # 1, naming the failure count
+
+# and the same XML with its <failure> elements removed must pass,
+# so the guard is firing on the failure and not on something else
+```
+
+The second guard — a non-zero suite exit with no `<failure>` recorded, which is
+what a crash or a build error produces — cannot be reached through `--reuse`,
+because a reused XML carries no exit code. Drive the reconciler directly with
+`SUITE_EXIT=1` and a green XML to see it fire.
+
+`scripts/mutation-tests.sh` breaks seventy-four guards in total. Count them
+with `grep -c 'if selected ' scripts/mutation-tests.sh`; this sentence is prose
+and goes stale.
 
 ## Layout
 

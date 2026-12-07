@@ -201,4 +201,26 @@ if totals["registered"] == 0:
     print("")
     print("  no test was registered, which is not a passing suite", file=sys.stderr)
     sys.exit(1)
+
+# A failing suite fails this script. Reconciling the counts of a run that
+# failed is useful, and printing its exit code is not the same as propagating
+# it: CI invokes this script directly, so for one round every red suite
+# reported green here. Both conditions are checked because they are different
+# facts — a suite can exit non-zero having recorded no failure (a crash, a
+# build error, a signal), and a reused XML carries failures with no exit code
+# at all.
+if report["suiteExitCode"] not in (None, 0):
+    print("")
+    print(
+        f"  the suite exited {report['suiteExitCode']}; the counts above are reconciled, not passing",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+if totals["failed"] or totals["errored"]:
+    print("")
+    print(
+        f"  the suite recorded {totals['failed']} failure(s) and {totals['errored']} error(s)",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 PY
