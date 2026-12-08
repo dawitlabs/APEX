@@ -31,6 +31,28 @@ struct ReferenceApplicationTests {
         // Defect 6: a required capability nothing evidences.
         #expect(text.contains("ecosystem.required-capability-missing"))
         #expect(text.contains("apple.healthkit"))
+        // The count itself, because the figure in
+        // Documentation/engineering/reference-application.md drifted from 7 to
+        // a documented 4 while every assertion around it stayed green: rule
+        // IDs alone do not pin a total.
+        #expect(text.contains("13 new findings"), "the documented total")
+    }
+
+    /// The severity split the documentation records, read from the machine
+    /// format rather than the rendered status line.
+    @Test("the defective audit reports 13 findings, 5 critical and 8 high")
+    func auditFindingCountsAreTheDocumentedOnes() async throws {
+        let result = try await CLI.run(["audit", defective, "--no-baseline", "--format", "json"])
+        #expect(result.exitCode == ApexExitCode.verificationFailed.rawValue)
+        let root = try #require(
+            try JSONSerialization.jsonObject(with: Data(result.standardOutput.text.utf8)) as? [String: Any]
+        )
+        let findings = try #require(root["findings"] as? [[String: Any]])
+        #expect(findings.count == 13)
+        let severities = findings.compactMap { $0["severity"] as? String }
+        #expect(severities.filter { $0 == "critical" }.count == 5)
+        #expect(severities.filter { $0 == "high" }.count == 8)
+        #expect(severities.filter { $0 == "medium" || $0 == "low" }.isEmpty)
     }
 
     @Test("the design audit finds the unresolved token and the 3.26:1 pair, and exits 1")
