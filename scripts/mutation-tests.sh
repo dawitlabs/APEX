@@ -1,84 +1,111 @@
 #!/usr/bin/env bash
-# Proves that Sentinel's guards actually hold, by breaking each one and
-# watching a test go red.
+# Proves that APEX's guards actually hold, by breaking each one and watching a
+# test go red.
 #
 # A gate that has never failed is not a gate. Every check below names a way
-# somebody could make APEX report a clean audit of a project that is not
+# somebody could make APEX report a clean reading of a project that is not
 # clean: a rule that stops running, a baseline that swallows everything, an
 # expired suppression that never expires, a boundary that is no longer
 # enforced, a secret that reaches the report, an incomplete analysis that
-# passes. For each, this script edits the source to introduce exactly that
-# bypass, runs the test that is supposed to catch it, and fails if the test
-# still passes.
+# passes. For each, this script introduces exactly that bypass, runs the test
+# that is supposed to catch it, and fails if the test still passes.
 #
-# Mutations are restored from a file copy, never from git: `git checkout --`
-# would also discard uncommitted work in the same file.
+# Mutations never touch this repository. See scripts/mutation-isolation.sh for
+# why, and for what a killed run leaves behind.
 #
-# Every mutant is compiled into its own scratch tree, never `.build`. Before
-# Round 07 the mutants were built where `swift build` builds, so a run that
-# restored every source file still left `.build/debug/apex` and the test bundle
-# holding compiled mutated behaviour: a binary that looked like the one the
-# repository's own gates had just approved and was not. The run now ends by
-# rebuilding the ordinary binary from the restored sources and printing its
-# SHA-256, and the mutant tree is deleted.
+# Usage:
+#   ./scripts/mutation-tests.sh [name ...]   # all, or the named controls
+#   ./scripts/mutation-tests.sh --resume     # skip controls already recorded
+#   ./scripts/mutation-tests.sh --list       # print every control name
 #
-# Usage: ./scripts/mutation-tests.sh [name ...]
+# Results accumulate under .build/mutation/results, one file per control,
+# bound to a candidate identity. A run against a different candidate refuses
+# to reuse them.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-BACKUP="$(mktemp -d)"
-RUNNER="${RUNNER:-./scripts/swift-docker.sh}"
-# Mutants compile here. Relative, because the path is used inside the container
-# where the repository is mounted at a different prefix.
-MUTANT_SCRATCH="${APEX_MUTATION_SCRATCH:-.build/mutants}"
 
-restore() {
-    local relative saved
-    for relative in "${MUTATED[@]:-}"; do
-        [ -n "$relative" ] || continue
-        saved="$BACKUP/$(echo "$relative" | tr / _)"
-        if [ -f "$saved" ]; then
-            cp "$saved" "$ROOT/$relative"
-            rm -f "$saved"
-        fi
-    done
-    MUTATED=()
-}
+RESUME=0
+LIST_ONLY=0
+SELECTED=()
+for argument in "$@"; do
+    case "$argument" in
+        --resume) RESUME=1 ;;
+        --list) LIST_ONLY=1 ;;
+        -*) printf 'unknown option: %s\n' "$argument" >&2; exit 2 ;;
+        *) SELECTED+=("$argument") ;;
+    esac
+done
 
-# The mutant tree goes with the backup: nothing a mutation compiled outlives
-# the run.
+# shellcheck source=scripts/mutation-isolation.sh
+. "$ROOT/scripts/mutation-isolation.sh"
+
+PASSED=0
+FAILED=0
+SKIPPED=0
+MUTATION_FAILED=0
+MUTATED=()
+TREE_CONTAMINATED=0
+
+if [ "$LIST_ONLY" -eq 1 ]; then
+    sed -n 's/^if selected \([a-z0-9-]*\); then$/\1/p' "$0"
+    exit 0
+fi
+
+CANDIDATE="$(candidate_identity)"
+CANDIDATE_BINDING="$(candidate_binding)"
+CANONICAL_BEFORE="$(canonical_digest)"
+BINARY_BEFORE="$(binary_digest)"
+
+acquire_lock
+
+# Stale scratch state: a previous run that was killed, or a copy made from a
+# different candidate, is discarded rather than trusted. Fail closed.
+if [ ! -d "$TREE" ]; then
+    materialise_tree "no copy exists yet"
+elif [ "$TREE_CONTAMINATED" -eq 1 ]; then
+    materialise_tree "the previous run was killed and may have left a mutation planted"
+elif [ "$(cat "$CANDIDATE_FILE" 2>/dev/null || echo none)" != "$CANDIDATE" ]; then
+    materialise_tree "the candidate moved since the copy was made"
+    printf 'discarding results recorded against the previous candidate.\n'
+    rm -rf "$RESULTS"
+else
+    printf 'reusing the existing mutation tree for this candidate.\n'
+fi
+
+mkdir -p "$RESULTS" "$LOGS"
+RUNNER="${RUNNER:-$TREE/scripts/swift-docker.sh}"
+# Sequential controls, and a container narrower than the host, so a multi-hour
+# sweep leaves the machine usable. Override deliberately, not by accident.
+export APEX_CONTAINER_CPUS="${APEX_CONTAINER_CPUS:-2}"
+
+printf 'candidate: %s\n' "$CANDIDATE"
+printf 'tree:      %s\n' "$TREE"
+printf 'results:   %s\n' "$RESULTS"
+printf 'container: %s cpus\n' "$APEX_CONTAINER_CPUS"
+
 cleanup() {
+    local code=$?
     restore
-    rm -rf "$BACKUP"
-    rm -rf "$ROOT/$MUTANT_SCRATCH"
+    mark_state "idle"
+    release_lock
+    exit $code
 }
 trap cleanup EXIT INT TERM
 
-MUTATED=()
-
-# The working tree as it was before anything was mutated.
+# mutate <relative path> <old text> <new text>
 #
-# `git diff` was the wrong instrument for the restoration check: it cannot see
-# an untracked file, so an unrestored mutation in a new module would have gone
-# unreported, and it fails on work that was already uncommitted before the run.
-# `git status --porcelain` lists both, and comparing the before and after
-# answers the question actually being asked — did this run leave the tree as it
-# found it.
-TREE_BEFORE="$(git -C "$ROOT" status --porcelain -- Sources Tests)"
-
-# mutate <relative path> <python replacement expression>
+# Writes into the copy. The repository is the restore reference and is opened
+# read-only.
 mutate() {
     local relative="$1" old="$2" new="$3"
-    local saved="$BACKUP/$(echo "$relative" | tr / _)"
-    # Only the FIRST mutation of a file may write the backup. Two mutations in
-    # one check otherwise save the already-mutated text as the pristine copy,
-    # and the restore leaves the file half broken.
-    if [ ! -f "$saved" ]; then
-        cp "$ROOT/$relative" "$saved"
-        MUTATED+=("$relative")
-    fi
-    if ! OLD="$old" NEW="$new" python3 - "$ROOT/$relative" <<'PY'
+    case " ${MUTATED[*]:-} " in
+        *" $relative "*) : ;;
+        *) MUTATED+=("$relative") ;;
+    esac
+    [ -f "$TREE/$relative" ] || { printf 'MISSING IN COPY: %s\n' "$relative"; MUTATION_FAILED=1; return; }
+    if ! OLD="$old" NEW="$new" python3 -I - "$TREE/$relative" <<'PY'
 import os, sys
 path = sys.argv[1]
 old, new = os.environ["OLD"], os.environ["NEW"]
@@ -93,51 +120,83 @@ PY
     fi
 }
 
-PASSED=0
-FAILED=0
-MUTATION_FAILED=0
-SELECTED=("$@")
-
-selected() {
-    [ ${#SELECTED[@]} -eq 0 ] && return 0
-    local name
-    for name in "${SELECTED[@]}"; do [ "$name" = "$1" ] && return 0; done
-    return 1
+record() {
+    printf '%s\n' "$2" > "$RESULTS/$1"
 }
 
 # check <name> <test filter> <what the bypass is>
 check() {
     local name="$1" filter="$2" description="$3"
     printf '\n=== %s ===\n%s\n' "$name" "$description"
+
+    # The candidate must not move under a running sweep: evidence recorded
+    # against one tree does not transfer to another.
+    local now_binding
+    now_binding="$(candidate_binding)"
+    if [ "$now_binding" != "$CANDIDATE_BINDING" ]; then
+        printf 'CANDIDATE MOVED: Sources, Tests or Package.swift changed while this sweep was running.\n'
+        printf '                 Every result after this point would describe a different tree.\n'
+        printf '                 before %s\n                 now    %s\n' "$CANDIDATE_BINDING" "$now_binding"
+        FAILED=$((FAILED + 1))
+        record "$name" "errored|candidate moved mid-sweep"
+        restore
+        exit 1
+    fi
+
+    mark_state "running:$$:$name"
+    local log="$LOGS/$name.log"
+    local started
+    started="$(date +%s)"
+
     if [ "$MUTATION_FAILED" -ne 0 ]; then
         printf 'STALE ANCHOR: the mutation did not apply, so nothing was tested.\n'
         printf '              The source moved; update this check to match it.\n'
         MUTATION_FAILED=0
         FAILED=$((FAILED + 1))
+        record "$name" "stale|the anchor no longer matches the source"
         restore
         return
     fi
-    local log="$BACKUP/$name.log"
-    # --scratch-path keeps every mutant object out of .build/debug, so the
-    # binary the repository's gates approved is never overwritten by one
-    # carrying a deliberate bypass.
-    $RUNNER swift test --scratch-path "$MUTANT_SCRATCH" --filter "$filter" > "$log" 2>&1
-    local code=$?
 
-    # A mutation that will not compile demonstrates nothing: the suite "failed",
-    # but no assertion was ever evaluated. Treat it as a broken mutation.
+    # Proof the mutation is actually in the file the compiler will read. A
+    # control that silently failed to apply reports "caught" for whatever
+    # unrelated reason the suite was already red.
+    local planted=0 relative
+    for relative in "${MUTATED[@]:-}"; do
+        [ -n "$relative" ] || continue
+        if ! cmp -s "$ROOT/$relative" "$TREE/$relative"; then planted=1; fi
+    done
+    if [ "$planted" -ne 1 ]; then
+        printf 'NOT PLANTED: the copy is identical to the repository, so no bypass was introduced.\n'
+        FAILED=$((FAILED + 1))
+        record "$name" "errored|mutation left the copy unchanged"
+        restore
+        return
+    fi
+
+    # Run from inside the copy, not from the repository. The container runner
+    # derives its mount from its own location and would be correct either way,
+    # but CI passes RUNNER=env to use its native toolchain, and `env` does not
+    # change directory: without this the mutation sits in the copy while the
+    # test compiles the canonical sources, and the control establishes nothing.
+    ( cd "$TREE" && "$RUNNER" swift test --filter "$filter" ) > "$log" 2>&1
+    local code=$?
+    local elapsed=$(( $(date +%s) - started ))
+
     if grep -qE "^.*error: (cannot|use of|value of|missing|type |expected|ambiguous)" "$log" \
         || grep -q "error: fatalError" "$log"; then
-        printf 'BROKEN MUTATION: the source no longer compiles, so nothing was tested.\n'
+        printf 'BROKEN MUTATION: the source no longer compiles, so nothing was tested. (%ss)\n' "$elapsed"
         sed -n 's/^.*error: /  /p' "$log" | sort -u | head -3
         FAILED=$((FAILED + 1))
+        record "$name" "refused|the mutant does not compile"
         restore
         return
     fi
 
     if grep -qE "swift-runtime:|Fatal error:|Crash" "$log"; then
-        printf 'BROKEN MUTATION: the program crashed, so no assertion was evaluated.\n'
+        printf 'BROKEN MUTATION: the program crashed, so no assertion was evaluated. (%ss)\n' "$elapsed"
         FAILED=$((FAILED + 1))
+        record "$name" "refused|the mutant crashed"
         restore
         return
     fi
@@ -145,8 +204,9 @@ check() {
     local executed
     executed="$(grep -oE 'Test run with [0-9]+ test' "$log" | grep -oE '[0-9]+' | head -1)"
     if [ -z "$executed" ] || [ "$executed" -eq 0 ]; then
-        printf 'NO TESTS RAN: the filter "%s" selected nothing, so this check is vacuous.\n' "$filter"
+        printf 'NO TESTS RAN: the filter "%s" selected nothing, so this check is vacuous. (%ss)\n' "$filter" "$elapsed"
         FAILED=$((FAILED + 1))
+        record "$name" "errored|the filter selected no test"
         restore
         return
     fi
@@ -154,15 +214,31 @@ check() {
     local caught
     caught="$(grep -oE '✘ Test "[^"]+" failed after' "$log" | sed -e 's/✘ Test //' -e 's/ failed after//' | head -3 | tr '\n' ' ')"
     if [ "$code" -eq 0 ] || [ -z "$caught" ]; then
-        printf 'NOT CAUGHT: %s tests ran and all passed with the bypass in place.\n' "$executed"
+        printf 'NOT CAUGHT: %s tests ran and all passed with the bypass in place. (%ss)\n' "$executed" "$elapsed"
         printf '            %s is not defended by "%s".\n' "$name" "$filter"
         FAILED=$((FAILED + 1))
+        record "$name" "missed|$executed tests ran, none failed"
     else
-        printf 'caught by %s of %s tests: %s\n' \
-            "$(grep -cE '✘ Test "[^"]+" failed after' "$log")" "$executed" "$caught"
+        local failures
+        failures="$(grep -cE '✘ Test "[^"]+" failed after' "$log")"
+        printf 'caught by %s of %s tests: %s (%ss)\n' "$failures" "$executed" "$caught" "$elapsed"
         PASSED=$((PASSED + 1))
+        record "$name" "caught|$failures of $executed tests|${elapsed}s"
     fi
     restore
+}
+
+# selected <name> — also the resume gate, so a recorded control is not re-run.
+selected() {
+    if [ "$RESUME" -eq 1 ] && [ -f "$RESULTS/$1" ]; then
+        printf '\n=== %s ===\nalready recorded for this candidate: %s\n' "$1" "$(cat "$RESULTS/$1")"
+        SKIPPED=$((SKIPPED + 1))
+        return 1
+    fi
+    [ ${#SELECTED[@]} -eq 0 ] && return 0
+    local name
+    for name in "${SELECTED[@]}"; do [ "$name" = "$1" ] && return 0; done
+    return 1
 }
 
 if selected rule-stops-executing; then
@@ -1105,39 +1181,58 @@ if selected network-structural-defect-not-reported; then
         "A statusless response and a methodless request are no longer structural defects, so an unusable trace reads as evidence."
 fi
 
-printf '\n=== the ordinary binary ===\n'
+
+printf '\n=== canonical integrity ===\n'
 restore
-TREE_AFTER="$(git -C "$ROOT" status --porcelain -- Sources Tests)"
-if [ "$TREE_BEFORE" = "$TREE_AFTER" ]; then
-    printf 'sources restored: Sources and Tests are exactly as this run found them.\n'
-    if [ -n "$TREE_BEFORE" ]; then
-        printf 'note: the tree was already dirty before the run, and still is, unchanged.\n'
-    fi
+mark_state "idle"
+
+INTEGRITY_FAILED=0
+
+CANONICAL_AFTER="$(canonical_digest)"
+if [ "$CANONICAL_BEFORE" = "$CANONICAL_AFTER" ]; then
+    printf 'canonical sources unchanged: %s\n' "$CANONICAL_AFTER"
 else
-    printf 'SOURCES NOT RESTORED: Sources or Tests differ from the pre-run state.\n'
-    diff <(printf '%s\n' "$TREE_BEFORE") <(printf '%s\n' "$TREE_AFTER") | sed 's/^/  /'
-    FAILED=$((FAILED + 1))
-fi
-if [ -n "$(ls -A "$BACKUP" 2>/dev/null | grep -v '\.log$' || true)" ]; then
-    printf 'BACKUPS LEFT BEHIND: a mutation was never restored.\n'
-    ls -A "$BACKUP" | grep -v '\.log$' | sed 's/^/  /'
-    FAILED=$((FAILED + 1))
-fi
-rm -rf "$ROOT/$MUTANT_SCRATCH"
-if $RUNNER swift build > "$BACKUP/rebuild.log" 2>&1; then
-    printf 'rebuilt .build/debug/apex from the restored sources.\n'
-    if command -v sha256sum > /dev/null 2>&1 && [ -f "$ROOT/.build/debug/apex" ]; then
-        printf 'sha256: %s\n' "$(sha256sum "$ROOT/.build/debug/apex" | cut -d' ' -f1)"
-    fi
-else
-    printf 'REBUILD FAILED: the restored sources do not compile.\n'
-    sed -n 's/^.*error: /  /p' "$BACKUP/rebuild.log" | sort -u | head -5
-    FAILED=$((FAILED + 1))
+    printf 'CANONICAL SOURCES CHANGED: a mutation reached the repository.\n'
+    printf '  before %s\n  after  %s\n' "$CANONICAL_BEFORE" "$CANONICAL_AFTER"
+    git -C "$ROOT" status --porcelain -- "${CANONICAL_SCOPE[@]}" | sed 's/^/  /'
+    INTEGRITY_FAILED=1
 fi
 
-printf '\n'
+BINARY_AFTER="$(binary_digest)"
+if [ "$BINARY_BEFORE" = "$BINARY_AFTER" ]; then
+    printf 'canonical binary unchanged: %s\n' "$BINARY_AFTER"
+else
+    printf 'CANONICAL BINARY CHANGED: a mutant was compiled into .build/debug/apex.\n'
+    printf '  before %s\n  after  %s\n' "$BINARY_BEFORE" "$BINARY_AFTER"
+    INTEGRITY_FAILED=1
+fi
+
+# The copy is disposable, and keeping it is only worth the disk while a sweep
+# may be resumed. A completed sweep gives it back.
+if [ "$FAILED" -eq 0 ] && [ "$SKIPPED" -eq 0 ] && [ ${#SELECTED[@]} -eq 0 ]; then
+    rm -rf "$TREE"
+    printf 'mutation tree discarded.\n'
+else
+    printf 'mutation tree kept at %s for --resume.\n' "$TREE"
+fi
+
+printf '\n=== accounting ===\n'
+total=$((PASSED + FAILED + SKIPPED))
+printf 'caught %d · not caught %d · already recorded %d · controls touched %d\n' \
+    "$PASSED" "$FAILED" "$SKIPPED" "$total"
+printf 'registered controls: %d\n' "$(sed -n 's/^if selected \([a-z0-9-]*\); then$/\1/p' "$0" | wc -l)"
+printf 'per-control results: %s\n' "$RESULTS"
+
+if [ "$INTEGRITY_FAILED" -ne 0 ]; then
+    printf '\nISOLATION FAILED. Do not trust this run, and do not trust .build/debug/apex.\n'
+    exit 3
+fi
 if [ "$FAILED" -gt 0 ]; then
-    printf '%d of %d bypasses were NOT caught.\n' "$FAILED" "$((PASSED + FAILED))"
+    printf '\n%d control(s) did not establish their guard.\n' "$FAILED"
     exit 1
 fi
-printf 'all %d bypasses caught.\n' "$PASSED"
+if [ "$PASSED" -eq 0 ] && [ "$SKIPPED" -eq 0 ]; then
+    printf '\nNOTHING RAN. A sweep that selects no control proves nothing.\n'
+    exit 1
+fi
+printf '\nall %d bypasses caught.\n' "$PASSED"
