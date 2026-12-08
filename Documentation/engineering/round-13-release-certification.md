@@ -171,12 +171,68 @@ and the reason the brief says not to touch the candidate while a sweep runs.
 
 ### Sweep results
 
-**Pending.** The full 84-control sweep was launched against candidate
-`30a7e46` with `APEX_CONTAINER_CPUS=2`, sequentially, in the disposable copy.
-Its accounting replaces this paragraph. Counted with
+**84 registered, 84 touched, 84 caught, 0 survived. Exit 0.** Run against
+candidate `30a7e46` with `APEX_CONTAINER_CPUS=2`, sequentially, in the
+disposable copy, 14:32 to 15:10. Counted with
 `./scripts/mutation-tests.sh --list | wc -l`, never from prose: a
 `grep -c 'if selected '` now matches the harness's own machinery and answers
 86.
+
+Four areas can be counted from the control names themselves, and are:
+
+| Area | Controls | Derived from |
+| --- | --- | --- |
+| Certification | 13 | `certification-*` |
+| Networking | 10 | `network-*` |
+| Design | 8 | `design-*` |
+| Agent layer | 7 | `agent-*` |
+| **Named prefixes** | **38** | |
+| Everything else | 46 | names are not prefixed by area |
+| **Total** | **84** | `--list \| wc -l`, and the figures gate |
+
+**The fourteen-way breakdown in CLAUDE.md is prose, and no gate derives it.**
+Grouping instead by the harness's own section comments gives a different
+answer — Design 17 rather than 8 — and the reason is not a miscount in either
+place: five Ecosystem controls, three authorization controls and one Markdown
+boundary control sit under the `# --- Design ---` header with no header of
+their own. Both methods total 84, every control was caught, so the sweep's
+result does not depend on which grouping is right. It is recorded here as an
+observation rather than fixed, because adding four section comments to make the
+prose checkable is a change to the harness, and the harness is the instrument
+this round has already rebuilt once.
+
+Four checks that the sweep was not vacuous, because 37 minutes for 84 controls
+is faster than it sounds and a harness reporting "caught" while selecting
+nothing is the specific failure this one has had before:
+
+- **`--list` reports 84 and the accounting touched 84.** Registered and
+  executed are compared by the harness, not by a reader.
+- **No control reported `NOT PLANTED`.** A mutation that leaves the copy
+  identical to the repository is reported rather than counted as caught.
+- **No control was caught by zero tests.** Every one names the tests that went
+  red: 37 were caught by one, and the rest by between two and forty. One test
+  is enough, and the one-test cases are the point — a guard with a single
+  dedicated test is still a guard.
+- **The binding never moved.** Seven documentation and script commits landed
+  during the sweep, and none touched `Sources`, `Tests` or `Package.swift`, so
+  the pre-control guard never fired.
+
+The speed is explained rather than assumed: only the first control pays for a
+cold build in the copy (356 s). The rest are incremental rebuilds against
+narrow test filters, 10 to 20 s each.
+
+**Canonical integrity, verified by the harness at the end of the run:**
+
+```
+canonical sources unchanged: dbc3784725b6675bfc6f66aee531367aec553c289b13a7361fba7f7f0277a37d
+canonical binary unchanged:  d0b546d0d8c004f687a444230d32d388b5ab102c1acc6f9a7e4402e92a4d78ce
+mutation tree discarded.
+```
+
+Both are identical to the values recorded at the freeze in section 1. The R12
+defect — a planted bypass left in a source file and compiled into the
+development binary — cannot be reproduced by this harness, and the run that
+proves the guards work no longer risks the thing it is testing.
 
 ## 5. CLI and agent evidence parity
 
@@ -356,7 +412,7 @@ full), **unsupported** (this machine cannot), **blocked** (a tool is absent),
 
 | # | Obligation | Origin | State | Basis |
 | --- | --- | --- | --- | --- |
-| 1 | Full 84-control mutation sweep | R12 | *section 4* | launched at `30a7e46` |
+| 1 | Full 84-control mutation sweep | R12 | **verified** | 84 of 84 caught, 0 survived, exit 0 at `30a7e46`; canonical digests unchanged (section 4) |
 | 2 | `apex_audit_project` vs CLI disagreement | R12 | **verified fixed** | one resolver; 12 tests; both surfaces byte-identical at the candidate (section 5) |
 | 3 | Crash and hang incident evidence | R10 | **deferred** | no such evidence kind exists — grep for `crashReport`/`hangReport` returns nothing, and no `ReleasePolicy` requirement kind covers it. A reader for a vendor crash format is a new evidence kind and an ADR, and CLAUDE.md already records that a guessed binary parser produces confident numbers that are wrong |
 | 4 | Structured diagnostics requirements | R10 | **deferred** for the requirement, **partial** for interoperability | no `structured_diagnostics` requirement kind exists in `ReleasePolicy`. SARIF interoperability itself was established in R12 and is not re-executed here (row 6) |
@@ -377,8 +433,8 @@ full), **unsupported** (this machine cannot), **blocked** (a tool is absent),
 
 ### Still open, and what each needs
 
-1. **The sweep** (section 4) — the only item that can still change the verdict.
-2. **Idle-host benchmarks** — one command, when the owner frees the machine.
+1. **Idle-host benchmarks** — one command, when the owner frees the machine.
+   The only item still outstanding.
 3. **SARIF re-validation at this candidate** — needs `check-jsonschema` and
    `sarif-tools` installed into a throwaway virtual environment. Not done
    because installing tooling was not authorized for this round.
@@ -530,10 +586,18 @@ Distinguishing the two questions the brief asks to keep apart:
 
 ### What makes it conditional
 
+The mutation sweep has since **completed: 84 of 84 caught, 0 survived, exit
+0**, with the canonical source and binary digests identical to the freeze. One
+item remains.
+
 | # | Outstanding | Effect if it goes the other way |
 | --- | --- | --- |
-| 1 | The 84-control mutation sweep, running at the candidate | A surviving mutant means a guard in Sentinel, performance, experience, design, ecosystem, certification, the agent layer, evidence integrity, reliability or networking is not tested. That is a FAIL for the affected area and a new round, not a caveat |
-| 2 | Idle-host benchmarks | No performance claim is made at all until they run, so this cannot turn into a wrong claim — only into a gap that stays open |
+| 1 | Idle-host benchmarks | No performance claim is made at all until they run, so this cannot turn into a wrong claim — only into a gap that stays open |
+
+That is the only reason this is not an unconditional pass for a portable
+release, and it is a gap in evidence rather than a doubt about the code: the
+host has not been quiet at any point in this round, and a contended figure
+would be worse than none.
 
 Nothing else is pending. Everything else in the obligation ledger is verified,
 or classified `unsupported`, `blocked` or `deferred` with the reason and the
