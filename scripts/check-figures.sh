@@ -67,6 +67,18 @@ derive_controls() {
     ./scripts/mutation-tests.sh --list | wc -l | tr -d ' '
 }
 
+derive_categories() {
+    ./scripts/mutation-tests.sh --categories 2>/dev/null | wc -l | tr -d ' '
+}
+
+# The registry's own reconciliation: every control sits under exactly one
+# section header, so the category counts must sum to the control count. A
+# control added below the last header, or above the first, breaks this.
+derive_categorised() {
+    ./scripts/mutation-tests.sh --categories 2>/dev/null \
+        | awk '{ sum += $1 } END { print sum + 0 }'
+}
+
 derive_layers() {
     python3 -I -c "
 import json
@@ -94,7 +106,7 @@ derive_mcp_tools() {
 }
 
 if [ "${1:-}" = "--list" ]; then
-    printf 'targets skills skill-manifests mutation-controls architecture-layers forbidden-edges sentinel-rules mcp-tools\n'
+    printf 'targets skills skill-manifests mutation-controls mutation-categories categorised-controls architecture-layers forbidden-edges sentinel-rules mcp-tools\n'
     exit 0
 fi
 
@@ -106,6 +118,8 @@ expect "targets"             15  "$(derive_targets)"          "CLAUDE.md 'The ta
 expect "skills"              11  "$(derive_skills)"           "CLAUDE.md 'Skills'; README.md"
 expect "skill manifests"     11  "$(derive_skill_manifests)"  "every skill directory needs its SKILL.md"
 expect "mutation controls"   84  "$(derive_controls)"         "CLAUDE.md 'Before you say it works'"
+expect "mutation categories" 15  "$(derive_categories)"       "CLAUDE.md 'Before you say it works'"
+expect "categorised controls" "$(derive_controls)" "$(derive_categorised)" "scripts/mutation-tests.sh --categories: a control under no section header"
 expect "architecture layers" 15  "$(derive_layers)"           "CLAUDE.md 'The targets'"
 expect "forbidden edges"     143 "$(derive_forbidden_edges)"  "CLAUDE.md 'The targets'"
 expect "sentinel rules"      30  "$(derive_rules)"            "README.md 'Policy rules'"

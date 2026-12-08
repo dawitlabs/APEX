@@ -17,6 +17,7 @@
 #   ./scripts/mutation-tests.sh [name ...]   # all, or the named controls
 #   ./scripts/mutation-tests.sh --resume     # skip controls already recorded
 #   ./scripts/mutation-tests.sh --list       # print every control name
+#   ./scripts/mutation-tests.sh --categories # print the category registry
 #
 # Results accumulate under .build/mutation/results, one file per control,
 # bound to a candidate identity. A run against a different candidate refuses
@@ -28,11 +29,13 @@ ROOT="$PWD"
 
 RESUME=0
 LIST_ONLY=0
+CATEGORIES_ONLY=0
 SELECTED=()
 for argument in "$@"; do
     case "$argument" in
         --resume) RESUME=1 ;;
         --list) LIST_ONLY=1 ;;
+        --categories) CATEGORIES_ONLY=1 ;;
         -*) printf 'unknown option: %s\n' "$argument" >&2; exit 2 ;;
         *) SELECTED+=("$argument") ;;
     esac
@@ -51,6 +54,43 @@ TREE_CONTAMINATED=0
 if [ "$LIST_ONLY" -eq 1 ]; then
     sed -n 's/^if selected \([a-z0-9-]*\); then$/\1/p' "$0"
     exit 0
+fi
+
+# --categories: every control assigned to the section header above it, counted.
+# Nothing is recorded here, so the breakdown cannot go stale the way the prose
+# in CLAUDE.md did: it was wrong for three of its fourteen areas. A control
+# under no header is a defect in the registry and is named rather than counted.
+if [ "$CATEGORIES_ONLY" -eq 1 ]; then
+    awk '
+        /^# --- / {
+            name = $0
+            sub(/^# --- /, "", name)
+            sub(/[ -]+$/, "", name)
+            category = name
+            next
+        }
+        /^if selected [a-z0-9-]+; then$/ {
+            if (category == "") {
+                orphan = $3
+                sub(/;$/, "", orphan)
+                orphans = orphans " " orphan
+                next
+            }
+            if (!(category in count)) order[++categories] = category
+            count[category]++
+            total++
+            next
+        }
+        END {
+            for (i = 1; i <= categories; i++) printf "%d\t%s\n", count[order[i]], order[i]
+            if (orphans != "") {
+                printf "UNCATEGORISED:%s\n", orphans > "/dev/stderr"
+                exit 1
+            }
+            printf "%d controls in %d categories\n", total, categories > "/dev/stderr"
+        }
+    ' "$0"
+    exit $?
 fi
 
 CANDIDATE="$(candidate_identity)"
@@ -241,6 +281,8 @@ selected() {
     return 1
 }
 
+# --- Sentinel -----------------------------------------------------------------
+
 if selected rule-stops-executing; then
     mutate Sources/ApexSentinel/RuleEngine.swift \
         'guard !evaluation.outcome.establishesAbsence, evaluation.outcome != .findings else { continue }' \
@@ -300,7 +342,7 @@ if selected secret-reaches-the-report; then
         "The matched credential is written into the finding's evidence."
 fi
 
-# --- APEX Velocity and Efficiency ---------------------------------------------
+# --- Velocity and Efficiency --------------------------------------------------
 #
 # The same discipline for the performance gates. Each of these is a way to make
 # APEX report a performance result that is better than the truth: a benchmark
@@ -448,6 +490,8 @@ if selected owner-identifier-leaks; then
         "An account identifier is printed verbatim in a portable report instead of as a token."
 fi
 
+# --- the benchmark spawner ----------------------------------------------------
+
 if selected inherited-signal-state; then
     mutate Sources/ApexBenchmark/SpawnedProcess.swift \
         'posix_spawnattr_setflags(
@@ -555,6 +599,8 @@ if selected design-missing-evidence-passes; then
         "A declared evidence record that could not be read is reported as a pass."
 fi
 
+# --- platform capabilities and declared models --------------------------------
+
 if selected required-capability-missing-passes; then
     mutate Sources/ApexEcosystem/EcosystemReport.swift \
         '                                outcome = .evidenceMissing
@@ -613,6 +659,8 @@ if selected invalid-model-metadata-accepted; then
         "A declared model artifact whose byte count does not match the file on disk is no longer a defect, so a document describing a different model validates."
 fi
 
+# --- authorization ------------------------------------------------------------
+
 if selected unauthorized-use-accepted; then
     mutate Sources/ApexExperience/LifecycleVerifier.swift \
         '                let uses = group.all([.authorizationUsed])
@@ -642,6 +690,8 @@ if selected cross-account-authorization-ignored; then
     check cross-account-authorization-ignored "AuthorizationContractTests" \
         "One account's authorization is spent on another account's behalf and the owner comparison no longer notices."
 fi
+
+# --- the Markdown boundary ----------------------------------------------------
 
 if selected report-markdown-escaping-bypassed; then
     mutate Sources/ApexReporting/SafeText.swift \
@@ -906,7 +956,7 @@ if selected agent-mcp-output-contaminated; then
         "Project text reaches a tool result unsanitized, so a crafted file name carries an escape sequence into the client terminal, and a newline into the stdio framing that every later response depends on."
 fi
 
-# --- round 10: evidence integrity --------------------------------------------
+# --- evidence integrity -------------------------------------------------------
 #
 # The first six are the correction to the report-substitution defect. Each one
 # re-opens exactly one of the twelve substitutions and must be caught.
@@ -986,7 +1036,7 @@ if selected input-identity-silently-unavailable; then
         "An input identity nobody could compute reads as comparable, so evidence from a different input state satisfies a current-state requirement."
 fi
 
-# --- round 10: reliability ----------------------------------------------------
+# --- reliability --------------------------------------------------------------
 
 if selected reliability-invariant-never-evaluated; then
     # Every reliability invariant stops being evaluated. A contract that
@@ -1035,6 +1085,8 @@ if selected duplicate-side-effect-key-printed; then
         "An idempotency key is printed into a violation, so a key derived from a payment reference leaves the machine."
 fi
 
+# --- the concurrency check's negative control ---------------------------------
+
 if selected concurrency-mode-control-removed; then
     # The negative control is skipped, so a compiler ignoring the language
     # mode produces a pass over sources nobody checked.
@@ -1045,13 +1097,7 @@ if selected concurrency-mode-control-removed; then
         "The language-mode control is skipped, so a compiler ignoring -swift-version reports a pass over unchecked sources."
 fi
 
-# --- the ordinary binary ------------------------------------------------------
-#
-# Nothing above wrote to .build/debug, but saying so is not evidence. This
-# rebuilds from the restored sources and prints the binary's digest, so the
-# thing left on disk after a mutation run is one that was built from pristine
-# source and can be named.
-# ---------------------------------------------------------------- network
+# --- networking ---------------------------------------------------------------
 
 if selected network-invariant-never-evaluated; then
     # Every network invariant stops being evaluated. A contract declaring a

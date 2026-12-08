@@ -377,15 +377,16 @@ bounded and refuses anything outside the project root.
   binary — which it did in Round 12. `--resume` continues an interrupted sweep
   against the same candidate, and `./scripts/mutation-isolation-controls.sh`
   is the gate that proves the isolation. It breaks
-  each of eighty-four guards — six in Sentinel, nine in Velocity and
-  Efficiency, eleven in Experience, eight in Design, five in Ecosystem, thirteen
-  in Certification, seven in the agent layer, seven in evidence integrity, four
-  in reliability, ten in networking, one in the concurrency check's own negative
-  control, one in the Markdown boundary, one in the terminal boundary and one in
-  the spawner — and fails if the suite does not go red. Count them with
-  `./scripts/mutation-tests.sh --list | wc -l` rather than from this sentence,
-  which is prose and goes stale; a `grep -c 'if selected '` now counts the
-  harness's own machinery too and answers 86. `./scripts/check-figures.sh`
+  each of eighty-four guards, in fifteen categories, and fails if the suite
+  does not go red. **The breakdown by area is derived, not written here**:
+  `./scripts/mutation-tests.sh --categories` assigns every control to the
+  harness's own section header and counts them, and `check-figures.sh`
+  reconciles the category counts against the control count, so a control under
+  no header is named rather than silently omitted. The fourteen-way breakdown
+  this paragraph used to carry was wrong for three of its areas for two rounds.
+  Count the controls with `./scripts/mutation-tests.sh --list | wc -l` rather
+  than from this sentence; a `grep -c 'if selected '` now counts the harness's
+  own machinery too and answers 86. `./scripts/check-figures.sh`
   derives that count and seven other documented figures from the code and fails
   when one moves. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a

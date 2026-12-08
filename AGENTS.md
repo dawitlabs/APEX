@@ -743,13 +743,12 @@ Every report path resolves against the **working directory**, the same as
   tree, so the restore reference is this repository, opened read-only — never
   `git checkout -- <path>`, which throws away uncommitted work, and never a
   scratch backup, which Round 12 lost to a cleared temporary directory.
-  `./scripts/mutation-tests.sh` does this for every guard it knows — Sentinel,
-  the performance engine, Experience, Design, Ecosystem, Certification, the
-  agent layer, evidence integrity, reliability, networking, the concurrency
-  check's own negative control, the Markdown boundary, the terminal boundary
-  and the spawner. Count them with
-  `./scripts/mutation-tests.sh --list | wc -l`, never from a sentence here:
-  the figure in this paragraph was stale by twenty-two for three rounds.
+  `./scripts/mutation-tests.sh` does this for every guard it knows. Count them
+  with `./scripts/mutation-tests.sh --list | wc -l`, and read the breakdown by
+  area from `./scripts/mutation-tests.sh --categories`, never from a sentence
+  here: the figure in this paragraph was stale by twenty-two for three rounds,
+  and the per-area breakdown in CLAUDE.md was wrong for three of its fourteen
+  areas until the registry was derived.
   It refuses to count a
   mutation that did not compile or a filter that selected no test: a zero-test
   mutation run is an invalid control, not a pass.
