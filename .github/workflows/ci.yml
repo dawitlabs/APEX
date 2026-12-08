@@ -221,6 +221,12 @@ jobs:
       # The structural figures the documentation states, derived from the
       # thing they describe. Round 12 found a figure that had been wrong since
       # before that round started, because no gate read it.
+      # Every relative Markdown link resolves. Found one broken citation that
+      # also had the wrong ADR number; no http(s) fetch, so the network cannot
+      # make it fail.
+      - name: Documentation links resolve
+        run: ./scripts/check-links.sh
+
       - name: Documented figures still match the code
         run: RUNNER=env APEX_BINARY=.build/release/apex ./scripts/check-figures.sh
 
