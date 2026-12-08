@@ -10,7 +10,7 @@ version number and refuses input it does not understand.
 
 ## [Unreleased]
 
-Eleven rounds of work, all unreleased: the universal foundation that made APEX
+Twelve rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
 Velocity and Efficiency, the measurement engine beside both, APEX
 Experience, which reads interaction evidence APEX did not record, APEX
@@ -18,8 +18,88 @@ Design, which reads the design system a project declares, APEX Ecosystem
 and Intelligence, which read what a project declares about its native
 platform integrations and its on-device models, APEX Certification, which
 judges whether a build is allowed out, and the APEX agent layer, which hands
-all of it to a coding agent without letting one run anything, and one round
-that added nothing and used all of it on an application instead.
+all of it to a coding agent without letting one run anything, one round
+that added nothing and used all of it on an application instead, and one that
+added nothing either and turned APEX's own gates on APEX.
+
+### Fixed — release certification (P0)
+
+**One verification evidence resolution, for every consumer.** `apex audit` and
+the MCP `apex_audit_project` tool disagreed about `policy.missing-verification`
+on the same tree, from the same binary, at the same moment: the CLI read
+`passed`, the tool read `not_executed` and printed *"2 verification checks are
+required but no evidence exists"* about a directory holding six readable runs.
+The cause was two resolutions rather than one — the CLI passed the latest
+bundle unconditionally, the agent layer passed it only when current, and the
+withholding was invisible to the rule, which could only report the absence it
+had been given. Two defects sat underneath: a required check recorded as
+*failed* in a stale run was hidden from the agent layer entirely, and a `try?`
+collapsed never-verified, unreadable and belonging-to-another-project into one
+indistinguishable `nil` at all four call sites.
+
+`VerificationEvidenceResolution` now carries the availability, the freshness,
+the bundle and the reason, and one resolver in `ApexReporting` serves the CLI
+and both agent entry points. No new dependency edge: fifteen layers and 143
+forbidden edges, unchanged.
+
+`policy.missing-verification` is version 2, because its meaning changed:
+**evidence that is not current can condemn but cannot absolve.** A recorded
+failure is a finding whatever the revision; a recorded pass is `inconclusive`
+unless the run records the revision the tree is checked out at; an unreadable
+or foreign run is `inconclusive` with the reason named, so corrupting the
+evidence file or dropping another project's run beside it cannot make a
+required check read as satisfied. This repository's own audit therefore reports
+33 rules clean rather than 34, and still passes its gate.
+
+Twelve regression tests over six evidence states. The rule at the centre of the
+blocker had no unit test at all, which is how two surfaces came to disagree
+about it and nothing noticed; one test runs both surfaces over one project and
+requires the same outcome *and* the same summary.
+
+**Mutations run in a disposable copy, never in the repository.** An interrupted
+mutation run left a planted bypass in a source file and compiled it into the
+development binary. The restore was a shell trap, and a `SIGKILL` skips a trap.
+Mutations now go to a copy under `.build/mutation`; the repository is mounted
+into no container during a run, so a kill at any instant leaves the canonical
+tree byte-identical because nothing ever wrote to it, and the canonical tree is
+itself the read-only restore reference, so there is no backup to lose. An
+abandoned lock discards the copy rather than reusing it, a mutation that fails
+to apply is reported rather than counted, a sweep aborts if its source binding
+moves, and per-control results make `--resume` continue rather than restart.
+
+`scripts/mutation-isolation-controls.sh` is the gate: 26 assertions, each
+breaking something first, including a real container build killed mid-compile.
+It found that the harness had been invoking the runner from the wrong directory
+— with `RUNNER=env`, as CI uses, every mutation would have sat in the copy
+while the test compiled the canonical sources, and **every control would have
+been vacuous while reporting normally.**
+
+### Added — gates for figures and for the accounting's own refusals
+
+`scripts/check-figures.sh` derives eight documented structural figures from the
+code, manifest and binary and fails when one moves or cannot be derived. It
+deliberately does not parse prose, so a figure stated only in documentation is
+still unguarded — two were found stale this round by reading, not by any gate.
+
+`scripts/check-accounting-controls.sh` fires all six refusals
+`scripts/test-accounting.sh` documents: a missing xUnit record, a record that
+does not parse, a run that registered nothing, a clean record beside a non-zero
+exit, failures beside a zero exit, and a record whose own attributes disagree.
+None had ever been made to fire, and the fourth is not hypothetical — for one
+round a red suite reported green through that script.
+
+### Changed — what each client established
+
+Codex CLI 0.174.0 is no longer configuration-validated only: a session spawned
+the server over stdio, discovered the tools and invoked three of them, with
+every value cross-checked against the CLI. Stages 2 to 5 of the
+model-validation ladder move to yes for Codex, and stage 6 to partly, because
+relaying three retrieved values is retrieval and not judgement.
+
+Recorded with it: Codex's `project_doc_max_bytes` defaults to 32768 and
+`AGENTS.md` is about 47 KB, so a Codex session silently loads two thirds of the
+engineering contract, and the third it drops is the tail, where the limitation
+sections are.
 
 ### Added — networking and distributed systems
 
