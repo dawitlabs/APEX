@@ -1,7 +1,7 @@
 # Installing APEX into a coding agent
 
 APEX works without any AI. This guide wires it into one, which adds three
-things: a read-only MCP server with eleven tools, ten skills, and the context
+things: a read-only MCP server with eleven tools, eleven skills, and the context
 and checkpoint commands.
 
 Everything here was checked against **Claude Code 2.1.337** and **Codex CLI
@@ -75,14 +75,42 @@ Verified on 0.174.0: skills are discovered from all four of
 `<project>/.codex/skills`. The published documentation lists `.agents/skills`
 only; APEX installs there.
 
+## Codex silently truncates this repository's own contract
+
+Codex applies a project-instruction budget, `project_doc_max_bytes`, which
+defaults to 32768. `AGENTS.md` here is about 47 KB, so a Codex session loads
+roughly the first two thirds of the engineering contract and **drops the rest
+without failing**. Observed on 0.174.0, in the session that invoked the tools:
+
+```
+Loaded only 32768 of 47147 bytes from `/…/AGENTS.md` in environment `local`
+under the 32768-byte project instruction budget.
+```
+
+It is reported as an `error` item in the event stream and as a notice in
+interactive use, and a session that scrolls past it looks normal. What gets cut
+is the tail, which is where the limitation sections live — so the half most
+likely to be dropped is the half that says what APEX cannot establish. Raise
+the budget before relying on it:
+
+```toml
+# $CODEX_HOME/config.toml, or <project>/.codex/config.toml
+project_doc_max_bytes = 65536
+```
+
+`apex agent install` does not set this, for the same reason it does not set
+project trust: it is the operator's configuration, and APEX writes only its own
+delimited block. Claude Code has no equivalent limit at this size — `CLAUDE.md`
+is about 34 KB and is read whole.
+
 ## What "verified" means for each client
 
 | Claim | Evidence | Status |
 | --- | --- | --- |
 | Claude Code connects to the server | `claude mcp list` → `apex: … ✔ Connected`, Claude Code 2.1.337, isolated `CLAUDE_CONFIG_DIR` | **Verified** |
 | The skills and the manifest are valid to Claude Code | `claude plugin validate .` → `success: true`, no errors, no warnings | **Verified** |
-| Codex discovers the installed skills | `codex debug prompt-input` lists all ten with their descriptions, Codex 0.174.0, isolated `CODEX_HOME` | **Verified** |
-| Codex connects to the server | `codex mcp list --json` returns the entry with `enabled: true`; it reads configuration and does not connect | **Prepared, not connected** |
+| Codex discovers the installed skills | `codex debug prompt-input` lists all ten with their descriptions, Codex 0.174.0, isolated `CODEX_HOME`, 2026-12-07 | **Verified** for the ten that existed then. `apex-network` was added afterwards and was not in that run; the installer writes all eleven |
+| Codex connects to the server and invokes tools | `codex exec` spawned the server over stdio, discovered the tools and called `apex_project_inventory`, `apex_list_rules` and `apex_audit_project`, Codex 0.174.0, 2026-12-08. `codex mcp list --json` reads configuration only and establishes nothing about connecting | **Verified** |
 | A model actually calls a tool | — | **Not established.** It needs an authenticated, billed session, which is the owner's to run |
 
 A configuration file that parses is not a working integration, and this table

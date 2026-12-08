@@ -1563,7 +1563,7 @@ says why, and what to do instead.
 APEX needs no AI. This is for people who use one anyway.
 
 ```sh
-apex agent install --claude            # ten skills and the MCP server, project scope
+apex agent install --claude            # eleven skills and the MCP server, project scope
 apex agent install --codex --dry-run   # see the plan, write nothing
 apex context .                         # the engineering picture, in one document
 apex checkpoint create . --objective "…" --next "…"
@@ -1643,8 +1643,8 @@ own tools. APEX's boundary covers APEX
 | --- | --- |
 | Claude Code 2.1.337 connects to the server (`claude mcp list` → `✔ Connected`) | **Verified** |
 | The skills and plugin manifest are valid to Claude Code (`claude plugin validate .`) | **Verified** |
-| Codex CLI 0.174.0 discovers all ten skills (`codex debug prompt-input`) | **Verified** |
-| Codex connects to the server (`codex mcp list` reads configuration only) | **Prepared, not connected** |
+| Codex CLI 0.174.0 discovers all ten skills that existed on 2026-12-07 (`codex debug prompt-input`) | **Verified**, for ten of the eleven; `apex-network` postdates that run |
+| Codex CLI 0.174.0 spawns the server and invokes three tools (`codex exec`) | **Verified** |
 | A model actually calls a tool | **Not established.** It needs an authenticated, billed session |
 
 A configuration file that parses is not a working integration, and no claim here

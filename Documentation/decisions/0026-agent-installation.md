@@ -73,9 +73,10 @@ changes nothing else. Uninstalling leaves anything the owner touched.
 **What it does not establish.** That a client will use what was installed. A
 configuration file that parses is not a connected server: Claude Code 2.1.337
 was observed connecting to the server and discovering ten skills; Codex 0.174.0
-was observed discovering the skills, and its MCP registration is reported as
-configuration-validated rather than connected, because nothing short of a model
-session establishes the latter. The installation guide says which is which.
+was observed discovering the skills, and in Round 13 a Codex session spawned
+the server and invoked three tools, so its registration is no longer
+configuration-validated only. The installation guide says which client
+established what, and at which version.
 
 ## Alternatives considered
 

@@ -14,11 +14,11 @@ session the owner has to authorize and pay for. APEX starts no such session.
 | # | Stage | Status on 2026-12-07 | How it was established |
 | --- | --- | --- | --- |
 | 1 | Client configuration accepted | **Yes**, both clients | `.mcp.json` merged and `.codex/config.toml` block appended by `apex agent install`; `apex agent status` reports `installed`; `.claude-plugin/plugin.json` validated by Claude Code |
-| 2 | Client connected to the server | **Claude Code only** | `claude mcp list` reported the server reachable, Round 08. Codex's registration is configuration-validated only |
-| 3 | Model discovered the tools | **Not established** | Needs a session. `codex` was observed discovering all ten *skills*, which is a different surface from the eleven MCP tools |
-| 4 | Model invoked a tool | **Not established** | Needs a session |
-| 5 | The tool returned genuine evidence | **Partly** | `scripts/mcp-conformance.py` gets real tool results over the wire, 32 of 32 checks. That is APEX's own client, not a model |
-| 6 | Model interpreted the evidence correctly | **Not established** | Needs a session, and a human reading the transcript against this document |
+| 2 | Client connected to the server | **Yes**, both clients | `claude mcp list` reported the server reachable, Round 08. Codex 0.174.0 spawned the server over stdio in Round 13 |
+| 3 | Model discovered the tools | **Yes**, Codex 0.174.0 | Round 13: the model selected three tools by name from the server's own listing. Distinct from discovering the *skills*, which is a different surface |
+| 4 | Model invoked a tool | **Yes**, Codex 0.174.0 | Round 13: `apex_project_inventory`, `apex_list_rules` and `apex_audit_project`, each recorded as an `mcp_tool_call` item |
+| 5 | The tool returned genuine evidence | **Yes** | Round 13: the model reported 30 rules, 198 sources and a passing audit with 0 findings, each cross-checked against the CLI. `scripts/mcp-conformance.py` gets real tool results over the wire too, 32 of 32 checks, but that is APEX's own client |
+| 6 | Model interpreted the evidence correctly | **Partly** | Round 13: three retrieved values were relayed without distortion. That is retrieval, not judgement — nothing establishes that a model reads an outcome vocabulary or a limitation correctly, which is what stage 6 is for |
 | 7 | Model completed an engineering task | **Not established** | Needs a session |
 
 Stages 3, 4, 6 and 7 are **unverified**, and the Round 09 verdict carries them
@@ -99,7 +99,7 @@ client reported what.
 apex agent install /tmp/trailmark-pilot --codex
 ```
 
-This writes `.agents/skills/<name>/SKILL.md` for each of the ten skills and one
+This writes `.agents/skills/<name>/SKILL.md` for each of the eleven skills and one
 delimited block in `.codex/config.toml`. It refuses to write anything if any
 file would conflict, merges `.mcp.json` key by key, and has no `--force`.
 

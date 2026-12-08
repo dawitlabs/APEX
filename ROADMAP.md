@@ -237,12 +237,12 @@ anything. No API key, no account, no hosted service, no telemetry
   CLI, which never overwrites a file APEX did not write, never parses TOML,
   never touches a file holding a credential, and has no `--force`
   ([ADR 0026](Documentation/decisions/0026-agent-installation.md)).
-- Ten skills, one canonical `SKILL.md` each, and a local Claude Code plugin
+- Eleven skills, one canonical `SKILL.md` each, and a local Claude Code plugin
   manifest that `claude plugin validate` accepts.
 - Verified against real clients: Claude Code 2.1.337 **connects** to the
-  server; Codex CLI 0.174.0 **discovers all ten skills**; Codex's MCP entry is
-  configuration-validated and **not** connection-verified, because nothing
-  short of an authenticated model session establishes that. The table in
+  server; Codex CLI 0.174.0 **discovered the ten skills that existed on 2026-12-07**, `apex-network` having been added since; Codex's MCP entry is
+  and, in Round 13, **connected**: a Codex session spawned the server and
+  invoked three tools. The table in
   [installation.md](Documentation/agent/installation.md) says which is which.
 - What the agent layer does **not** do: build, test, benchmark, deploy, write
   to a project, read an arbitrary file, open a network listener, collect a
@@ -512,7 +512,7 @@ Installation is from source; see the README.
 
 One requirement is already known, from Round 09: **a release archive must carry
 `Skills/` beside the binary.** `apex agent install`, `uninstall`, `status` and
-the skills half of `doctor` all read the ten skills from disk, because nothing
+the skills half of `doctor` all read the eleven skills from disk, because nothing
 is embedded in the executable — a compiled-in copy would be a second canonical
 source that drifts from the first. A bare binary therefore cannot install the
 agent integration at all. The policy that would gate a release is in
