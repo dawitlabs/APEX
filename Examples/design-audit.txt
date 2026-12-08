@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex design audit /workspace/Fixtures/DesignSystemProject
-apex 0.1.0 — design audit
+apex 0.2.0 — design audit
 System:   Ledger 0.4.0 (example.ledger)
 Tokens:   61 of 61 resolved — COMPLETE
           theme dark: 61 of 61 — COMPLETE

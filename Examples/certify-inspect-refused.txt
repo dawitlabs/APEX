@@ -7,7 +7,7 @@
 
 $ /workspace/.build/debug/apex certify inspect /workspace/Fixtures/ReleaseCandidateProject/artifacts/ledger-1.4.0.bin
 this artifact was not read in full: malformed_metadata: no ZIP end-of-central-directory signature in the last 30 bytes, so this is not a ZIP archive APEX can read
-apex 0.1.0 — artifact inspection
+apex 0.2.0 — artifact inspection
 Artifact: ledger-1.4.0.bin [other]
 Bytes:    30
 SHA-256:  computed via sha256sum

@@ -13,7 +13,7 @@ Commit this file. New findings are measured against it; the ones in it stay visi
 $ echo $?
 0
 $ /workspace/.build/debug/apex audit .
-apex 0.1.0 — policy audit
+apex 0.2.0 — policy audit
 Project:  Boundary (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   55236288321aa765
@@ -75,7 +75,7 @@ Cost
 $ echo $?
 0
 $ /workspace/.build/debug/apex audit .
-apex 0.1.0 — policy audit
+apex 0.2.0 — policy audit
 Project:  Boundary (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   55236288321aa765

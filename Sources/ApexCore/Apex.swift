@@ -1,6 +1,6 @@
 /// Identity and exit-code contract for the APEX toolkit.
 public enum Apex {
-    public static let version = "0.1.0"
+    public static let version = "0.2.0"
     public static let name = "apex"
     public static let fullName = "APEX — Advanced Platform Engineering & Excellence"
 }

@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex certify plan /workspace/Fixtures/ReleaseCandidateProject
-apex 0.1.0 — native verification plan
+apex 0.2.0 — native verification plan
 Project: Ledger
 Host:    Linux x86_64
 Steps:   2 available here, 16 blocked

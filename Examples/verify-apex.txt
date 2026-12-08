@@ -9,7 +9,7 @@ $ /workspace/.build/debug/apex verify /workspace --checks all --allow-manifest -
 Running 11 checks: swift.syntax, swift.typecheck, swift.concurrency, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: swiftpm:.
 
-APEX 0.1.0 — verification report
+APEX 0.2.0 — verification report
 Project:  APEX (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>

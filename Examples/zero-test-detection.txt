@@ -25,7 +25,7 @@ No .apex/config.json found; using defaults for the ecosystems discovered: swift.
 Running 1 check: swiftpm.test
 Scope: swiftpm:.
 
-APEX 0.1.0 — verification report
+APEX 0.2.0 — verification report
 Project:  ZeroTestsPackage (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>

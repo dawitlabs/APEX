@@ -195,7 +195,7 @@
     "schemaVersion" : 2
   },
   "evidence" : {
-    "apexVersion" : "0.1.0",
+    "apexVersion" : "0.2.0",
     "capabilities" : [
       {
         "id" : "android.build-tools",

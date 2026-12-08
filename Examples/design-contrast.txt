@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex design contrast --foreground #767C87 --background #FFFFFF
-apex 0.1.0 — accessibility policy evidence
+apex 0.2.0 — accessibility policy evidence
 
 1 requirement(s): 1 violated
 

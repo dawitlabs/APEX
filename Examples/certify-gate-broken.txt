@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex certify gate /workspace/Fixtures/BrokenReleaseCandidate --stage internal_testing
-apex 0.1.0 — release certification
+apex 0.2.0 — release certification
 Project:   BrokenLedger
 Candidate: broken-ledger-2.0.0-rc1
 Stage:     internal_testing

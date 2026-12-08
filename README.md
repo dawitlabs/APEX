@@ -6,7 +6,7 @@ for Swift and Kotlin projects.
 APEX answers one question honestly: *what has actually been verified about this
 project?*
 
-- Apache-2.0 · version 0.1.0 · written in Swift 6.1 · runs on Linux and macOS
+- Apache-2.0 · version 0.2.0 · written in Swift 6.1 · runs on Linux and macOS
 - Verifies **Swift** and **Kotlin/JVM**; inventories Android, Kotlin
   Multiplatform and mixed repositories
 - No third-party dependencies · no network calls · no telemetry · no AI required
@@ -48,7 +48,7 @@ No .apex/config.json found; using defaults for the ecosystems discovered: swift.
 Running 1 check: swiftpm.test
 Scope: swiftpm:.
 
-APEX 0.1.0 — verification report
+APEX 0.2.0 — verification report
 Project:  ZeroTestsPackage (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>
@@ -457,7 +457,7 @@ error: this command requires --file <path to an APEX interaction trace>. .apex/e
 $ echo $?
 2
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/playback-stale-readiness.json --metrics
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      playback-stale-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/playback-stale-readiness.json (2809 bytes)
@@ -498,7 +498,7 @@ stops an audit being green because the evidence never arrived.
 <!-- apex:example experience-audit.txt -->
 ```text
 $ /workspace/.build/debug/apex audit /workspace/Fixtures/InteractionProject --no-baseline --verbose
-apex 0.1.0 — policy audit
+apex 0.2.0 — policy audit
 Project:  InteractionProject (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   359f604bc5f8ec35
@@ -663,7 +663,7 @@ remove the owners and verify ownership.
 <!-- apex:example experience-redaction.txt -->
 ```text
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      account-owner-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/account-owner-change.json (1899 bytes)
@@ -689,7 +689,7 @@ Limitations
 $ echo $?
 1
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json --redact
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      account-owner-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/account-owner-change.json (1899 bytes)
@@ -777,7 +777,7 @@ anything.
 <!-- apex:example design-audit.txt -->
 ```text
 $ /workspace/.build/debug/apex design audit /workspace/Fixtures/DesignSystemProject
-apex 0.1.0 — design audit
+apex 0.2.0 — design audit
 System:   Ledger 0.4.0 (example.ledger)
 Tokens:   61 of 61 resolved — COMPLETE
           theme dark: 61 of 61 — COMPLETE
@@ -831,7 +831,7 @@ all rather than passing.
 ```text
 $ /workspace/.build/debug/apex design audit /workspace/Fixtures/BrokenDesignSystem
 not read: evidence/never-captured.json is not a screenshot evidence record APEX could read
-apex 0.1.0 — design audit
+apex 0.2.0 — design audit
 System:   Broken 0.0.1 (example.broken)
 Tokens:   4 of 13 resolved — PARTIAL
 
@@ -1214,7 +1214,7 @@ not independent proof that nothing was transmitted.**
 <!-- apex:example experience-authorization.txt -->
 ```text
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-verified.json
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      authorization-verified-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/authorization-verified.json (4373 bytes)
@@ -1242,7 +1242,7 @@ Limitations
 $ echo $?
 0
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-violations.json
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      authorization-violations-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/authorization-violations.json (4597 bytes)
@@ -1815,7 +1815,7 @@ written by hand.
 ```text
 $ /workspace/.build/debug/apex doctor /workspace
 Run with --verbose for resolved paths and per-capability notes.
-APEX 0.1.0 — environment
+APEX 0.2.0 — environment
   os:           Linux
   version:      Ubuntu 24.04.5 LTS
   architecture: x86_64
@@ -1873,7 +1873,7 @@ Here is a Swift package and an Android application in one repository:
 <!-- apex:example inspect-mixed-repository.txt -->
 ```text
 $ /workspace/.build/debug/apex inspect /workspace/Fixtures/MixedRepository
-APEX 0.1.0 — inventory of MixedRepository
+APEX 0.2.0 — inventory of MixedRepository
   root:  /workspace/Fixtures/MixedRepository
   kinds: android_application, gradle_build, swift_package
 
@@ -1951,7 +1951,7 @@ $ /workspace/.build/debug/apex verify /workspace --checks all --allow-manifest -
 Running 11 checks: swift.syntax, swift.typecheck, swift.concurrency, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: swiftpm:.
 
-APEX 0.1.0 — verification report
+APEX 0.2.0 — verification report
 Project:  APEX (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>
@@ -2078,7 +2078,7 @@ No .apex/config.json found; using defaults for the ecosystems discovered: kotlin
 Running 11 checks: swift.syntax, swift.typecheck, swift.concurrency, swiftpm.manifest, swiftpm.build, swiftpm.test, apple.sdk, kotlin.gradle.wrapper, kotlin.compile, kotlin.gradle.compile, kotlin.gradle.test
 Scope: gradle:.
 
-APEX 0.1.0 — verification report
+APEX 0.2.0 — verification report
 Project:  KotlinOnlyProject (<project>)
 Host:     Linux x86_64
 Run:      <run-id> at <timestamp>
@@ -2224,7 +2224,7 @@ command exists.
 <!-- apex:example certify-gate.txt -->
 ```text
 $ /workspace/.build/debug/apex certify gate /workspace/Fixtures/ReleaseCandidateProject --stage internal_testing
-apex 0.1.0 — release certification
+apex 0.2.0 — release certification
 Project:   Ledger
 Candidate: ledger-1.4.0-rc1
 Stage:     internal_testing
@@ -2279,7 +2279,7 @@ report here, which is a different question from what a requirement concluded.
 <!-- apex:example certify-gate-production.txt -->
 ```text
 $ /workspace/.build/debug/apex certify gate /workspace/Fixtures/ReleaseCandidateProject --stage production
-apex 0.1.0 — release certification
+apex 0.2.0 — release certification
 Project:   Ledger
 Candidate: ledger-1.4.0-rc1
 Stage:     production
@@ -2339,7 +2339,7 @@ $ echo $?
 <!-- apex:example certify-gate-broken.txt -->
 ```text
 $ /workspace/.build/debug/apex certify gate /workspace/Fixtures/BrokenReleaseCandidate --stage internal_testing
-apex 0.1.0 — release certification
+apex 0.2.0 — release certification
 Project:   BrokenLedger
 Candidate: broken-ledger-2.0.0-rc1
 Stage:     internal_testing
@@ -2389,7 +2389,7 @@ $ echo $?
 <!-- apex:example certify-plan.txt -->
 ```text
 $ /workspace/.build/debug/apex certify plan /workspace/Fixtures/ReleaseCandidateProject
-apex 0.1.0 — native verification plan
+apex 0.2.0 — native verification plan
 Project: Ledger
 Host:    Linux x86_64
 Steps:   2 available here, 16 blocked

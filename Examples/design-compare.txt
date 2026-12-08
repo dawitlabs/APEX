@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex design compare /workspace/Fixtures/DesignSystemProject --baseline evidence/baseline.json --candidate evidence/candidate.json
-apex 0.1.0 — visual evidence comparison
+apex 0.2.0 — visual evidence comparison
 
 BYTES DIFFER  ledger-dark
     the image bytes differ. Whether that is a regression is a judgement, and APEX does not make it.

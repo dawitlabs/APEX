@@ -7,7 +7,7 @@
 
 $ /workspace/.build/debug/apex design audit /workspace/Fixtures/BrokenDesignSystem
 not read: evidence/never-captured.json is not a screenshot evidence record APEX could read
-apex 0.1.0 — design audit
+apex 0.2.0 — design audit
 System:   Broken 0.0.1 (example.broken)
 Tokens:   4 of 13 resolved — PARTIAL
 

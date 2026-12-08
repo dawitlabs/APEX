@@ -51,4 +51,5 @@ APEX is pre-1.0. Only the latest released minor version receives fixes.
 
 | Version | Supported |
 | --- | --- |
-| 0.1.x | yes |
+| 0.2.x | yes |
+| 0.1.x | no |

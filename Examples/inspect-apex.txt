@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex inspect /workspace --limit 4
-APEX 0.1.0 — inventory of APEX
+APEX 0.2.0 — inventory of APEX
   root:  /workspace
   kinds: android_application, android_library, gradle_build, java_jvm_module, kotlin_jvm_module, kotlin_multiplatform_module, swift_package
   git:   <branch> @ <revision>

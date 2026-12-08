@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex rules list
-APEX 0.1.0 — 30 Sentinel rules
+APEX 0.2.0 — 30 Sentinel rules
 
 architecture
   arch.forbidden-import                 HIGH     any     lexical  (needs configuration)

@@ -8,7 +8,7 @@ While APEX is below 1.0, the CLI surface, the configuration schema and the
 evidence schema may change between minor versions. Each schema carries its own
 version number and refuses input it does not understand.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-08
 
 Twelve rounds of work, all unreleased: the universal foundation that made APEX
 more than a Swift tool, APEX Sentinel, the policy engine built on it, APEX
@@ -1151,5 +1151,5 @@ installed Swift toolchain, and a versioned evidence model.
 - Xcode project and workspace discovery records their presence; it does not
   read their build settings or target graph.
 
-[Unreleased]: https://github.com/
+[0.2.0]: https://github.com/
 [0.1.0]: https://github.com/

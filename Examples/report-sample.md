@@ -9,7 +9,7 @@
 
 | Field | Value |
 | --- | --- |
-| APEX version | 0.1.0 |
+| APEX version | 0.2.0 |
 | Project | SamplePackage |
 | Project root | `&lt;project&gt;` |
 | Host | Linux x86\_64 |

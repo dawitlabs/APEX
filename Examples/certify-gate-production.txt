@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex certify gate /workspace/Fixtures/ReleaseCandidateProject --stage production
-apex 0.1.0 — release certification
+apex 0.2.0 — release certification
 Project:   Ledger
 Candidate: ledger-1.4.0-rc1
 Stage:     production

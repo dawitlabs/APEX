@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-verified.json
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      authorization-verified-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/authorization-verified.json (4373 bytes)
@@ -34,7 +34,7 @@ Limitations
 $ echo $?
 0
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/authorization-violations.json
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      authorization-violations-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/authorization-violations.json (4597 bytes)

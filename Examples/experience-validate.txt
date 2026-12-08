@@ -11,7 +11,7 @@ error: this command requires --file <path to an APEX interaction trace>. .apex/e
 $ echo $?
 2
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/playback-stale-readiness.json --metrics
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      playback-stale-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/playback-stale-readiness.json (2809 bytes)

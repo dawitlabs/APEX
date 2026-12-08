@@ -7,7 +7,7 @@
 
 $ /workspace/.build/debug/apex doctor /workspace
 Run with --verbose for resolved paths and per-capability notes.
-APEX 0.1.0 — environment
+APEX 0.2.0 — environment
   os:           Linux
   version:      Ubuntu 24.04.5 LTS
   architecture: x86_64

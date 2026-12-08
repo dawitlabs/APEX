@@ -7,7 +7,7 @@
 
 $ /workspace/.build/debug/apex experience accessibility /workspace/Fixtures/InteractionProject
 5 requirement(s) need a device. APEX ran no assistive technology and reports them as unexecuted.
-apex 0.1.0 — accessibility policy evidence
+apex 0.2.0 — accessibility policy evidence
 
 14 requirement(s): 4 satisfied, 4 violated, 1 not evaluable, 5 needs a device
 

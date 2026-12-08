@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex audit /workspace/Fixtures/BrokenEcosystemProject --no-baseline
-apex 0.1.0 — policy audit
+apex 0.2.0 — policy audit
 Project:  BrokenEcosystemFixture (<project>)
 Run:      <run-id> at <timestamp>
 Policy:   359f604bc5f8ec35

@@ -6,7 +6,7 @@
 # captured. Prove it: generate-examples.sh --check
 
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      account-owner-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/account-owner-change.json (1899 bytes)
@@ -32,7 +32,7 @@ Limitations
 $ echo $?
 1
 $ /workspace/.build/debug/apex experience validate /workspace/Fixtures/InteractionProject --file /workspace/Fixtures/InteractionProject/traces/account-owner-change.json --redact
-apex 0.1.0 — interaction trace verification
+apex 0.2.0 — interaction trace verification
 Trace:      account-owner-001 (schema 1)
 Producer:   example-ios-instrumentation 1.0.0
 Document:   <project>/traces/account-owner-change.json (1899 bytes)
