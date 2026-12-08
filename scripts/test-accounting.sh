@@ -67,7 +67,11 @@ if [[ "$REUSE" -eq 0 ]]; then
     # script: a run with failures is exactly a run worth reconciling, and the
     # exit code is reported as part of the accounting.
     set +e
-    "$REPO_ROOT/scripts/swift-docker.sh" "${ARGS[@]}" > "$OUTPUT_DIR/transcript.txt" 2>&1
+    # Overridable so the failure paths below can be exercised: CI replaces it
+    # with `env` to use its native toolchain, and
+    # scripts/check-accounting-controls.sh replaces it with stubs that produce
+    # a malformed record, no record, or a clean record beside a non-zero exit.
+    "${RUNNER:-$REPO_ROOT/scripts/swift-docker.sh}" "${ARGS[@]}" > "$OUTPUT_DIR/transcript.txt" 2>&1
     SUITE_EXIT=$?
     set -e
     echo "suite exit code: $SUITE_EXIT" >&2

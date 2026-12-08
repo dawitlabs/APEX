@@ -542,7 +542,15 @@ jobs:
       # The test counts in every report must come from the toolchain's own
       # structured output, not from a transcript XCTest prints three times.
       - name: Test counts reconcile against the xUnit output
-        run: ./scripts/test-accounting.sh
+        run: RUNNER=env ./scripts/test-accounting.sh
+
+      # Every refusal that script documents, made to fire: a missing record, a
+      # record that does not parse, a run that registered nothing, a clean
+      # record beside a non-zero exit, failures beside a zero exit, and a
+      # record whose own attributes disagree. For one round the fourth of
+      # those reported green.
+      - name: The accounting refuses what it claims to refuse
+        run: ./scripts/check-accounting-controls.sh
 
       # The documentation examples must be reproducible from this binary. The
       # script regenerates them into a temporary directory, normalizes the
