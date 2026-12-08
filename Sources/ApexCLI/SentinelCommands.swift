@@ -37,11 +37,14 @@ extension Commands {
             enabled: configuration?.reporting.portablePaths ?? true
         )
 
-        // The audit reads the latest verification evidence rather than looking
-        // for it itself, so one rule cannot disagree with another about which
-        // run is current.
-        let store = EvidenceStore(directory: location.evidenceDirectory(for: configuration))
-        let evidence = try? store.loadLatest().record.evidence
+        // The audit resolves the latest verification run once, through the
+        // one resolver every consumer uses, so no two callers can disagree
+        // about whether this project has been verified.
+        let verification = VerificationEvidenceResolution.resolve(
+            store: EvidenceStore(directory: location.evidenceDirectory(for: configuration)),
+            projectName: inventory.projectName,
+            treeRevision: inventory.git?.headRevision
+        )
 
         let baselineStore = BaselineStore(url: location.root.appendingPathComponent(policy.resolvedBaselinePath))
         let baseline = options.useBaseline ? try baselineStore.load() : nil
@@ -57,7 +60,7 @@ extension Commands {
                 componentIDs: options.component.map { [$0] }
             ),
             redactor: redactor,
-            verificationEvidence: evidence,
+            verification: verification,
             baseline: baseline,
             baselineExists: baselineStore.exists,
             runID: UUID().uuidString
@@ -228,13 +231,16 @@ extension Commands {
             projectRoot: location.root.path,
             enabled: configuration?.reporting.portablePaths ?? true
         )
-        let evidenceStore = EvidenceStore(directory: location.evidenceDirectory(for: configuration))
         let report = Adapters.sentinel.audit(
             inventory: inventory,
             root: location.root,
             policy: policy,
             redactor: redactor,
-            verificationEvidence: try? evidenceStore.loadLatest().record.evidence,
+            verification: VerificationEvidenceResolution.resolve(
+                store: EvidenceStore(directory: location.evidenceDirectory(for: configuration)),
+                projectName: inventory.projectName,
+                treeRevision: inventory.git?.headRevision
+            ),
             baseline: nil,
             baselineExists: false,
             runID: UUID().uuidString

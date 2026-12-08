@@ -378,3 +378,33 @@ public struct EvidenceBundle: Codable, Sendable, Equatable {
         return try ApexJSON.decoder().decode(EvidenceBundle.self, from: data)
     }
 }
+
+/// Whether a piece of evidence describes the tree as it is now.
+///
+/// The question a coding agent gets wrong is "is this current?", and the
+/// temptation is to answer it from the path: the evidence is in this
+/// repository's `.apex/evidence`, so it must describe this repository. It
+/// describes the revision it was taken at. Nothing else.
+public enum EvidenceFreshness: String, Codable, Sendable, CaseIterable {
+    /// The evidence records the revision the working tree is checked out at.
+    case current
+    /// The evidence records a different revision. It is still evidence, about
+    /// a different tree.
+    case staleRevision = "stale_revision"
+    /// The evidence records no revision, or the working tree has none, so
+    /// whether it is current cannot be established either way.
+    case revisionUnknown = "revision_unknown"
+    /// No evidence of this kind exists.
+    case absent
+
+    public var isCurrent: Bool { self == .current }
+
+    public var explanation: String {
+        switch self {
+        case .current: return "recorded at the revision this tree is checked out at"
+        case .staleRevision: return "recorded at a different revision; re-run it before relying on it"
+        case .revisionUnknown: return "no revision recorded on one side, so currency is not established"
+        case .absent: return "never recorded"
+        }
+    }
+}

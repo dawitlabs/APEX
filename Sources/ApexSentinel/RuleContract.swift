@@ -201,10 +201,12 @@ public struct RuleContext {
     public let redactor: Redactor
     /// Project-relative paths the engine already knows it could not read.
     public let unreadablePaths: [String]
-    /// The most recent `apex verify` evidence, when there is any. Supplied by
-    /// the caller rather than discovered here, so a rule does not go looking
-    /// through the evidence directory and Sentinel keeps one input shape.
-    public let verificationEvidence: EvidenceBundle?
+    /// The most recent `apex verify` run, already resolved. Supplied by the
+    /// caller rather than discovered here, so a rule does not go looking
+    /// through the evidence directory and Sentinel keeps one input shape, and
+    /// resolved once per command so two callers cannot disagree about whether
+    /// the project has been verified.
+    public let verification: VerificationEvidenceResolution
     /// When the audit started, so a suppression expiry is evaluated against one
     /// instant for the whole run.
     public let now: Date
@@ -218,7 +220,7 @@ public struct RuleContext {
         policy: SentinelPolicy,
         redactor: Redactor,
         unreadablePaths: [String] = [],
-        verificationEvidence: EvidenceBundle? = nil,
+        verification: VerificationEvidenceResolution = .absent,
         now: Date = Date()
     ) {
         self.init(
@@ -228,7 +230,7 @@ public struct RuleContext {
             policy: policy,
             redactor: redactor,
             unreadablePaths: unreadablePaths,
-            verificationEvidence: verificationEvidence,
+            verification: verification,
             now: now,
             analysis: RuleAnalysisCache()
         )
@@ -241,7 +243,7 @@ public struct RuleContext {
         policy: SentinelPolicy,
         redactor: Redactor,
         unreadablePaths: [String] = [],
-        verificationEvidence: EvidenceBundle? = nil,
+        verification: VerificationEvidenceResolution = .absent,
         now: Date = Date(),
         analysis: RuleAnalysisCache
     ) {
@@ -251,7 +253,7 @@ public struct RuleContext {
         self.policy = policy
         self.redactor = redactor
         self.unreadablePaths = unreadablePaths
-        self.verificationEvidence = verificationEvidence
+        self.verification = verification
         self.now = now
         self.analysis = analysis
     }

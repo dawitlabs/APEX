@@ -61,7 +61,7 @@ public struct RuleEngine: Sendable {
         policy: SentinelPolicy,
         selection: RuleSelection = .all,
         redactor: Redactor,
-        verificationEvidence: EvidenceBundle? = nil,
+        verification: VerificationEvidenceResolution = .absent,
         baseline: SentinelBaseline?,
         baselineExists: Bool,
         runID: String,
@@ -110,7 +110,7 @@ public struct RuleEngine: Sendable {
                     policy: policy,
                     redactor: redactor,
                     unreadablePaths: filtered.unreadablePaths,
-                    verificationEvidence: verificationEvidence,
+                    verification: verification,
                     now: now,
                     analysis: analysis
                 )
@@ -139,7 +139,7 @@ public struct RuleEngine: Sendable {
                         policy: policy,
                         redactor: redactor,
                         unreadablePaths: filtered.unreadablePaths,
-                        verificationEvidence: verificationEvidence,
+                        verification: verification,
                         now: now,
                         analysis: analysis
                     )

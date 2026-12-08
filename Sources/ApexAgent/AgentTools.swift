@@ -239,12 +239,10 @@ public extension AgentToolCatalogue {
             let policy = configuration?.sentinelPolicy ?? .default
             try PolicyValidator.validate(policy, against: invocation.services.rules.descriptors)
             let inventory = try ProjectScanner(location: location, configuration: configuration).scan()
-            let store = EvidenceStore(directory: location.evidenceDirectory(for: configuration))
-            let bundle = try? store.loadLatest().record.evidence
-            let freshness = ContextEngine.freshness(
-                of: bundle?.checks.compactMap(\.sourceRevision).first,
-                against: inventory.git?.headRevision,
-                exists: bundle != nil
+            let verification = VerificationEvidenceResolution.resolve(
+                store: EvidenceStore(directory: location.evidenceDirectory(for: configuration)),
+                projectName: inventory.projectName,
+                treeRevision: inventory.git?.headRevision
             )
             let baselineStore = BaselineStore(url: location.root.appendingPathComponent(policy.resolvedBaselinePath))
             let categories = try invocation.string("category").map { [try RuleCategory.parse($0)] }
@@ -260,7 +258,7 @@ public extension AgentToolCatalogue {
                     projectRoot: location.root.path,
                     enabled: configuration?.reporting.portablePaths ?? true
                 ),
-                verificationEvidence: freshness.isCurrent ? bundle : nil,
+                verification: verification,
                 baseline: try? baselineStore.load(),
                 baselineExists: baselineStore.exists,
                 runID: UUID().uuidString
@@ -290,7 +288,7 @@ public extension AgentToolCatalogue {
                 findings: kept,
                 findingsOmitted: omitted,
                 retrieveOmittedWith: omitted > 0 ? "apex audit --format json" : nil,
-                verificationFreshness: freshness,
+                verificationFreshness: verification.freshness,
                 filesRead: report.resources.filesRead,
                 limitations: report.limitations
             )

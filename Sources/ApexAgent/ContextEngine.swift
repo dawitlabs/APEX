@@ -59,23 +59,32 @@ public struct ContextEngine: Sendable {
         var limitations: [String] = []
 
         // Verification: stored, so it is the one thing here that can be stale.
-        let store = EvidenceStore(directory: location.evidenceDirectory(for: configuration))
-        let latest = try? store.loadLatest()
-        let bundle = latest?.record.evidence
+        let verification = VerificationEvidenceResolution.resolve(
+            store: EvidenceStore(directory: location.evidenceDirectory(for: configuration)),
+            projectName: inventory.projectName,
+            treeRevision: treeRevision,
+            relativePath: { scope.relativePath(of: $0) }
+        )
+        let bundle = verification.bundle
         let verificationRevision = bundle?.checks.compactMap(\.sourceRevision).first
-        let verificationFreshness = Self.freshness(of: verificationRevision, against: treeRevision, exists: bundle != nil)
         evidence.append(EvidenceReference(
             kind: "verification",
-            path: latest.map { scope.relativePath(of: $0.url) },
+            path: verification.path,
             runID: bundle?.runID,
             recordedAt: bundle?.generatedAt,
             sourceRevision: verificationRevision,
-            freshness: verificationFreshness
+            freshness: verification.freshness
         ))
-        if verificationFreshness != .current {
-            let subject = verificationFreshness == .absent
-                ? "no verification run is stored"
-                : "the stored verification run was \(verificationFreshness.explanation)"
+        if verification.freshness != .current {
+            let subject: String
+            switch verification.availability {
+            case .available:
+                subject = "the stored verification run was \(verification.freshness.explanation)"
+            case .absent:
+                subject = "no verification run is stored"
+            case .unreadable, .foreignProject:
+                subject = "the stored verification run is unusable, because \(verification.reason ?? "no reason recorded")"
+            }
             limitations.append("\(subject); no build or test ran while this context was generated")
         }
 
@@ -91,7 +100,7 @@ public struct ContextEngine: Sendable {
             policy: policy,
             selection: RuleSelection(componentIDs: options.componentID.map { [$0] }),
             redactor: Redactor(projectRoot: location.root.path, enabled: configuration?.reporting.portablePaths ?? true),
-            verificationEvidence: verificationFreshness.isCurrent ? bundle : nil,
+            verification: verification,
             baseline: try? baselineStore.load(),
             baselineExists: baselineStore.exists,
             runID: UUID().uuidString
@@ -103,9 +112,9 @@ public struct ContextEngine: Sendable {
             sourceRevision: report.sourceRevision ?? treeRevision,
             freshness: .current
         ))
-        if !verificationFreshness.isCurrent, bundle != nil {
+        if verification.freshness != .current {
             limitations.append(
-                "rules needing verification evidence were given none, because the stored run is not current; they report an incomplete outcome rather than a pass"
+                "rules needing verification evidence cannot report a pass from it, because the stored run does not record the revision this tree is checked out at; they report an incomplete outcome instead"
             )
         }
 
@@ -179,7 +188,7 @@ public struct ContextEngine: Sendable {
             manifests: inventory.manifests.map { AgentText.sanitize($0.path) }.sorted(),
             inventoryTruncated: inventory.truncated,
             evidence: evidence,
-            verificationFreshness: verificationFreshness,
+            verificationFreshness: verification.freshness,
             verificationStatus: bundle?.overallStatus.rawValue,
             checks: (bundle?.checks ?? []).map(CheckDigest.init),
             auditPolicyID: report.policyID,
@@ -207,9 +216,7 @@ public struct ContextEngine: Sendable {
     // MARK: freshness
 
     public static func freshness(of recorded: String?, against tree: String?, exists: Bool) -> EvidenceFreshness {
-        guard exists else { return .absent }
-        guard let recorded, let tree else { return .revisionUnknown }
-        return recorded == tree ? .current : .staleRevision
+        VerificationEvidenceResolution.freshness(ofRecorded: recorded, againstTree: tree, exists: exists)
     }
 
     static func languageCounts(_ inventory: ProjectInventory) -> [String: Int] {

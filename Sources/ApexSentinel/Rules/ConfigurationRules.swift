@@ -121,7 +121,7 @@ public struct ExpiredSuppressionRule: SentinelRule {
 public struct MissingVerificationRule: SentinelRule {
     public static let descriptor = RuleDescriptor(
         id: "policy.missing-verification",
-        version: 1,
+        version: 2,
         title: "Required verification checks have passing evidence",
         description: """
             Compares sentinel.requiredVerificationChecks against the most recent \
@@ -137,7 +137,8 @@ public struct MissingVerificationRule: SentinelRule {
         evidenceQuality: .declared,
         requiredEvidence: "The latest run record under reporting.evidenceDirectory",
         limitations: [
-            "The evidence's age is reported but not judged: a passing check recorded against an older revision is still reported as passing, because APEX cannot know which source changes mattered.",
+            "Currency is a revision comparison, not an age: a run recording the revision the tree is checked out at can establish a pass, and one recording any other revision is reported inconclusive rather than passing. A recorded failure is still reported whatever the revision, because over-reporting is the safe direction.",
+            "APEX cannot know which source changes mattered, so it does not try to decide that a stale run is still good enough. Re-running verification is the only thing that establishes a pass for this tree.",
             "This rule reads the recorded outcome. It does not re-run the check and cannot detect evidence that was edited by hand.",
             "A required check that no installed adapter provides is reported as missing evidence, which is correct but does not distinguish a typo in the policy from an unsupported check.",
         ],
@@ -158,14 +159,33 @@ public struct MissingVerificationRule: SentinelRule {
                 limitations: ["APEX does not decide which verification checks a project must pass."]
             )
         }
-        guard let evidence = context.verificationEvidence else {
-            return RuleResult(
-                outcome: .notExecuted,
-                summary: "\(required.count) verification check\(required.count == 1 ? "" : "s") are required but no evidence exists. Run 'apex verify' first.",
-                limitations: [
-                    "No run record was found, so this rule established nothing about the required checks. It is not a pass.",
-                ]
-            )
+        let resolution = context.verification
+        guard let evidence = resolution.bundle else {
+            let count = "\(required.count) verification check\(required.count == 1 ? "" : "s")"
+            switch resolution.availability {
+            case .absent:
+                return RuleResult(
+                    outcome: .notExecuted,
+                    summary: "\(count) are required but no run is stored. Run 'apex verify' first.",
+                    limitations: [
+                        "No run record was found, so this rule established nothing about the required checks. It is not a pass.",
+                    ]
+                )
+            case .unreadable, .foreignProject:
+                return RuleResult(
+                    outcome: .inconclusive,
+                    summary: "\(count) are required and the stored evidence cannot be used: \(resolution.reason ?? "no reason recorded").",
+                    limitations: [
+                        "Evidence is present and unusable, which is not the same as absent: this rule established nothing either way, and a run that cannot be read must not read as a pass.",
+                    ]
+                )
+            case .available:
+                return RuleResult(
+                    outcome: .infrastructureError,
+                    summary: "Evidence was resolved as available but no run was supplied, which is a defect in APEX itself.",
+                    limitations: ["Report this: the resolution and the bundle disagree."]
+                )
+            }
         }
 
         let configPath = ApexConfiguration.defaultRelativePath
@@ -204,19 +224,39 @@ public struct MissingVerificationRule: SentinelRule {
 
         let age = Int(context.now.timeIntervalSince(evidence.generatedAt) / 3600)
         let ageNote = "The evidence read was run \(evidence.runID), recorded \(age) hour\(age == 1 ? "" : "s") before this audit."
-        if findings.isEmpty {
+        let currencyNote = "That run is \(resolution.freshness.explanation)."
+
+        // Evidence that is not current can condemn but cannot absolve. A
+        // recorded failure is still reported, because the safe direction of
+        // error is to over-report; a recorded pass is not accepted, because
+        // the run describes a revision this tree is not checked out at and
+        // calling that a pass is the defect the freshness model exists to
+        // prevent.
+        if !findings.isEmpty {
             return RuleResult(
-                outcome: .passed,
-                summary: "All \(required.count) required verification check\(required.count == 1 ? "" : "s") have passing evidence.",
-                limitations: [ageNote],
+                outcome: .findings,
+                findings: findings,
+                summary: "\(findings.count) required verification check\(findings.count == 1 ? "" : "s") lack passing evidence.",
+                limitations: [ageNote, currencyNote],
+                inspectedPaths: [configPath]
+            )
+        }
+        guard resolution.freshness == .current else {
+            return RuleResult(
+                outcome: .inconclusive,
+                summary: "All \(required.count) required verification check\(required.count == 1 ? "" : "s") have passing evidence, recorded against a revision this tree is not checked out at.",
+                limitations: [
+                    ageNote,
+                    currencyNote,
+                    "A passing run is accepted as a pass only when it records the revision the tree is checked out at. Re-run 'apex verify' to establish it for this tree.",
+                ],
                 inspectedPaths: [configPath]
             )
         }
         return RuleResult(
-            outcome: .findings,
-            findings: findings,
-            summary: "\(findings.count) required verification check\(findings.count == 1 ? "" : "s") lack passing evidence.",
-            limitations: [ageNote],
+            outcome: .passed,
+            summary: "All \(required.count) required verification check\(required.count == 1 ? "" : "s") have passing evidence.",
+            limitations: [ageNote, currencyNote],
             inspectedPaths: [configPath]
         )
     }
