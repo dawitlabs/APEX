@@ -13,7 +13,7 @@ launch a child process and speak newline-delimited JSON-RPC to it.
 Two decisions had to be made before a line was written.
 
 **Whether to take a dependency.** An official Swift SDK exists. APEX has no
-third-party dependency in any core target ([ADR 0001](0001-no-dependencies.md)),
+third-party dependency in any core target ([ADR 0002](0002-no-third-party-dependencies.md)),
 and the brief for this round allows one if it is justified in an ADR.
 
 **Which protocol revision to claim.** The specification has been revised
