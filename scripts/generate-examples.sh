@@ -14,8 +14,13 @@
 # behind by an older binary, makes it fail.
 set -uo pipefail
 
-APEX="${APEX_BINARY:-/workspace/.build/debug/apex}"
-REPO="${APEX_REPO:-/workspace}"
+# Derived from this script's own location, not hardcoded to the container's
+# mount point. Both defaults were `/workspace`, which exists only inside
+# scripts/swift-docker.sh's container: CI runs a `swift:6.1` container too but
+# checks out to its own path, so the step would have failed on the first
+# dispatch. Overridable, as before.
+REPO="${APEX_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+APEX="${APEX_BINARY:-${REPO}/.build/debug/apex}"
 WORK="$(mktemp -d)"
 RC_CANDIDATE="${REPO}/Fixtures/ReleaseCandidateProject/.apex/release-candidate.json"
 restore() {

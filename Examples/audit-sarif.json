@@ -665,12 +665,12 @@
                 "level" : "warning"
               },
               "fullDescription" : {
-                "text" : "Required verification checks have passing evidence. This rule does not establish: The evidence's age is reported but not judged: a passing check recorded against an older revision is still reported as passing, because APEX cannot know which source changes mattered. This rule reads the recorded outcome. It does not re-run the check and cannot detect evidence that was edited by hand. A required check that no installed adapter provides is reported as missing evidence, which is correct but does not distinguish a typo in the policy from an unsupported check. APEX does not decide which verification checks a project must pass."
+                "text" : "Required verification checks have passing evidence. This rule does not establish: Currency is a revision comparison, not an age: a run recording the revision the tree is checked out at can establish a pass, and one recording any other revision is reported inconclusive rather than passing. A recorded failure is still reported whatever the revision, because over-reporting is the safe direction. APEX cannot know which source changes mattered, so it does not try to decide that a stale run is still good enough. Re-running verification is the only thing that establishes a pass for this tree. This rule reads the recorded outcome. It does not re-run the check and cannot detect evidence that was edited by hand. A required check that no installed adapter provides is reported as missing evidence, which is correct but does not distinguish a typo in the policy from an unsupported check. APEX does not decide which verification checks a project must pass."
               },
               "id" : "policy.missing-verification",
               "name" : "PolicyMissingVerification",
               "properties" : {
-                "apexRuleVersion" : 1,
+                "apexRuleVersion" : 2,
                 "category" : "configuration",
                 "tags" : [
                   "configuration"

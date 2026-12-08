@@ -35,8 +35,9 @@ Recommended next action
   ask the owner before measuring on a device
   This is a recommendation to put to the owner, not an authorization to do it.
 
-Limitations (2)
+Limitations (3)
   - no verification run is stored; no build or test ran while this context was generated
+  - rules needing verification evidence cannot report a pass from it, because the stored run does not record the revision this tree is checked out at; they report an incomplete outcome instead
   - a checkpoint is a handoff, not an authorization to continue implementing
 
 
@@ -71,8 +72,9 @@ Recommended next action
   ask the owner before measuring on a device
   This is a recommendation to put to the owner, not an authorization to do it.
 
-Limitations (2)
+Limitations (3)
   - no verification run is stored; no build or test ran while this context was generated
+  - rules needing verification evidence cannot report a pass from it, because the stored run does not record the revision this tree is checked out at; they report an incomplete outcome instead
   - a checkpoint is a handoff, not an authorization to continue implementing
 
 

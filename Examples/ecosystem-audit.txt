@@ -118,7 +118,7 @@ Incomplete analysis
 Why this audit did not pass
   - 8 new findings at or above the 'high' threshold
 
-94 recorded limitations are hidden; run with --verbose or read the JSON report.
+95 recorded limitations are hidden; run with --verbose or read the JSON report.
 
 Cost
   30 rule evaluations over 1 source files in scope

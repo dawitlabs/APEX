@@ -332,7 +332,7 @@ executes, and it never kills the process.
 `swift.concurrency` runs the real compiler under a **recorded** language mode
 with `-strict-concurrency=complete`, and refuses to report unless a negative
 control has shown the mode took effect — a compiler ignoring the flags would
-accept everything. 17 of 222 discovered Swift files are in range here; the rest
+accept everything. 18 of 235 discovered Swift files are in range here; the rest
 import project modules. A pass is not freedom from data races.
 
 Every report now carries an `EvidenceEnvelope`, and `apex certify gate` judges

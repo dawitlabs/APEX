@@ -11,7 +11,7 @@ APEX engineering context — MixedRepository
   revision         not recorded
   branch           not recorded
   focus            all
-  size             4158 bytes, 4158 characters, budget 20000
+  size             4354 bytes, 4354 characters, budget 20000
 
 Inventory
   ecosystems       android_application, gradle_build, swift_package
@@ -28,6 +28,7 @@ Audit
 
 Limitations
   - no verification run is stored; no build or test ran while this context was generated
+  - rules needing verification evidence cannot report a pass from it, because the stored run does not record the revision this tree is checked out at; they report an incomplete outcome instead
 
 $ echo $?
 0

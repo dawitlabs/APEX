@@ -652,7 +652,7 @@ unless a negative control has shown the mode took effect: a compiler that
 ignored the flags would accept everything and the check would report a pass
 over sources nobody checked. A pass is not freedom from data races —
 `nonisolated(unsafe)`, `@unchecked Sendable` and `@preconcurrency` all silence
-the checking by design, and nothing here runs a thread. On this host 17 of 222
+the checking by design, and nothing here runs a thread. On this host 18 of 235
 discovered Swift files are in range; the rest import project modules and are
 skipped with a reason.
 
