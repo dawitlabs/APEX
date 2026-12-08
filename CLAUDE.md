@@ -113,9 +113,11 @@ annotations say in the specification itself that they must not be trusted.
 **A checkpoint is a handoff, not a second source of truth, not a transcript and
 not an authorization**, and no prompt is ever stored because a prompt can carry
 a credential. And **a configuration file that parses is not a working
-integration**: Claude Code 2.1.337 was observed connecting to the server and
-Codex 0.174.0 discovering all ten skills that existed then, while Codex's MCP registration is
-configuration-validated only — say which client established what. Read
+integration**: both clients have now been observed invoking tools for real —
+Claude Code 2.1.337 in Round 12, and Codex 0.174.0 in Round 13, which spawned
+the server, discovered the tools and called three of them, so the Codex row is
+no longer "configuration-validated only". Say which client established what,
+and at which version. Read
 [ADR 0023](Documentation/decisions/0023-agent-authorization-boundary.md),
 [ADR 0024](Documentation/decisions/0024-agent-context-engine.md) and
 [Documentation/agent/threat-model.md](Documentation/agent/threat-model.md)
@@ -369,15 +371,23 @@ bounded and refuses anything outside the project root.
   tests, so `N tests passed` with four Kotlin toolchain tests excluded by
   `.enabled(if:)` means N registered and N minus 4 executed. Quote both.
 - For a change to Sentinel, to the performance engine, to the design engine or
-  to the capability engine, `./scripts/mutation-tests.sh` as well. It breaks
+  to the capability engine, `./scripts/mutation-tests.sh` as well. **It mutates
+  a disposable copy of the tree under `.build/mutation`, never this
+  repository**, so a killed run cannot contaminate the working tree or the
+  binary — which it did in Round 12. `--resume` continues an interrupted sweep
+  against the same candidate, and `./scripts/mutation-isolation-controls.sh`
+  is the gate that proves the isolation. It breaks
   each of eighty-four guards — six in Sentinel, nine in Velocity and
   Efficiency, eleven in Experience, eight in Design, five in Ecosystem, thirteen
   in Certification, seven in the agent layer, seven in evidence integrity, four
   in reliability, ten in networking, one in the concurrency check's own negative
   control, one in the Markdown boundary, one in the terminal boundary and one in
   the spawner — and fails if the suite does not go red. Count them with
-  `grep -c 'if selected ' scripts/mutation-tests.sh` rather than from this
-  sentence, which is prose and goes stale. It is also the thing that caught my own harness reporting
+  `./scripts/mutation-tests.sh --list | wc -l` rather than from this sentence,
+  which is prose and goes stale; a `grep -c 'if selected '` now counts the
+  harness's own machinery too and answers 86. `./scripts/check-figures.sh`
+  derives that count and seven other documented figures from the code and fails
+  when one moves. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its
   exit code alone.

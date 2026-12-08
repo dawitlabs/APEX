@@ -563,9 +563,10 @@ first, never suggest a `--force` (there is none), and never offer to edit
 `~/.claude.json`, `auth.json` or any other file holding a credential — APEX
 does not, and neither should you.
 
-**Do not claim a client works because its configuration parses.** Claude Code
-2.1.337 was observed connecting; Codex's MCP registration is
-configuration-validated only. The table in
+**Do not claim a client works because its configuration parses.** Both clients
+have now been observed invoking tools: Claude Code 2.1.337 in Round 12, Codex
+0.174.0 in Round 13. State the client and the version that established a
+thing, and never generalise from one to the other. The table in
 [Documentation/agent/installation.md](Documentation/agent/installation.md) is
 the record, and "prepared" is the word for the rest.
 
@@ -738,15 +739,17 @@ Every report path resolves against the **working directory**, the same as
   `.enabled(if: kotlinToolchainAvailable)` tests skip, and they are exactly the
   ones that would prove Kotlin execution works.
 - A gate you have never seen fail is not a gate. Break what it watches, watch it
-  go red, then restore the file **from a copy you made**, never with
-  `git checkout -- <path>`, which throws away uncommitted work.
+  go red. `./scripts/mutation-tests.sh` does it in a disposable copy of the
+  tree, so the restore reference is this repository, opened read-only — never
+  `git checkout -- <path>`, which throws away uncommitted work, and never a
+  scratch backup, which Round 12 lost to a cleared temporary directory.
   `./scripts/mutation-tests.sh` does this for every guard it knows — Sentinel,
   the performance engine, Experience, Design, Ecosystem, Certification, the
   agent layer, evidence integrity, reliability, networking, the concurrency
   check's own negative control, the Markdown boundary, the terminal boundary
   and the spawner. Count them with
-  `grep -c 'if selected ' scripts/mutation-tests.sh`, never from a sentence
-  here: the figure in this paragraph was stale by twenty-two for three rounds.
+  `./scripts/mutation-tests.sh --list | wc -l`, never from a sentence here:
+  the figure in this paragraph was stale by twenty-two for three rounds.
   It refuses to count a
   mutation that did not compile or a filter that selected no test: a zero-test
   mutation run is an invalid control, not a pass.

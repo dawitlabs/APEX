@@ -218,6 +218,20 @@ jobs:
       - name: The architecture policy matches the manifest
         run: ./scripts/generate-architecture-policy.sh --check
 
+      # The structural figures the documentation states, derived from the
+      # thing they describe. Round 12 found a figure that had been wrong since
+      # before that round started, because no gate read it.
+      - name: Documented figures still match the code
+        run: RUNNER=env APEX_BINARY=.build/release/apex ./scripts/check-figures.sh
+
+      # The mutation harness's own isolation. Round 12's interrupted run left a
+      # planted bypass in the working tree and compiled it into the binary, so
+      # the property that a kill cannot contaminate the repository is now a
+      # gate rather than an intention. --with-docker is omitted: CI has no
+      # container-in-container, and the controls that need one say so.
+      - name: Mutation isolation survives being killed
+        run: ./scripts/mutation-isolation-controls.sh
+
       # Interaction evidence. Every assertion here is deterministic: a trace is
       # a list of integers, and verifying one involves no clock, no process and
       # no timing. No wall-clock threshold, nothing device-dependent.
