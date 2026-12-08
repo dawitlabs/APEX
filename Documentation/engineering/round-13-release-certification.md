@@ -59,6 +59,8 @@ captured as `cmd > log; code=$?`, never read off a pipe.
 | `swift test --filter RealKotlinTests` (toolchain mounted) | 0 | 4 of 4 executed against kotlinc 2.1.20, 52.4 s |
 | `apex certify gate` `BrokenReleaseCandidate --stage internal_testing` | 1 | FAILED, 7 blockers — the negative control |
 | `apex certify gate` `ReleaseCandidateProject --stage production` | 1 | FAILED, 4 blockers, all needing hardware this host has not got |
+| `scripts/check-accounting-controls.sh` | 0 | 9 assertions, 0 failed — every documented refusal fires |
+| `scripts/check-links.sh` | 0 | 554 relative links in 170 files, none broken |
 | `gitleaks detect` | 0 | 160 commits, 6.56 MB, no leaks found |
 | `codex exec` against the MCP server | 0 | connected, three tools invoked |
 | Full 84-control mutation sweep | *see section 4* | |
@@ -416,6 +418,12 @@ Three limitations belong to this round's own work:
   found stale this round by reading, not by any gate: `17 of 222` discovered
   Swift files in both CLAUDE.md and AGENTS.md, where the binary's own capture
   says 18 of 235.
+- **Two gates were added after that limitation was written, and they narrow
+  it rather than closing it.** `check-accounting-controls.sh` makes the test
+  accounting's own six refusals fire, and `check-links.sh` resolves all 554
+  relative links — which found a citation carrying both a nonexistent filename
+  and the wrong ADR number. Neither reads prose, so the residual stands: a
+  number stated only in documentation is still guarded by reading.
 - **The isolation controls stub the runner for the kill paths.** Four of the
   eight controls replace the container with a stub so the kill lands
   deterministically in seconds. The container path is covered separately by
@@ -573,7 +581,9 @@ commit, after review, as:
 2. `CHANGELOG.md`: `[Unreleased]` → `[0.2.0] - <date>`.
 3. `scripts/generate-examples.sh` to rewrite the 53 captures and the README
    blocks, then `--check` to prove they are byte-identical.
-4. Re-run the mutation sweep, or re-bind it: a version string is not a guard,
+4. `SECURITY.md`'s supported-versions table: `0.1.x` → `0.2.x`. It is the one
+   release-facing document that names a version, and the gates do not read it.
+5. Re-run the mutation sweep, or re-bind it: a version string is not a guard,
    but the binding is a digest and does not know that.
 
 ### Launch materials, and their state
