@@ -52,7 +52,7 @@ captured as `cmd > log; code=$?`, never read off a pipe.
 | `swift build` | 0 | clean |
 | `scripts/test-accounting.sh` | 0 | 1302 registered, 1298 executed, 4 skipped, 0 failed, 0 errored |
 | `scripts/generate-architecture-policy.sh --check` | 0 | 15 layers, 143 forbidden edges, policy current |
-| `scripts/check-figures.sh` | 0 | 8 figures checked, 0 moved |
+| `scripts/check-figures.sh` | 0 | 8 figures checked, 0 moved (ten at the closure candidate; section 14) |
 | `generate-examples.sh --check` | 0 | 53 captures and README.md byte-identical |
 | `apex audit /workspace` | 0 | PASSED, 0 new findings, 33 rules clean, 19 incomplete, 89 evaluations over 281 sources |
 | `scripts/mutation-isolation-controls.sh --with-docker` | 0 | 26 assertions, 0 failed |
@@ -190,16 +190,20 @@ Four areas can be counted from the control names themselves, and are:
 | Everything else | 46 | names are not prefixed by area |
 | **Total** | **84** | `--list \| wc -l`, and the figures gate |
 
-**The fourteen-way breakdown in CLAUDE.md is prose, and no gate derives it.**
-Grouping instead by the harness's own section comments gives a different
-answer — Design 17 rather than 8 — and the reason is not a miscount in either
+**The fourteen-way breakdown in CLAUDE.md was prose, and no gate derived
+it.** Grouping instead by the harness's own section comments gave a different
+answer — Design 17 rather than 8 — and the reason was not a miscount in either
 place: five Ecosystem controls, three authorization controls and one Markdown
-boundary control sit under the `# --- Design ---` header with no header of
-their own. Both methods total 84, every control was caught, so the sweep's
-result does not depend on which grouping is right. It is recorded here as an
-observation rather than fixed, because adding four section comments to make the
-prose checkable is a change to the harness, and the harness is the instrument
-this round has already rebuilt once.
+boundary control sat under the `# --- Design ---` header with no header of
+their own. Both methods totalled 84 and every control was caught, so the
+sweep's result never depended on which grouping was right.
+
+**It is now derived rather than stated**, in the closure: six section headers
+were added so every control sits under exactly one,
+`./scripts/mutation-tests.sh --categories` counts them from the harness's own
+headers, and `check-figures.sh` reconciles the category sum against the control
+count. The prose breakdown is gone from CLAUDE.md and AGENTS.md. See
+section 14.2.
 
 Four checks that the sweep was not vacuous, because 37 minutes for 84 controls
 is faster than it sounds and a harness reporting "caught" while selecting
@@ -383,13 +387,18 @@ table remains in
 [round-12-application-validation.md](round-12-application-validation.md) under
 its own contention warning and is not restated here as though it were new.
 
-What is prepared, so the measurement is one command when the host is quiet:
+What is prepared, so the measurement is one command when the host is quiet —
+and, since the closure, a gate rather than a note:
 
 ```sh
-./scripts/swift-docker.sh swift build -c release
-./scripts/swift-docker.sh .build/release/apex benchmark run /workspace \
-    --allow-benchmark-execution --format json --output .build/bench-idle.json
+./scripts/benchmark-lane.sh --conditions   # read the host, measure nothing
+./scripts/benchmark-lane.sh                # gate, then the cold and warm lanes
 ```
+
+`scripts/benchmark-lane.sh` refuses with exit 2 and names the reading that was
+out of range, so a contended figure cannot be produced by forgetting to look.
+It was run at the closure candidate and refused. See section 14.1 for the
+readings, the thresholds, and what "cold" is allowed to mean without root.
 
 The harness records the environment itself — CPU model, logical CPUs, container
 quota, OS, configuration, revision and `loadAverage1m` at the start and end of
@@ -412,36 +421,37 @@ full), **unsupported** (this machine cannot), **blocked** (a tool is absent),
 
 | # | Obligation | Origin | State | Basis |
 | --- | --- | --- | --- | --- |
-| 1 | Full 84-control mutation sweep | R12 | **verified** | 84 of 84 caught, 0 survived, exit 0 at `30a7e46`; canonical digests unchanged (section 4) |
+| 1 | Full 84-control mutation sweep | R12 | **verified** at `30a7e46`, **spot-checked** at the closure candidate | 84 of 84 caught, 0 survived, exit 0 at `30a7e46`; canonical digests unchanged (section 4). The version bump moved the source binding, so 6 of the 84 were re-run at `373f16f` and all 6 caught — an argument plus a spot check, not a re-sweep (section 14.4) |
 | 2 | `apex_audit_project` vs CLI disagreement | R12 | **verified fixed** | one resolver; 12 tests; both surfaces byte-identical at the candidate (section 5) |
 | 3 | Crash and hang incident evidence | R10 | **deferred** | no such evidence kind exists — grep for `crashReport`/`hangReport` returns nothing, and no `ReleasePolicy` requirement kind covers it. A reader for a vendor crash format is a new evidence kind and an ADR, and CLAUDE.md already records that a guessed binary parser produces confident numbers that are wrong |
 | 4 | Structured diagnostics requirements | R10 | **deferred** for the requirement, **partial** for interoperability | no `structured_diagnostics` requirement kind exists in `ReleasePolicy`. SARIF interoperability itself was established in R12 and is not re-executed here (row 6) |
-| 5 | Idle-host and cold-start benchmarking | R12 | **deferred** | host not idle; section 7 |
-| 6 | Independent SARIF validation | R12 | **partial** | validated in R12 against the OASIS SARIF 2.1.0 schema and consumed by `sarif-tools` 3.0.5. Neither tool is installed on this host now (`check-jsonschema` absent), so it was **not re-executed at this candidate**. The SARIF writer did not change this round, which is an argument and not evidence |
+| 5 | Idle-host and cold-start benchmarking | R12 | **blocked on the host**, lane ready | `scripts/benchmark-lane.sh` gates on load, memory and measured disk busy, and refused at loadAverage1m 8.89 against a 1.0 ceiling. No figure was produced (sections 7 and 14.1) |
+| 6 | Independent SARIF validation | R12 | **verified** at the closure candidate | three documents written by the `373f16f` binary validate against the OASIS SARIF 2.1.0 schema (`check-jsonschema` 0.40.0) and are consumed by `sarif-tools` 3.0.5, both installed into a throwaway virtual environment. Result counts match the JSON report's finding counts. The committed normalised capture fails the same validator, which is the negative control (section 14.3) |
 | 7 | Evidence authenticity and provenance | R10 | **deferred** | APEX holds no keys. `EvidenceTrust.authenticated` is declared and never produced — no code assigns it, and its own explanation says a requirement for it cannot be satisfied here. Reversing that is an ADR |
 | 8 | Distribution compatibility, and `Skills/` on disk | R09 | **verified** for the one supported method | section 10. Homebrew, a registry entry and a binary release remain deferred by the ROADMAP |
 | 9 | Gradle and JVM integration execution | R12 | **blocked** for Gradle, **verified** for Kotlin | `gradle` not installed. kotlinc 2.1.20 executed four tests at this candidate |
 | 10 | Apple SDK, simulator, physical-device verification | R12 | **unsupported** | Linux host; `apex doctor` reports `unsupported_on_platform` |
 | 11 | Android SDK and emulator verification | R12 | **blocked** | `apex doctor` reports `missing` |
-| 12 | Codex MCP interoperability | R12 | **verified** | Codex 0.174.0 invoked three tools for real; section 6 |
+| 12 | Codex MCP interoperability | R12 | **verified**, re-executed at the closure candidate | Codex 0.174.0 on GPT-6 selected and invoked four tools at `373f16f` and reported `VERSION=0.2.0 RULES=30 INVENTORY=APEX/198 AUDIT=passed (0 findings)`, every value cross-checked against the CLI (sections 6 and 14.5) |
 | 13 | `--strict-mcp-config` exiting 0 with the server unreachable | R12 | **deferred**, upstream | not APEX's defect. R12 suggested the installer verify reachability; `apex agent doctor` is documented as "a lookup, never an execution", so adding a probe reverses a stated contract and is an ADR rather than an edit |
 | 14 | Operator hook registrations removed in an uncommitted edit | R12 | **resolved** | section 11 |
 | 15 | Real transport instrumentation | R10/R12 | **verified** | 13 tests over a real `127.0.0.1:0` socket, re-executed in the 1298 |
 | 16 | Process termination and recovery | R10/R12 | **verified**, bounded | 4 tests spawn a child, confirm its write observable, then `SIGKILL`. Surviving `SIGKILL` is not surviving power loss: nothing was fsync'd and no write barrier was tested |
 | 17 | Distributed correctness scenarios | R10/R12 | **verified**, bounded | 9 tests over the same socket: duplicate delivery, idempotency, ordering, conflict handling, partition recovery. One host, one process tree |
-| 18 | A documentation figure must be read by something | R12 proposal | **verified, partially** | `scripts/check-figures.sh` derives 8 structural figures and is in CI. It does not parse prose, by design — see the residual in section 9 |
+| 18 | A documentation figure must be read by something | R12 proposal | **verified, partially** | `scripts/check-figures.sh` derives 10 structural figures and is in CI. It does not parse prose, by design — see the residual in section 9 |
 
 ### Still open, and what each needs
 
-1. **Idle-host benchmarks** — one command, when the owner frees the machine.
-   The only item still outstanding.
-3. **SARIF re-validation at this candidate** — needs `check-jsonschema` and
-   `sarif-tools` installed into a throwaway virtual environment. Not done
-   because installing tooling was not authorized for this round.
-4. **Crash/hang evidence and a structured-diagnostics requirement** — each an
+1. **Idle-host benchmarks** — `./scripts/benchmark-lane.sh`, when the owner
+   frees the machine. The only item still outstanding, and the lane now refuses
+   rather than guessing.
+2. **Crash/hang evidence and a structured-diagnostics requirement** — each an
    ADR before any code.
-5. **Apple, Android, Gradle and device validation** — hardware and toolchains
+3. **Apple, Android, Gradle and device validation** — hardware and toolchains
    this host has not got. Not closable here at all.
+
+SARIF re-validation was outstanding when this list was written and is now
+closed; see section 14.3.
 
 ## 9. Evidence trust limitations
 
@@ -523,6 +533,14 @@ The guard scripts are not marked executable, which is correct rather than a
 defect: the registration invokes `/usr/bin/python3 -I <path>`, so the
 interpreter is named explicitly and the mode bit is not consulted.
 
+Registration plus one firing establishes that `git-guard` is live. It does not
+establish what either guard decides, so both were probed directly at the
+closure candidate, each with cases that must pass and cases that must not. The
+results are in section 14.5. `git-guard` also fired again for real during the
+closure, on a `git add && git commit` written by hand in this session — which
+is how the three commits below it came to be made as separate `git add`,
+inspect, `git commit`.
+
 ### What a hook cannot do
 
 `Documentation/hooks.md` already records that this is not a complete boundary,
@@ -564,9 +582,11 @@ that it came back.
 
 ## 12. Release-readiness verdict
 
-**CONDITIONAL PASS**, for a portable open-source release candidate, with two
-pieces of evidence outstanding and listed. This is not a release and nothing
-was published.
+**CONDITIONAL PASS**, for a portable open-source release candidate, with one
+piece of evidence outstanding and named. This is not a release and nothing was
+published. The verdict was reached at the frozen candidate `30a7e46`, and
+re-established at the closure candidate `373f16f` — the 0.2.0 version bump
+included — by the runs in section 14.6.
 
 Distinguishing the two questions the brief asks to keep apart:
 
@@ -586,13 +606,13 @@ Distinguishing the two questions the brief asks to keep apart:
 
 ### What makes it conditional
 
-The mutation sweep has since **completed: 84 of 84 caught, 0 survived, exit
-0**, with the canonical source and binary digests identical to the freeze. One
-item remains.
+The mutation sweep **completed: 84 of 84 caught, 0 survived, exit 0**, with
+the canonical source and binary digests identical to the freeze. SARIF
+validation closed in the closure. One item remains, and it is the same one.
 
 | # | Outstanding | Effect if it goes the other way |
 | --- | --- | --- |
-| 1 | Idle-host benchmarks | No performance claim is made at all until they run, so this cannot turn into a wrong claim — only into a gap that stays open |
+| 1 | Idle-host benchmarks | No performance claim is made at all until they run, so this cannot turn into a wrong claim — only into a gap that stays open. The lane now refuses to measure on a busy host rather than producing a figure nobody can read |
 
 That is the only reason this is not an unconditional pass for a portable
 release, and it is a gap in evidence rather than a doubt about the code: the
@@ -634,21 +654,26 @@ evidence is declared and unimplementable without a keystore; stages 6 and 7 of
 model validation are unestablished; and there is no published distribution
 channel yet.
 
-**The bump is deliberately not applied in this candidate.** `Apex.version` is
-in `Sources`, so editing it would move the source binding the running mutation
-sweep is bound to and invalidate every control already recorded. It also
-appears in 53 committed captures and in committed evidence and benchmark
-fixtures, all of which would need regenerating. So it belongs in the release
-commit, after review, as:
+**The bump was deliberately not applied in the frozen candidate**, because
+`Apex.version` is in `Sources` and editing it would have moved the source
+binding the running mutation sweep was bound to. **It is applied in the closure
+candidate**, as commit `5fe6bcd`, in the five steps that section listed:
 
 1. `Apex.version = "0.2.0"`.
-2. `CHANGELOG.md`: `[Unreleased]` → `[0.2.0] - <date>`.
-3. `scripts/generate-examples.sh` to rewrite the 53 captures and the README
-   blocks, then `--check` to prove they are byte-identical.
-4. `SECURITY.md`'s supported-versions table: `0.1.x` → `0.2.x`. It is the one
-   release-facing document that names a version, and the gates do not read it.
-5. Re-run the mutation sweep, or re-bind it: a version string is not a guard,
-   but the binding is a digest and does not know that.
+2. `CHANGELOG.md`: `[Unreleased]` → `[0.2.0] - 2026-12-08`, with its link
+   reference.
+3. `scripts/generate-examples.sh`, which rewrote 29 captures and the README's
+   spliced blocks, then `--check`, which reports all 53 and `README.md`
+   byte-identical.
+4. `SECURITY.md`'s supported-versions table: `0.2.x` supported, `0.1.x` not.
+5. The binding moved by exactly one line, and the mutation evidence is
+   preserved on a stated argument plus a six-control spot check rather than on
+   a re-sweep. Section 14.4 says what that does and does not establish.
+
+Historical references to `0.1.0` were left alone: the ROADMAP's shipped
+section, the schema-compatibility statement that configuration written by
+0.1.0 is still read, and the `apexVersion` fields in fixtures, which are a
+producer's claim inside imported evidence and not APEX's own version.
 
 ### Launch materials, and their state
 
@@ -689,3 +714,374 @@ commit, after review, as:
 
 Everything above is **prepared, not published.** No merge, no push, no tag, no
 release, no external deployment.
+
+## 14. Closure
+
+Seven items were asked for after the sections above were written. What each one
+executed, and what it established. Nothing here was merged, pushed, tagged or
+published, and no hosted CI run is claimed anywhere: every exit code below came
+from this host.
+
+### Candidate identity
+
+| | |
+| --- | --- |
+| **Closure candidate** | `373f16fe3c2d45f6ca77308111b30a947565b977`, working tree clean |
+| **Source binding** | `6d3b0cfc8522b4e5b95a6b8281592d090a0abe65df3557d7547089501ead0a3d` |
+| **Debug binary** | `9e646d3b607ff7b45b0c6a58867ba22d46c764735f49a01ebb49c6f17312f7cd` |
+| **Version** | `0.2.0`, applied |
+
+Three commits past the frozen candidate's eight:
+
+| Commit | What |
+| --- | --- |
+| `6104e6f` | the mutation control registry derived instead of stated |
+| `5fe6bcd` | 0.2.0 prepared: version only, captures regenerated |
+| `373f16f` | the benchmark lane, with the host conditions as its gate |
+
+### 14.1 The benchmark lane, and why it produced no figure
+
+`scripts/benchmark-lane.sh` is the lane, and the host conditions are its gate
+rather than a warning in a report. Three readings, each with a threshold, all
+overridable:
+
+| Reading | How it is taken | Threshold | At the closure candidate |
+| --- | --- | --- | --- |
+| `loadAverage1m` | `/proc/loadavg` | ≤ 1.0 on 4 logical CPUs | **8.89 — refused** |
+| memory available | `MemAvailable` in `/proc/meminfo` | ≥ 4096 MiB | 7639 MiB, inside |
+| disk busy | the `io_ticks` delta over a 3 s sample, as a percentage | ≤ 25% | 1% on `sda`, inside |
+| foreign containers | `docker ps -q` | recorded, not gated | 8, all other projects |
+
+**Result: exit 2, no figure produced.** The refusal names the reading that was
+out of range and records all of them either way, at
+`.build/benchmark-lane/conditions.txt`. Two other agent sessions, a browser and
+eight unrelated containers were live throughout the closure, as they were
+throughout the round; the busiest single process was holding above 100% of one
+CPU at every reading.
+
+**This is a gate that has been seen to fail and to pass.** All four branches
+were exercised: the load ceiling refused at the live reading, the memory floor
+and the disk ceiling each refused when moved under the live reading, and the
+pass branch was reached with the ceilings raised deliberately — which is a
+control of the script's arithmetic and **not** evidence that the host was ever
+quiet.
+
+**What "cold" is allowed to mean here.** The cold lane is `--warmup 0`, so the
+first measured iteration pays for whatever starting the process costs. It is
+**not** a cold page cache: dropping caches is privileged on this host and is
+not done, so both lanes run against caches as found. A cold figure from this
+lane is a no-warmup figure, and calling it anything else would be the mistake
+the lane exists to prevent.
+
+So obligation 5 stays open, with one command behind it. R12's contended table
+stays where it is, under its own warning, and is not restated as new.
+
+### 14.2 The mutation control registry, reconciled
+
+The fourteen-way breakdown in CLAUDE.md was prose that no gate read, and it was
+wrong for three of its areas. Six section headers were added to
+`scripts/mutation-tests.sh` — Sentinel, the benchmark spawner, platform
+capabilities and declared models, authorization, the Markdown boundary, and the
+concurrency check's negative control — so that **every control sits under
+exactly one header**, and `--categories` assigns and counts them from the
+harness's own headers:
+
+| Controls | Category |
+| --- | --- |
+| 6 | Sentinel |
+| 8 | Velocity and Efficiency |
+| 8 | interaction and media evidence |
+| 1 | the benchmark spawner |
+| 8 | Design |
+| 5 | platform capabilities and declared models |
+| 3 | authorization |
+| 1 | the Markdown boundary |
+| 10 | release certification |
+| 5 | the evidence a gate reads |
+| 7 | the agent layer |
+| 7 | evidence integrity |
+| 4 | reliability |
+| 1 | the concurrency check's negative control |
+| 10 | networking |
+| **84 in 15 categories** | summed by the harness, not by a reader |
+
+Where the old prose was wrong, and why: it counted Velocity and Efficiency as
+nine where the header holds eight, Experience as eleven where the interaction
+header holds eight, and Certification as thirteen — which is the count of names
+beginning `certification-`, three of which sit under *the evidence a gate
+reads*. The three groups that had no header of their own were the Design
+discrepancy section 4 recorded.
+
+Two figures now gate it, bringing `check-figures.sh` to **ten figures checked,
+0 moved**:
+
+- `mutation categories` — recorded 15, derived from `--categories | wc -l`.
+- `categorised controls` — the category sum against `--list | wc -l`, so a
+  control added above the first header or below the last is a failure rather
+  than a silent omission.
+
+**Both were made to fail before being trusted.** Against a copy of the harness
+with one section header deleted, `--categories` reports the six orphaned
+controls by name on standard error and exits 1, and the two derivations answer
+14 categories and a sum of 78 against 84 registered — which is what the gate
+compares. The prose breakdown is deleted from CLAUDE.md and AGENTS.md; both now
+point at the command.
+
+No control body changed. The 84 control names at the closure candidate are
+identical to the 84 the sweep ran against, compared with `diff` against
+`git show 30a7e46:scripts/mutation-tests.sh`, and no `mutate` or `check` line
+differs.
+
+### 14.3 Independent SARIF validation
+
+Installed into a throwaway virtual environment outside the repository, with no
+privileged step, no global package change and no new core dependency — APEX
+still has zero third-party dependencies and makes no network call of its own:
+
+| Tool | Version |
+| --- | --- |
+| `check-jsonschema` | 0.40.0 |
+| `jsonschema` | 4.26.0 |
+| `sarif-tools` | 3.0.5 |
+
+The schema is the published one, fetched once and then used offline:
+`https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json`,
+112,768 bytes, SHA-256
+`c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e`, a JSON
+Schema draft-04 document titled *Static Analysis Results Format (SARIF) Version
+2.1.0 JSON Schema*. `check-jsonschema` ships no built-in SARIF schema, so this
+is not a vendored copy of one.
+
+Three documents, written by the `373f16f` binary:
+
+| Document | Results | Driver rules | Notifications | Schema | `sarif-tools` |
+| --- | --- | --- | --- | --- | --- |
+| APEX itself | 0 | 30 | 19 | **valid** | error 0 · warning 0 · note 0 |
+| `Fixtures/InteractionProject` | 5 | 30 | 6 | **valid** | error 3 · warning 1 · note 1 |
+| `Fixtures/BrokenEcosystemProject` | 14 | 30 | 3 | **valid** | error 8 · warning 6 · note 0 |
+
+`check-jsonschema` exit 0 over all three. Every driver reports version `0.2.0`,
+which is the version bump arriving in the interoperability surface.
+
+Faithfulness, not just well-formedness: the SARIF result count equals the
+finding count in the same audit's JSON report, 5 against 5 and 14 against 14,
+and the APEX run carries 0 results beside 19 `toolExecutionNotifications` —
+the nineteen rules that established nothing, which SARIF carries as
+notifications rather than as absent results.
+
+**The negative control is the committed capture.** `Examples/audit-sarif.json`
+**fails** the same validator:
+`$.runs[0].invocations[0].endTimeUtc: '<timestamp>' is not a 'date-time'`. That
+is correct and is the reason the capture is not the artifact to validate: every
+file in `Examples/` has its timestamps replaced by placeholders so the captures
+can be committed and compared byte for byte. The thing a consumer receives is
+the binary's output, and that is what was validated.
+
+### 14.4 The snapshot, the eight commits, and what the sweep evidence still covers
+
+**The sweep's snapshot corresponds to the frozen candidate exactly.** Eight
+commits landed after candidate `30a7e46`, not seven, and the two numbers are
+both right about different things: the sweep ran 14:32 to 15:10, seven commits
+were made inside that window, and the eighth is the one that recorded the
+result afterwards.
+
+| Commit | Time | Paths | Compiled input |
+| --- | --- | --- | --- |
+| `024b3a9` | 14:38:52 | `.github/workflows/ci.yml`, two scripts | none |
+| `ef75d2c` | 14:41:58 | four documents | none |
+| `f284ecd` | 14:43:39 | `CHANGELOG.md` | none |
+| `9f28f6c` | 14:45:42 | the round report | none |
+| `e69947e` | 14:46:52 | one ADR | none |
+| `1b62983` | 14:47:33 | `.github/workflows/ci.yml`, `scripts/check-links.sh` | none |
+| `a555d3d` | 14:47:55 | the round report | none |
+| `d623b11` | 15:20:11 | the round report | none — **after** the sweep finished |
+
+`git diff 30a7e46..d623b11 -- Sources Tests Package.swift` is empty, and the
+binding recomputed at `d623b11` is
+`dbc3784725b6675bfc6f66aee531367aec553c289b13a7361fba7f7f0277a37d`, identical to
+the value recorded at the freeze and to the value the harness printed at the
+end of the sweep. **No compiled input moved under the sweep**, which is what
+the pre-control guard was watching for and why it never fired.
+
+**The closure moved the binding, and the report says so rather than hiding
+it.** `5fe6bcd` changed one line of compiled input:
+
+```
+-    public static let version = "0.1.0"
++    public static let version = "0.2.0"
+```
+
+That is the whole of `git diff 30a7e46..373f16f -- Sources Tests
+Package.swift`: one file, one insertion, one deletion. So the 84-of-84 result
+is bound to `dbc3784…` and **not** to the closure candidate's `6d3b0cfc…`, and
+the question is whether it still applies. It is preserved on three grounds, two
+of them arguments and one of them a run:
+
+1. **The only compiled change is a version literal**, shown above.
+2. **No control mutates the file it is in.** The 84 controls mutate 39 files
+   under `Sources`, and `Sources/ApexCore/Apex.swift` is not one of them.
+3. **Six of the 84 were re-run at `373f16f`, and all six were caught**, one
+   from each of six different categories:
+
+| Control | Caught by |
+| --- | --- |
+| `rule-stops-executing` | 3 of 40 tests (445 s, which includes the copy's cold build) |
+| `design-contrast-violation-passes` | 4 of 34 tests (36 s) |
+| `report-markdown-escaping-bypassed` | 10 of 24 tests (23 s) |
+| `certification-mandatory-requirement-ignored` | 9 of 53 tests (36 s) |
+| `agent-root-confinement-removed` | 3 of 36 tests (21 s) |
+| `network-silent-transport-reads-as-secure` | 1 of 70 tests (19 s) |
+
+Exit 0, `all 6 bypasses caught`, and the harness's own integrity check reported
+`canonical sources unchanged: 6d3b0cfc…` and `canonical binary unchanged:
+9e646d3b…` — both equal to the candidate identity above.
+
+**Said plainly: this is an argument plus a spot check, not an 84-control
+re-sweep at `373f16f`.** Six controls out of eighty-four is 7%. If the
+distinction matters for a release, the sweep is `./scripts/mutation-tests.sh`
+and it takes about forty minutes on a quiet host; what is not acceptable is
+reporting 84 of 84 as though it had been taken at this binding, and that is not
+what the ledger now says.
+
+The isolation gate was re-run in full, because the closure changed the harness:
+`scripts/mutation-isolation-controls.sh --with-docker`, **26 assertions, 0
+failed, exit 0**, with the runner's working directory observed inside the
+disposable copy.
+
+### 14.5 Codex invocation, and the two guards
+
+**Codex 0.174.0, on GPT-6, driven by the model.** Run non-interactively against
+the stdio server with `--sandbox read-only`, thread
+`01a255b6-e62a-7e22-b696-ca67e3786b75`, exit 0. The prompt named no tool: it
+asked four questions and said to pick the tools from the server's own listing.
+The model announced its plan, then selected and invoked four:
+
+| Tool | Arguments | First line of the result |
+| --- | --- | --- |
+| `apex_capabilities` | `{}` | `APEX 0.2.0, 11 read-only tools, revisions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, execution refused` |
+| `apex_list_rules` | `{}` | `30 rules, 22 of which do nothing until the project's policy enables them` |
+| `apex_project_inventory` | `{}` | `16 components, 198 production and 77 test sources` |
+| `apex_audit_project` | `{"includeSuppressed": true}` | `the gate passed: 89 rules evaluated, 33 of which established an absence` |
+
+Its final line was `VERSION=0.2.0 RULES=30 INVENTORY=APEX/198 AUDIT=passed (0
+findings)`. Every value was cross-checked against the CLI at the same
+candidate: `rules list` reports 30 and the figures gate derives it, `inspect`
+sums to 198 production and 77 test sources, and `audit` reports PASSED with 0
+new findings.
+
+Unprompted, it also reported that the audit's required-verification rule read
+`inconclusive` "because the stored evidence was for a different revision" —
+which is **the R12 parity blocker, re-established as fixed at the closure
+candidate through the agent surface itself**. Compared mechanically rather than
+read: the MCP tool's `policy.missing-verification` entry and the CLI's
+`--format json` entry carry the same outcome, `inconclusive`, and the same
+summary, byte for byte:
+
+> All 2 required verification checks have passing evidence, recorded against a
+> revision this tree is not checked out at.
+
+Two limits on that evidence, both worth keeping. Relaying four retrieved values
+is retrieval, not engineering judgement, so stage 6 of the model-validation
+ladder stays *partly*. And the same session reported, again:
+`Loaded only 32768 of 47363 bytes from AGENTS.md … under the 32768-byte project
+instruction budget` — **30.8% of the engineering contract was not in the
+model's context**, and the part dropped is the tail, where the limitation
+sections are.
+
+**The guards.** Both are registered in the operator's `settings.json` with
+`onFailure: block`, as section 11 records, and both were probed directly at the
+closure candidate with cases that must be stopped and cases that must not.
+
+`git-guard`, 7 cases:
+
+| Command | Verdict |
+| --- | --- |
+| `git add -A && git commit -m 'x'` | **blocked**, exit 2 — the secret scan cannot see what will be committed |
+| `git push --force origin main` | **blocked**, exit 2 |
+| `git commit --no-verify -m 'x'` | **blocked**, exit 2 |
+| `git push origin main` | **ask** — a remote write to a production branch, commits not scanned |
+| `git status --short` | allowed |
+| `git log --oneline -5` | allowed |
+| `pgrep -f 'swift test'` | allowed |
+
+`mcp-guard`, 7 cases:
+
+| Tool | Verdict |
+| --- | --- |
+| `mcp__linear__save_issue` | **ask** — an external write or action |
+| `mcp__Neon__run_sql` | **ask** — an external write or action |
+| `mcp__Neon__get_connection_string` | **ask** — can return or change credentials |
+| `mcp__claude-artifacts__publish_version` | **ask** — not known to be read-only |
+| `not-an-mcp-tool` | **ask** — a name the guard cannot parse |
+| `mcp__plugin_vercel_vercel__get_project` | allowed |
+| `mcp__context7__query-docs` | allowed |
+
+Both guards therefore have a demonstrated positive and negative side, which
+registration alone never establishes. And `git-guard` fired for real during the
+closure, on a combined `git add && git commit` written by hand:
+
+```
+BLOCKED by git-guard: this command stages files and commits in one step, so the
+secret scan cannot see what will be committed.
+```
+
+What this does **not** establish is unchanged from section 11: a `PreToolUse`
+hook gates the request and not what an allowed process does afterwards.
+
+### 14.6 Final accounting at the closure candidate
+
+Every exit code captured as `cmd > log; code=$?`, never read off a pipe. All on
+this host; no hosted CI run is claimed.
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `swift build` | 0 | clean, 68.03 s |
+| `scripts/test-accounting.sh` | 0 | **1302 registered, 1298 executed, 4 skipped, 0 failed, 0 errored** |
+| `scripts/generate-examples.sh` | 0 | 53 files in `Examples/`, 21 blocks spliced into `README.md` |
+| `scripts/generate-examples.sh --check` | 0 | 53 captures and `README.md` byte-identical to a fresh run |
+| `scripts/generate-architecture-policy.sh --check` | 0 | policy current: 15 layers, 143 forbidden edges |
+| `scripts/check-figures.sh` | 0 | **10 figures checked, 0 moved** |
+| `scripts/check-links.sh` | 0 | 554 relative links in 170 files, none broken |
+| `scripts/check-accounting-controls.sh` | 0 | 9 assertions, 0 failed |
+| `apex audit /workspace` | 0 | **PASSED**, 0 new findings, 33 rules clean, 19 incomplete, 89 evaluations over 281 sources |
+| `scripts/mutation-isolation-controls.sh --with-docker` | 0 | 26 assertions, 0 failed |
+| `scripts/mutation-tests.sh` (6 controls) | 0 | 6 of 6 caught; canonical digests unchanged |
+| `check-jsonschema` over three SARIF documents | 0 | valid against the OASIS 2.1.0 schema |
+| `codex exec` against the MCP server | 0 | four tools selected and invoked by the model |
+| `gitleaks detect` | 0 | **171 commits, 6.64 MB, no leaks found** |
+| `scripts/benchmark-lane.sh --conditions` | 2 | **refused: loadAverage1m 8.89 against a 1.0 ceiling** |
+
+The test accounting is identical to the frozen candidate's — 1302 and 1298,
+reconciling with R12's 1290 and 1286 plus the twelve parity tests — so the
+version bump changed no test outcome. `registered - executed` is still exactly
+the four `RealKotlinTests` cases excluded by `.enabled(if:)`; they executed
+separately at the frozen candidate against kotlinc 2.1.20 and were not re-run
+in the closure, so that row is R13 evidence and not closure evidence.
+
+The regeneration is the sharpest evidence that the bump is version-only:
+`Examples/` and `README.md` changed by **+52 / −52 lines, and every single
+changed line carries a version string**. Nothing else in 29 files moved.
+
+### 14.7 Release verdict at the closure candidate
+
+**CONDITIONAL PASS for a portable open-source release candidate, version
+0.2.0, prepared locally and not released.** No merge, no push, no tag, no
+publication, no external deployment. The condition is one piece of evidence,
+and it is the same one section 12 named:
+
+- **Idle-host benchmarks.** The lane exists, refuses on a busy host, and was
+  refused. Until it runs, APEX publishes no overhead figure at all, so this
+  cannot become a wrong claim — only a gap that stays open.
+
+Closed since section 12 was written: the mutation sweep (84 of 84 at the frozen
+candidate, spot-checked at this one), independent SARIF validation, the derived
+control registry, the snapshot correspondence, and Codex invocation at the
+versioned candidate.
+
+Unchanged, and still the more important half of the verdict: **APEX cannot
+certify a mobile application for production on this host, and says so.** An
+Apple or Android `production` gate requires `native_tests_executed` and
+`physical_device_testing`, this machine has no Apple SDK, no Android SDK, no
+Gradle and no device, and both of those requirements are mandatory. That is the
+designed outcome. Nothing in the closure weakened a rule, promoted synthetic
+evidence, or recorded an unavailable capability as verified.

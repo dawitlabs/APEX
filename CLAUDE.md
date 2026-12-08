@@ -387,7 +387,7 @@ bounded and refuses anything outside the project root.
   Count the controls with `./scripts/mutation-tests.sh --list | wc -l` rather
   than from this sentence; a `grep -c 'if selected '` now counts the harness's
   own machinery too and answers 86. `./scripts/check-figures.sh`
-  derives that count and seven other documented figures from the code and fails
+  derives that count and nine other documented figures from the code and fails
   when one moves. It is also the thing that caught my own harness reporting
   "caught" while every filter selected nothing, and in Round 04 it refused a
   performance mutation that did not compile, so read its output rather than its

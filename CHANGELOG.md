@@ -76,7 +76,7 @@ been vacuous while reporting normally.**
 
 ### Added — gates for figures and for the accounting's own refusals
 
-`scripts/check-figures.sh` derives eight documented structural figures from the
+`scripts/check-figures.sh` derives ten documented structural figures from the
 code, manifest and binary and fails when one moves or cannot be derived. It
 deliberately does not parse prose, so a figure stated only in documentation is
 still unguarded — two were found stale this round by reading, not by any gate.
@@ -87,6 +87,24 @@ does not parse, a run that registered nothing, a clean record beside a non-zero
 exit, failures beside a zero exit, and a record whose own attributes disagree.
 None had ever been made to fire, and the fourth is not hypothetical — for one
 round a red suite reported green through that script.
+
+### Added — the benchmark lane, and the mutation registry derived
+
+`scripts/benchmark-lane.sh` makes the host conditions a gate rather than a
+caveat: `loadAverage1m` against a ceiling, `MemAvailable` against a floor, and
+disk busy measured from the `io_ticks` delta over a three-second sample. A
+reading outside its threshold refuses with exit 2 and names which one, and
+records every reading either way. Cold means zero warmup iterations, not cold
+page caches, which are privileged on this host and are not dropped. No figure
+has been published, because the host has not been quiet.
+
+`scripts/mutation-tests.sh --categories` derives the control registry from the
+harness's own section headers — 84 controls in 15 categories — and six headers
+were added so that every control sits under exactly one. The fourteen-way
+breakdown that CLAUDE.md stated in prose was wrong for three of its areas and
+is deleted. `check-figures.sh` gains the category count and a reconciliation of
+the category sum against the control count, so a control under no header is
+named rather than silently dropped.
 
 ### Changed — what each client established
 
